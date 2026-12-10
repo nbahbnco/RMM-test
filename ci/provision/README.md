@@ -33,11 +33,16 @@ como fase 2** y se completa solo tras el siguiente arranque.
 4. Vincula la **clave pública del controlador CI** (embevida en el script) en
    `C:\ProgramData\ssh\administrators_authorized_keys` con las ACL estrictas que
    exige el sshd de Windows (SYSTEM + Administrators + dueño).
-5. Configura `sshd`: `DefaultShell` = `pwsh` (fallback: Windows PowerShell 5.1
-   si la instalación de pwsh falla), `PubkeyAuthentication yes`,
-   `PasswordAuthentication no`, puerto configurable, regla de firewall y
-   reinicio del servicio para que todo aplique. Las directivas gestionadas se
-   escriben **siempre en el contexto global**, nunca dentro de un bloque
+5. Configura `sshd`: `PubkeyAuthentication yes`, `PasswordAuthentication no`,
+   puerto configurable, regla de firewall y reinicio del servicio. El shell
+   por defecto (`pwsh`, fallback Windows PowerShell 5.1) se fija **vía
+   registro** `HKLM\SOFTWARE\OpenSSH\DefaultShell`, NO vía `sshd_config`: una
+   keyword no reconocida ahí hace que sshd se niegue a arrancar. Antes de
+   reescribir se respalda el `sshd_config` actual (`*.rmm-bak`); si sshd falla
+   al arrancar con la config nueva, se recogen diagnósticos (`sshd -t`,
+   listeners del puerto, host keys), se restaura el respaldo y se reintenta —
+   un rewrite malo nunca deja el SSH irrecuperable. Las directivas gestionadas
+   se escriben **siempre en el contexto global**, nunca dentro de un bloque
    `Match` (un bloque `Match` se extiende hasta EOF y limitaría su alcance).
 
 Idempotente: se puede re-ejecutar. **El reinicio de sshd al final puede cortar la
@@ -74,7 +79,9 @@ PT-2/PT-4).
   recibir el `SecureString` por línea de comandos; generará una contraseña
   aleatoria (quedará en el log de fase 2).
 
-Códigos de salida: **0** = aprovisionado · **3010** = stageado, reboot pendiente.
+Códigos de salida: **0** = aprovisionado · **1** = sshd rechazó la config
+nueva (respaldo restaurado y SSH arriba con la config anterior; ver
+ diagnósticos) · **3010** = stageado, reboot pendiente.
 
 ## La clave del proyecto
 
@@ -152,6 +159,9 @@ y `User RMMCICD` para no repetir flags.
   la auth por clave en silencio (el script la configura automáticamente).
 - El log de fase 2 (`%ProgramData%\RMM\`) contiene la contraseña de un solo uso:
   ACL restringida + borrar tras verificar.
+- El servicio `ssh-agent` (OpenSSH Authentication Agent) **no** es necesario en
+  el objetivo: es lado cliente (guarda claves para autenticaciones SALIENTES).
+  El sshd verifica las firmas directamente contra `administrators_authorized_keys`.
 
 ## Reconstruir el ISO
 

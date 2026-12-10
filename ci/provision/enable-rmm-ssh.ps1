@@ -37,12 +37,18 @@
        material only; the private key never ships with this script/ISO) -- into
        C:\ProgramData\ssh\administrators_authorized_keys with the strict ACLs
        Windows OpenSSH requires (SYSTEM + Administrators + key owner only).
-    5. Configures sshd: pwsh as DefaultShell (Windows PowerShell 5.1 fallback),
-       pubkey auth on, password auth off, port, firewall, service restart.
-       Managed directives are always written in the GLOBAL context -- never
-       inside a Match block (a Match section runs to EOF, and the canonical
-       'Match Group administrators' block is what makes
-       administrators_authorized_keys effective for admin users).
+    5. Configures sshd: pubkey auth on, password auth off, port, firewall,
+       service restart. The default shell (pwsh, 5.1 fallback) is set through
+       HKLM\SOFTWARE\OpenSSH\DefaultShell -- NOT through sshd_config, where an
+       unrecognized keyword would make sshd refuse to start. The previous
+       sshd_config is backed up (*.rmm-bak) before the rewrite; if sshd fails
+       to start with the new config, diagnostics are collected (sshd -t,
+       port listeners, host keys), the backup is restored and sshd is retried,
+       so a bad rewrite can never lock SSH out. Managed directives are always
+       written in the GLOBAL context -- never inside a Match block (a Match
+       section runs to EOF, and the canonical 'Match Group administrators'
+       block is what makes administrators_authorized_keys effective for admin
+       users).
   Idempotent: safe to re-run. Requires an elevated PowerShell session.
   NOTE: the sshd restart at the end can drop the very SSH session that is
   running this script; if that happens, reconnect and re-run (idempotent).
@@ -146,6 +152,34 @@ function Exit-Staged([string]$Reason) {
   }
   Write-Warning "Provisioning is INCOMPLETE (exit 3010): phase 2 is staged for the next startup ($Reason). Reboot when convenient (Restart-Computer) or re-run with -AutoReboot. Phase 2 log: $Phase2LogPath. Keep this script at '$PSCommandPath' -- phase 2 re-executes it from there."
   exit 3010
+}
+
+function Collect-SshdFailureDiagnostics {
+  # Best-effort evidence for a failed sshd start: config test output (if the
+  # build supports -t), anything already listening on the target port, and
+  # whether host keys exist. Never throws -- diagnostics must not mask the
+  # real failure.
+  $parts = @()
+  try {
+    $sshdT = & (Join-Path $env:windir 'System32\OpenSSH\sshd.exe') -t 2>&1 | Out-String
+    $parts += ('sshd -t: ' + ($sshdT.Trim() -replace '\s+', ' '))
+  } catch { $parts += 'sshd -t: unavailable' }
+  try {
+    $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    if ($listeners.Count) {
+      $desc = $listeners | ForEach-Object {
+        $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+        "$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)($($p.ProcessName))"
+      }
+      $parts += ('port ' + $Port + ' already in use: ' + ($desc -join ', '))
+    }
+  } catch { }
+  try {
+    $hk = @(Get-ChildItem -Path (Join-Path $sshdDir 'ssh_host_*') -ErrorAction SilentlyContinue)
+    if ($hk.Count) { $parts += ('host keys: ' + (($hk | ForEach-Object Name) -join ', ')) }
+    else { $parts += 'host keys: NONE' }
+  } catch { }
+  return ($parts -join ' | ')
 }
 
 # --- 0. Preconditions -----------------------------------------------------
@@ -379,7 +413,7 @@ if ($current -notcontains $keyText) {
 
 # --- 6. Configure sshd ----------------------------------------------------------
 $shellExe = if ($pwshExe) { $pwshExe } else { 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' }
-Write-Step "Configuring sshd_config (DefaultShell=$shellExe, auth, port)"
+Write-Step "Configuring sshd_config (auth, port; default shell via registry: $shellExe)"
 
 # Managed directives must live in the GLOBAL context: a Match section runs to
 # EOF (or the next Match), so blindly appending after the stock config would
@@ -413,10 +447,17 @@ foreach ($ln in $tail) {
   $tailOut += $ln
 }
 
+# Back up the config this script is about to replace: if sshd rejects the
+# rewrite, step 7 restores this and retries -- a bad rewrite can never lock
+# SSH out.
+Copy-Item -Path $sshdConfig -Destination "$sshdConfig.rmm-bak" -Force
+
 $newCfg = @()
 $newCfg += $head
 $newCfg += ''
-$newCfg += "DefaultShell `"$shellExe`""
+# NOTE: deliberately NO DefaultShell directive here -- Win32-OpenSSH reads the
+# default shell from HKLM\SOFTWARE\OpenSSH\DefaultShell (set below); an
+# unrecognized sshd_config keyword makes sshd refuse to start.
 $newCfg += 'Subsystem sftp sftp-server.exe'
 $newCfg += 'PubkeyAuthentication yes'
 $newCfg += 'PasswordAuthentication no'
@@ -447,11 +488,28 @@ if (-not $fw) {
 }
 
 Write-Step 'Restarting sshd so the new config applies (this session may drop -- reconnect and re-run if so)'
+$prevRunning = (Get-Service -Name sshd).Status -eq 'Running'
 try {
-  $svc = Get-Service -Name sshd
-  if ($svc.Status -eq 'Running') { Restart-Service -Name sshd -Force } else { Start-Service -Name sshd }
+  if ($prevRunning) { Restart-Service -Name sshd -Force } else { Start-Service -Name sshd }
+  # A config sshd rejects makes it exit right after start: confirm it STAYED up.
+  Start-Sleep -Seconds 2
+  if ((Get-Service -Name sshd).Status -ne 'Running') { throw 'sshd did not stay Running after start' }
 } catch {
-  Exit-Staged "sshd failed to start after configuration ($($_.Exception.Message))"
+  $diag = Collect-SshdFailureDiagnostics
+  $bakPath = "$sshdConfig.rmm-bak"
+  if (Test-Path $bakPath) {
+    Write-Warning "sshd failed with the new config -- restoring $bakPath and retrying. Diagnostics: $diag"
+    Copy-Item -Path $bakPath -Destination $sshdConfig -Force
+    try {
+      if ($prevRunning) { Restart-Service -Name sshd -Force } else { Start-Service -Name sshd }
+      Start-Sleep -Seconds 2
+      if ((Get-Service -Name sshd).Status -eq 'Running') {
+        Write-Warning 'sshd is UP again with the previous config. A reboot will not help -- fix the config and re-run. Exiting 1.'
+        exit 1
+      }
+    } catch { }
+  }
+  throw "sshd failed to start and could not be recovered from the backup. Diagnostics: $diag"
 }
 
 # --- 8. Summary --------------------------------------------------------------------
