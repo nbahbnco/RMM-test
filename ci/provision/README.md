@@ -16,17 +16,18 @@ como fase 2** y se completa solo tras el siguiente arranque.
    portable, verificado contra el `hashes.sha256` del release; si la API de
    GitHub no es alcanzable, usa la versión fijada `7.7.1` con su hash) y añade
    su directorio al PATH de máquina.
-3. Cuenta para el acceso SSH (por defecto, usuario local **RMMCICD** como
-   miembro de **Administrators**, grupo resuelto por SID `S-1-5-32-544`).
-   Con `-UseBuiltInAdministrator` usa el **Administrador integrado** en vez de
-   crear usuario (detectado por SID con terminación `-500`, así el nombre
-   localizado — `Administrador`/`Administrator` — da igual; el script informa
-   del nombre real detectado). La contraseña **siempre** se genera aleatoria
-   (una sola vez: consola o log de fase 2) porque la cuenta solo se usa por
-   SSH. El login SSH es un logon de red: la ruta RMMCICD fija
-   `LocalAccountTokenFilterPolicy=1` para que su token no salga filtrado (no
-   elevado); el Administrador integrado (RID 500) está exento y no requiere
-   el registro.
+3. Cuenta para el acceso SSH — **por defecto el Administrador integrado**,
+   detectado por **SID** (terminación `-500`): el nombre localizado
+   (`Administrador`, `Administrator`, …) da igual y el script informa del
+   nombre real detectado para el `ssh`. Se habilita si está deshabilitado y
+   está exento del filtrado UAC remoto (token elevado sin tocar el registro).
+   Su contraseña se resetea a la aleatoria de un solo uso. Con `-CreateUser`
+   se usa en cambio una cuenta dedicada (`-UserName`, default **RMMCICD**,
+   miembro de **Administrators** resuelto por SID `S-1-5-32-544`); como el
+   login SSH es un logon de red, esa ruta fija `LocalAccountTokenFilterPolicy=1`
+   para que su token no salga filtrado (no elevado). La contraseña **siempre**
+   se genera aleatoria (una sola vez: consola o log de fase 2) porque la
+   cuenta solo se usa por SSH.
 4. Vincula la **clave pública del controlador CI** (embevida en el script) en
    `C:\ProgramData\ssh\administrators_authorized_keys` con las ACL estrictas que
    exige el sshd de Windows (SYSTEM + Administrators + dueño).
@@ -52,8 +53,8 @@ PT-2/PT-4).
   servicio `sshd` no registrado, o sshd no arranca tras configurarlo):
   registra la tarea programada **`RMMProvisionPhase2`** (disparo ONSTART,
   usuario SYSTEM, nivel más alto), que re-ejecuta este mismo script con
-  `-Phase2` (+ los parámetros originales: `-UserName`, `-Port`, `-PwshVersion`,
-  `-PublicKeyFile`), y **sale con código 3010**.
+  `-Phase2` (+ los parámetros originales: `-CreateUser`, `-UserName`, `-Port`,
+  `-PwshVersion`, `-PublicKeyFile`), y **sale con código 3010**.
 - **Fase 2**: tras el siguiente arranque, la tarea ejecuta el script como
   SYSTEM. Al terminar **se elimina a sí misma**; si falla, la tarea persiste y
   se reintenta en el siguiente arranque.
@@ -83,24 +84,25 @@ Códigos de salida: **0** = aprovisionado · **3010** = stageado, reboot pendien
   Nunca se incluye en el repo, en el script ni en el ISO. No lleva passphrase
   (uso desatendido en CI): la máquina controladora es la raíz de confianza.
 
-## Cuenta SSH: RMMCICD vs Administrador integrado
+## Cuenta SSH: Administrador integrado (default) vs cuenta dedicada
 
-- **RMMCICD** (default): cuenta dedicada, con nombre predecible para el
-  controlador (`ssh RMMCICD@host`, sin depender del idioma), auditable y
-  revocable sin tocar cuentas integradas. El login SSH es un logon de **red**:
-  el filtrado de tokens UAC le daría un token **no elevado** por defecto, así
-  que el script fija `LocalAccountTokenFilterPolicy=1`. Ese valor debilita el
-  filtrado UAC remoto para **todas** las cuentas locales admin de la máquina:
-  aceptable en objetivos CI dedicados; en máquinas con usuarios humanos,
-  conviene usar la otra ruta.
-- **`-UseBuiltInAdministrator`**: usa el Administrador integrado, detectado
-  por **SID** (terminación `-500`), por lo que el nombre localizado
-  (`Administrador`, `Administrator`, …) da igual — el script informa del
-  nombre real detectado para el `ssh`. Se habilita si está deshabilitado y su
-  contraseña se resetea a la aleatoria de un solo uso (**disruptivo** si
-  humanos usan esa cuenta). Está exento del filtrado UAC remoto → token
-  elevado sin tocar el registro. Caveat: en un controlador de dominio, RID 500
-  = Administrator del dominio (los objetivos DC son scan-only de todas formas).
+- **Administrador integrado** (default): no crea cuentas, no toca el registro
+  y está **exento del filtrado UAC remoto** → el token del SSH sale elevado
+  sin `LocalAccountTokenFilterPolicy`. Se detecta por **SID** (terminación
+  `-500`), así el nombre localizado (`Administrador`, `Administrator`, …) da
+  igual — el script informa del nombre real detectado para el `ssh`. Se
+  habilita si está deshabilitado. **Disruptivo**: resetea su contraseña a la
+  aleatoria de un solo uso en cada run (si humanos usan esa cuenta, necesitan
+  la contraseña impresa; y los audits atribuyen todo a la cuenta integrada).
+  Caveat: en un controlador de dominio, RID 500 = Administrator del dominio
+  (los objetivos DC son scan-only de todas formas).
+- **`-CreateUser`** (cuenta dedicada, p.ej. **RMMCICD**): nombre predecible
+  para el controlador (`ssh RMMCICD@host` en cualquier idioma), auditable y
+  revocable sin tocar la cuenta integrada. El login SSH es un logon de
+  **red**: el filtrado de tokens UAC le daría un token **no elevado** por
+  defecto, así la ruta fija `LocalAccountTokenFilterPolicy=1` — ese valor
+  debilita el filtrado UAC remoto para **todas** las cuentas locales admin de
+  la máquina (aceptable en objetivos CI dedicados).
 
 ## Uso en el objetivo (PowerShell elevado)
 
@@ -108,25 +110,29 @@ Códigos de salida: **0** = aprovisionado · **3010** = stageado, reboot pendien
 powershell -NoProfile -ExecutionPolicy Bypass -File .\enable-rmm-ssh.ps1
 ```
 
-Opcional: `-UseBuiltInAdministrator` (usa el Administrador integrado en vez de
-crear RMMCICD), `-AutoReboot` (reinicia solo si stagea), `-PublicKeyFile`
-(otra clave), `-PwshVersion 7.4.6` (fijar versión de pwsh en vez de "latest"),
-`-SetPassword` (override de la contraseña), `-Port`, `-UserName`. `-Phase2` es
-interno (lo usa la tarea stageada). La contraseña **siempre** se genera
-aleatoriamente (mostrada **una sola vez**, en consola o en el log de fase 2;
-no se guarda): la cuenta solo se usa por SSH, y el sshd de Windows rechaza
-cuentas sin contraseña incluso con autenticación por clave pública. En una
-re-ejecución la contraseña se regenera (inofensivo: la autenticación real es
-la clave).
+Opcional: `-CreateUser` (cuenta dedicada RMMCICD en vez del Administrador
+integrado), `-AutoReboot` (reinicia solo si stagea), `-PublicKeyFile` (otra
+clave), `-PwshVersion 7.4.6` (fijar versión de pwsh en vez de "latest"),
+`-SetPassword` (override de la contraseña), `-Port`, `-UserName` (nombre de la
+cuenta dedicada). `-Phase2` es interno (lo usa la tarea stageada). La
+contraseña **siempre** se genera aleatoriamente (mostrada **una sola vez**, en
+consola o en el log de fase 2; no se guarda): la cuenta solo se usa por SSH, y
+el sshd de Windows rechaza cuentas sin contraseña incluso con autenticación
+por clave pública. En una re-ejecución la contraseña se regenera (inofensivo:
+la autenticación real es la clave).
 
 ## Desde el controlador
 
+El script informa del nombre de usuario detectado (summary final). Por defecto es el
+Administrador integrado (localizado: `Administrador` en español); con `-CreateUser`, `RMMCICD`:
+
 ```sh
-ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>
+ssh -i ~/.ssh/rmm_ci_ed25519 Administrador@<host>
+ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>        # con -CreateUser
 ```
 
 Opcional: entrada `Host` en `~/.ssh/config` con `IdentityFile ~/.ssh/rmm_ci_ed25519`
-y `User RMMCICD` para no repetir flags.
+y `User <usuario-detectado>` para no repetir flags.
 
 ## Notas de seguridad
 

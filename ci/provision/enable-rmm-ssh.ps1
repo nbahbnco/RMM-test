@@ -16,16 +16,20 @@
     2. Installs PowerShell 7 (pwsh) from the official GitHub releases (portable
        ZIP, SHA256-verified when the expected hash is known) when pwsh is not
        already present, and adds its directory to the machine PATH.
-    3. Account for SSH logons. Default: create the local user RMMCICD as a
-       member of Administrators (group resolved by SID S-1-5-32-544, so it
-       works on localized Windows) and set LocalAccountTokenFilterPolicy=1 --
-       SSH logons are network logons and UAC remote filtering would otherwise
-       hand it a NON-elevated token. With -UseBuiltInAdministrator the built-in
-       Administrator account is used instead: detected by SID suffix -500 (the
-       localized name does not matter; the detected name is reported for ssh),
-       enabled if disabled, and exempt from UAC filtering. The account password
-       is ALWAYS a generated one-time random value (printed once; the account
-       is SSH-only -- key auth is the real credential).
+    3. Account for SSH logons. DEFAULT: use the built-in Administrator
+       account, detected by SID suffix -500 so the localized name
+       ('Administrador' / 'Administrator' / ...) does not matter -- the
+       detected name is reported for ssh. It is enabled if disabled, it is
+       exempt from UAC remote token filtering (SSH sessions are elevated),
+       and its password is reset to the one-time random value below.
+       With -CreateUser a dedicated local account (-UserName, default
+       RMMCICD) is used instead: added to Administrators (group resolved by
+       SID S-1-5-32-544) and LocalAccountTokenFilterPolicy=1 is set, because
+       SSH logons are network logons and UAC filtering would otherwise hand
+       a plain admin member a NON-elevated token.
+       The account password is ALWAYS a generated one-time random value
+       (printed once; the account is SSH-only -- key auth is the real
+       credential).
     4. Binds the RMM CI controller SSH public key -- embedded below (public
        material only; the private key never ships with this script/ISO) -- into
        C:\ProgramData\ssh\administrators_authorized_keys with the strict ACLs
@@ -47,16 +51,18 @@
   fingerprint SHA256:Q+ANLXOrqWZf2mDimJDMRzbMlFQ0eAnP6DqN9toIeOg).
   Connect with:  ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>
 .EXAMPLE
-  .\enable-rmm-ssh.ps1
+  .\enable-rmm-ssh.ps1                       # built-in Administrator (default)
+.EXAMPLE
+  .\enable-rmm-ssh.ps1 -CreateUser           # dedicated RMMCICD account instead
 .EXAMPLE
   .\enable-rmm-ssh.ps1 -AutoReboot
-.EXAMPLE
-  .\enable-rmm-ssh.ps1 -UseBuiltInAdministrator
 .EXAMPLE
   .\enable-rmm-ssh.ps1 -PwshVersion 7.4.6 -PublicKeyFile C:\ci\other-controller.pub
 #>
 [CmdletBinding()]
 param(
+  # Account name used when -CreateUser is set (the default account is the
+  # built-in Administrator, detected by SID -- see -CreateUser below).
   [string]$UserName      = 'RMMCICD',
   # Embedded RMM CI controller PUBLIC key (ed25519, comment rmm-ci-controller).
   # Override with -PublicKey / -PublicKeyFile to trust a different controller.
@@ -70,9 +76,10 @@ param(
   [switch]$Phase2,
   # Reboot immediately instead of waiting when provisioning gets staged.
   [switch]$AutoReboot,
-  # Use the built-in Administrator account (detected by SID suffix -500, so
-  # the localized name does not matter) instead of creating RMMCICD.
-  [switch]$UseBuiltInAdministrator
+  # Create/use a dedicated local account (-UserName, default RMMCICD) instead
+  # of the built-in Administrator (the default). The dedicated-account path
+  # also sets LocalAccountTokenFilterPolicy=1 so its SSH sessions are elevated.
+  [switch]$CreateUser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -116,6 +123,7 @@ if ($Phase2) {
 function Stage-Phase2([string]$Reason) {
   Write-Step "Staging phase 2 (reason: $Reason)"
   $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase2 -UserName '$UserName' -Port $Port"
+  if ($CreateUser)    { $arg += ' -CreateUser' }
   if ($PwshVersion)   { $arg += " -PwshVersion '$PwshVersion'" }
   if ($PublicKeyFile) { $arg += " -PublicKeyFile '$PublicKeyFile'" }
   $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory (Split-Path $PSCommandPath)
@@ -279,10 +287,12 @@ if ($pwshExe) {
 $adminsGroup = (Get-LocalGroup | Where-Object { $_.SID -eq 'S-1-5-32-544' }).Name
 if (-not $adminsGroup) { throw 'Could not resolve the Administrators group (S-1-5-32-544).' }
 
-if ($UseBuiltInAdministrator) {
-  # Built-in Administrator: detect by SID suffix (-500) so the localized
-  # account name ('Administrator' / 'Administrador' / ...) does not matter;
-  # the detected name is what the controller must use for ssh.
+if (-not $CreateUser) {
+  # DEFAULT: built-in Administrator -- detect by SID suffix (-500) so the
+  # localized account name ('Administrador' / 'Administrator' / ...) does not
+  # matter; the detected name is what the controller must use for ssh. Exempt
+  # from UAC remote token filtering, so no registry change is needed.
+  $requested = $UserName
   $builtin = Get-LocalUser | Where-Object { $_.SID.Value.EndsWith('-500') } | Select-Object -First 1
   if (-not $builtin) { throw 'Built-in Administrator account (SID suffix -500) not found on this machine.' }
   $UserName = $builtin.Name
@@ -290,6 +300,9 @@ if ($UseBuiltInAdministrator) {
   if (-not $builtin.Enabled) {
     Write-Step 'Enabling the built-in Administrator account (its password resets to the random one-time value)'
     Enable-LocalUser -Name $UserName
+  }
+  if (($requested -ne $UserName) -and (Get-LocalUser -Name $requested -ErrorAction SilentlyContinue)) {
+    Write-Warning "Local account '$requested' exists from an earlier run but is unused in built-in mode -- remove it with: Remove-LocalUser -Name '$requested'"
   }
 } else {
   $existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
@@ -304,9 +317,9 @@ if ($UseBuiltInAdministrator) {
   Add-LocalGroupMember -Group $adminsGroup -Member $UserName -ErrorAction SilentlyContinue
 
   # SSH logons are NETWORK logons: UAC remote token filtering would hand a
-  # plain Administrators member (RMMCICD) a NON-elevated token, and the CI
-  # smoke harness requires elevation. The built-in Administrator (RID 500)
-  # is exempt from filtering; other local admins need this policy value.
+  # plain Administrators member a NON-elevated token, and the CI smoke
+  # harness requires elevation. The built-in Administrator (RID 500) is
+  # exempt from filtering; other local admins need this policy value.
   Write-Step 'Setting LocalAccountTokenFilterPolicy=1 so SSH sessions of this account are elevated'
   $uacPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
   if (-not (Test-Path $uacPath)) { New-Item -Path $uacPath -Force | Out-Null }
