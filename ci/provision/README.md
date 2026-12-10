@@ -16,8 +16,17 @@ como fase 2** y se completa solo tras el siguiente arranque.
    portable, verificado contra el `hashes.sha256` del release; si la API de
    GitHub no es alcanzable, usa la versión fijada `7.7.1` con su hash) y añade
    su directorio al PATH de máquina.
-3. Crea el usuario local **RMMCICD** como miembro de **Administrators**
-   (resuelto por SID `S-1-5-32-544`, válido en Windows localizado).
+3. Cuenta para el acceso SSH (por defecto, usuario local **RMMCICD** como
+   miembro de **Administrators**, grupo resuelto por SID `S-1-5-32-544`).
+   Con `-UseBuiltInAdministrator` usa el **Administrador integrado** en vez de
+   crear usuario (detectado por SID con terminación `-500`, así el nombre
+   localizado — `Administrador`/`Administrator` — da igual; el script informa
+   del nombre real detectado). La contraseña **siempre** se genera aleatoria
+   (una sola vez: consola o log de fase 2) porque la cuenta solo se usa por
+   SSH. El login SSH es un logon de red: la ruta RMMCICD fija
+   `LocalAccountTokenFilterPolicy=1` para que su token no salga filtrado (no
+   elevado); el Administrador integrado (RID 500) está exento y no requiere
+   el registro.
 4. Vincula la **clave pública del controlador CI** (embevida en el script) en
    `C:\ProgramData\ssh\administrators_authorized_keys` con las ACL estrictas que
    exige el sshd de Windows (SYSTEM + Administrators + dueño).
@@ -74,19 +83,41 @@ Códigos de salida: **0** = aprovisionado · **3010** = stageado, reboot pendien
   Nunca se incluye en el repo, en el script ni en el ISO. No lleva passphrase
   (uso desatendido en CI): la máquina controladora es la raíz de confianza.
 
+## Cuenta SSH: RMMCICD vs Administrador integrado
+
+- **RMMCICD** (default): cuenta dedicada, con nombre predecible para el
+  controlador (`ssh RMMCICD@host`, sin depender del idioma), auditable y
+  revocable sin tocar cuentas integradas. El login SSH es un logon de **red**:
+  el filtrado de tokens UAC le daría un token **no elevado** por defecto, así
+  que el script fija `LocalAccountTokenFilterPolicy=1`. Ese valor debilita el
+  filtrado UAC remoto para **todas** las cuentas locales admin de la máquina:
+  aceptable en objetivos CI dedicados; en máquinas con usuarios humanos,
+  conviene usar la otra ruta.
+- **`-UseBuiltInAdministrator`**: usa el Administrador integrado, detectado
+  por **SID** (terminación `-500`), por lo que el nombre localizado
+  (`Administrador`, `Administrator`, …) da igual — el script informa del
+  nombre real detectado para el `ssh`. Se habilita si está deshabilitado y su
+  contraseña se resetea a la aleatoria de un solo uso (**disruptivo** si
+  humanos usan esa cuenta). Está exento del filtrado UAC remoto → token
+  elevado sin tocar el registro. Caveat: en un controlador de dominio, RID 500
+  = Administrator del dominio (los objetivos DC son scan-only de todas formas).
+
 ## Uso en el objetivo (PowerShell elevado)
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\enable-rmm-ssh.ps1
 ```
 
-Opcional: `-AutoReboot` (reinicia solo si stagea), `-PublicKeyFile` (otra
-clave), `-PwshVersion 7.4.6` (fijar versión de pwsh en vez de "latest"),
-`-SetPassword`, `-Port`, `-UserName`. `-Phase2` es interno (lo usa la tarea
-stageada). Sin `-SetPassword` y con usuario nuevo se genera una contraseña
-aleatoria mostrada **una sola vez** (no se guarda en ningún sitio): el sshd de
-Windows rechaza cuentas sin contraseña incluso con autenticación por clave
-pública.
+Opcional: `-UseBuiltInAdministrator` (usa el Administrador integrado en vez de
+crear RMMCICD), `-AutoReboot` (reinicia solo si stagea), `-PublicKeyFile`
+(otra clave), `-PwshVersion 7.4.6` (fijar versión de pwsh en vez de "latest"),
+`-SetPassword` (override de la contraseña), `-Port`, `-UserName`. `-Phase2` es
+interno (lo usa la tarea stageada). La contraseña **siempre** se genera
+aleatoriamente (mostrada **una sola vez**, en consola o en el log de fase 2;
+no se guarda): la cuenta solo se usa por SSH, y el sshd de Windows rechaza
+cuentas sin contraseña incluso con autenticación por clave pública. En una
+re-ejecución la contraseña se regenera (inofensivo: la autenticación real es
+la clave).
 
 ## Desde el controlador
 

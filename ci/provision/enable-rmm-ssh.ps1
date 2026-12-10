@@ -16,8 +16,16 @@
     2. Installs PowerShell 7 (pwsh) from the official GitHub releases (portable
        ZIP, SHA256-verified when the expected hash is known) when pwsh is not
        already present, and adds its directory to the machine PATH.
-    3. Creates the local user RMMCICD as a member of Administrators (resolved
-       by SID S-1-5-32-544, so it works on localized Windows).
+    3. Account for SSH logons. Default: create the local user RMMCICD as a
+       member of Administrators (group resolved by SID S-1-5-32-544, so it
+       works on localized Windows) and set LocalAccountTokenFilterPolicy=1 --
+       SSH logons are network logons and UAC remote filtering would otherwise
+       hand it a NON-elevated token. With -UseBuiltInAdministrator the built-in
+       Administrator account is used instead: detected by SID suffix -500 (the
+       localized name does not matter; the detected name is reported for ssh),
+       enabled if disabled, and exempt from UAC filtering. The account password
+       is ALWAYS a generated one-time random value (printed once; the account
+       is SSH-only -- key auth is the real credential).
     4. Binds the RMM CI controller SSH public key -- embedded below (public
        material only; the private key never ships with this script/ISO) -- into
        C:\ProgramData\ssh\administrators_authorized_keys with the strict ACLs
@@ -43,6 +51,8 @@
 .EXAMPLE
   .\enable-rmm-ssh.ps1 -AutoReboot
 .EXAMPLE
+  .\enable-rmm-ssh.ps1 -UseBuiltInAdministrator
+.EXAMPLE
   .\enable-rmm-ssh.ps1 -PwshVersion 7.4.6 -PublicKeyFile C:\ci\other-controller.pub
 #>
 [CmdletBinding()]
@@ -59,7 +69,10 @@ param(
   # Set when re-running as the staged post-reboot continuation (SYSTEM task).
   [switch]$Phase2,
   # Reboot immediately instead of waiting when provisioning gets staged.
-  [switch]$AutoReboot
+  [switch]$AutoReboot,
+  # Use the built-in Administrator account (detected by SID suffix -500, so
+  # the localized name does not matter) instead of creating RMMCICD.
+  [switch]$UseBuiltInAdministrator
 )
 
 $ErrorActionPreference = 'Stop'
@@ -262,36 +275,58 @@ if ($pwshExe) {
   }
 }
 
-# --- 4. User + group ---------------------------------------------------------
-$existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
-if (-not $existing) {
-  Write-Step "Creating local user '$UserName'"
-  New-LocalUser -Name $UserName -AccountNeverExpires -Description 'RMM CI/CD provisioning account (elevated)' | Out-Null
-} else {
-  Write-Step "User '$UserName' already exists"
-}
-
+# --- 4. Account + group -------------------------------------------------------
 $adminsGroup = (Get-LocalGroup | Where-Object { $_.SID -eq 'S-1-5-32-544' }).Name
 if (-not $adminsGroup) { throw 'Could not resolve the Administrators group (S-1-5-32-544).' }
-Write-Step "Adding '$UserName' to '$adminsGroup'"
-Add-LocalGroupMember -Group $adminsGroup -Member $UserName -ErrorAction SilentlyContinue
 
+if ($UseBuiltInAdministrator) {
+  # Built-in Administrator: detect by SID suffix (-500) so the localized
+  # account name ('Administrator' / 'Administrador' / ...) does not matter;
+  # the detected name is what the controller must use for ssh.
+  $builtin = Get-LocalUser | Where-Object { $_.SID.Value.EndsWith('-500') } | Select-Object -First 1
+  if (-not $builtin) { throw 'Built-in Administrator account (SID suffix -500) not found on this machine.' }
+  $UserName = $builtin.Name
+  Write-Step "Using the built-in Administrator account, detected by SID as '$UserName'"
+  if (-not $builtin.Enabled) {
+    Write-Step 'Enabling the built-in Administrator account (its password resets to the random one-time value)'
+    Enable-LocalUser -Name $UserName
+  }
+} else {
+  $existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
+  if (-not $existing) {
+    Write-Step "Creating local user '$UserName'"
+    New-LocalUser -Name $UserName -AccountNeverExpires:$true -Description 'RMM CI/CD provisioning account (elevated, SSH-only)' | Out-Null
+  } else {
+    Write-Step "User '$UserName' already exists"
+  }
+
+  Write-Step "Adding '$UserName' to '$adminsGroup'"
+  Add-LocalGroupMember -Group $adminsGroup -Member $UserName -ErrorAction SilentlyContinue
+
+  # SSH logons are NETWORK logons: UAC remote token filtering would hand a
+  # plain Administrators member (RMMCICD) a NON-elevated token, and the CI
+  # smoke harness requires elevation. The built-in Administrator (RID 500)
+  # is exempt from filtering; other local admins need this policy value.
+  Write-Step 'Setting LocalAccountTokenFilterPolicy=1 so SSH sessions of this account are elevated'
+  $uacPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+  if (-not (Test-Path $uacPath)) { New-Item -Path $uacPath -Force | Out-Null }
+  Set-ItemProperty -Path $uacPath -Name 'LocalAccountTokenFilterPolicy' -Value 1 -Type DWord
+}
+
+# The account is SSH-only: sshd rejects blank-password accounts even for key
+# auth, so ALWAYS (re)set a strong random password, print it ONCE and store
+# nothing -- the SSH key is the only login path the CI uses. Re-runs rotate
+# it (harmless). In a staged phase 2 there is no console: the password lands
+# in the transcript log instead.
 if ($SetPassword) {
-  Write-Step 'Setting / resetting the password'
-  Set-LocalUser -Name $UserName -Password $SetPassword -PasswordNeverExpires
-} elseif (-not $existing) {
-  # Windows sshd rejects blank-password accounts even for key auth, so the
-  # account must have a password. Generate a strong one, print it ONCE, and
-  # store nothing -- the SSH key is the only login path the CI uses.
-  # (In a staged phase 2 there is no console: the password lands in the
-  # transcript log instead -- see the WARNING below.)
+  Write-Step 'Setting / resetting the password from -SetPassword'
+  Set-LocalUser -Name $UserName -Password $SetPassword -PasswordNeverExpires:$true
+} else {
   Write-Step 'Generating a one-time random password (stored nowhere)'
   $plain  = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ })
   $secure = ConvertTo-SecureString $plain -AsPlainText -Force
-  Set-LocalUser -Name $UserName -Password $secure -PasswordNeverExpires
+  Set-LocalUser -Name $UserName -Password $secure -PasswordNeverExpires:$true
   Write-Warning ("Password for {0} (shown once{1}): {2}" -f $UserName, $(if ($transcriptStarted) { ", recorded in $Phase2LogPath -- delete the log after use" } else { ', not stored' }), $plain)
-} else {
-  Write-Step "No -SetPassword given and the user exists -- leaving its password untouched"
 }
 
 # --- 5. Bind the public key ---------------------------------------------------
@@ -409,7 +444,7 @@ Write-Host "  sshd           : Automatic / running (port $Port)"
 Write-Host "  default shell  : $shellLine"
 Write-Host "  public key     : bound ($keyType)"
 Write-Host '  controller key : ~/.ssh/rmm_ci_ed25519'
-Write-Host '  connect with   : ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>'
+Write-Host "  connect with   : ssh -i ~/.ssh/rmm_ci_ed25519 $UserName@<host>"
 Write-Host '===================================='
 
 if ($Phase2) {
