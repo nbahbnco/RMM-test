@@ -18,15 +18,18 @@
        already present, and adds its directory to the machine PATH.
     3. Account for SSH logons. DEFAULT: use the built-in Administrator
        account, detected by SID suffix -500 so the localized name
-       ('Administrador' / 'Administrator' / ...) does not matter -- the
-       detected name is reported for ssh. It is enabled if disabled, it is
-       exempt from UAC remote token filtering (SSH sessions are elevated),
-       and its password is reset to the one-time random value below.
-       With -CreateUser a dedicated local account (-UserName, default
-       RMMCICD) is used instead: added to Administrators (group resolved by
-       SID S-1-5-32-544) and LocalAccountTokenFilterPolicy=1 is set, because
-       SSH logons are network logons and UAC filtering would otherwise hand
-       a plain admin member a NON-elevated token.
+       ('Administrador' / 'Administrator' / ...) does not matter -- it is
+       then RENAMED to -UserName (default RMMCICD) so every machine offers
+       the same stable ssh interface regardless of Windows language. It is
+       enabled if disabled, exempt from UAC remote token filtering (SSH
+       sessions are elevated), and its password is reset to the one-time
+       random value below. If -UserName is already taken by another account,
+       the rename is skipped (with a warning) and ssh uses the detected
+       localized name. With -CreateUser a dedicated local account
+       (-UserName) is used instead: added to Administrators (group resolved
+       by SID S-1-5-32-544) and LocalAccountTokenFilterPolicy=1 is set,
+       because SSH logons are network logons and UAC filtering would
+       otherwise hand a plain admin member a NON-elevated token.
        The account password is ALWAYS a generated one-time random value
        (printed once; the account is SSH-only -- key auth is the real
        credential).
@@ -51,7 +54,7 @@
   fingerprint SHA256:Q+ANLXOrqWZf2mDimJDMRzbMlFQ0eAnP6DqN9toIeOg).
   Connect with:  ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>
 .EXAMPLE
-  .\enable-rmm-ssh.ps1                       # built-in Administrator (default)
+  .\enable-rmm-ssh.ps1                       # built-in Administrator, renamed to RMMCICD (default)
 .EXAMPLE
   .\enable-rmm-ssh.ps1 -CreateUser           # dedicated RMMCICD account instead
 .EXAMPLE
@@ -61,8 +64,9 @@
 #>
 [CmdletBinding()]
 param(
-  # Account name used when -CreateUser is set (the default account is the
-  # built-in Administrator, detected by SID -- see -CreateUser below).
+  # Stable SSH account name: default mode RENAMES the built-in Administrator
+  # (SID -500) to it; with -CreateUser it is the dedicated account to
+  # create/use instead.
   [string]$UserName      = 'RMMCICD',
   # Embedded RMM CI controller PUBLIC key (ed25519, comment rmm-ci-controller).
   # Override with -PublicKey / -PublicKeyFile to trust a different controller.
@@ -290,20 +294,27 @@ if (-not $adminsGroup) { throw 'Could not resolve the Administrators group (S-1-
 if (-not $CreateUser) {
   # DEFAULT: built-in Administrator -- detect by SID suffix (-500) so the
   # localized account name ('Administrador' / 'Administrator' / ...) does not
-  # matter; the detected name is what the controller must use for ssh. Exempt
-  # from UAC remote token filtering, so no registry change is needed.
-  $requested = $UserName
+  # matter. Exempt from UAC remote token filtering, so no registry change is
+  # needed. Then rename it to -UserName (default RMMCICD) so every machine
+  # exposes the same stable ssh interface regardless of Windows language.
   $builtin = Get-LocalUser | Where-Object { $_.SID.Value.EndsWith('-500') } | Select-Object -First 1
   if (-not $builtin) { throw 'Built-in Administrator account (SID suffix -500) not found on this machine.' }
-  $UserName = $builtin.Name
-  Write-Step "Using the built-in Administrator account, detected by SID as '$UserName'"
   if (-not $builtin.Enabled) {
     Write-Step 'Enabling the built-in Administrator account (its password resets to the random one-time value)'
-    Enable-LocalUser -Name $UserName
+    Enable-LocalUser -Name $builtin.Name
   }
-  if (($requested -ne $UserName) -and (Get-LocalUser -Name $requested -ErrorAction SilentlyContinue)) {
-    Write-Warning "Local account '$requested' exists from an earlier run but is unused in built-in mode -- remove it with: Remove-LocalUser -Name '$requested'"
+  $sshName = $builtin.Name
+  if ($builtin.Name -eq $UserName) {
+    Write-Step "Built-in Administrator is already named '$UserName' (stable SSH interface)"
+  } elseif (Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue) {
+    Write-Warning "Account '$UserName' already exists under a different SID -- built-in keeps its name '$($builtin.Name)'; ssh with that until the collision is resolved"
+  } else {
+    Write-Step "Renaming built-in Administrator '$($builtin.Name)' to '$UserName' (stable SSH interface)"
+    Rename-LocalUser -Name $builtin.Name -NewName $UserName
+    $sshName = $UserName
   }
+  $UserName = $sshName
+  Write-Step "SSH account resolved: '$UserName' (built-in Administrator, SID ...-500)"
 } else {
   $existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
   if (-not $existing) {
