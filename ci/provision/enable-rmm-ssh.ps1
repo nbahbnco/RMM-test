@@ -295,7 +295,7 @@ if ($UseBuiltInAdministrator) {
   $existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
   if (-not $existing) {
     Write-Step "Creating local user '$UserName'"
-    New-LocalUser -Name $UserName -AccountNeverExpires:$true -Description 'RMM CI/CD provisioning account (elevated, SSH-only)' | Out-Null
+    New-LocalUser -Name $UserName -AccountNeverExpires:$true -Description 'RMM CI/CD provisioning account (SSH-only)' | Out-Null
   } else {
     Write-Step "User '$UserName' already exists"
   }
