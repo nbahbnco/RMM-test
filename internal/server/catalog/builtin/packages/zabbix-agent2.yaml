@@ -1,0 +1,84 @@
+# Official Go-based Zabbix Agent 2 LTS (7.0.x x64 OpenSSL MSI).
+# Inherits silent msiexec execution, exit codes [0, 3010], and INSTALLDIR from `msi`.
+slug: zabbix-agent2
+extends: msi
+name: Zabbix Agent 2
+version: "7.0.32"
+category: Monitoring
+description: Official Go-based Zabbix Agent 2 LTS (x64 OpenSSL MSI) with active/passive server config, {{device.hostname}} macro, auto-registration metadata, and optional TLS PSK.
+download_url: https://cdn.zabbix.com/zabbix/binaries/stable/7.0/7.0.32/zabbix_agent2-7.0.32-windows-amd64-openssl.msi
+filename: zabbix_agent2-7.0.32-windows-amd64-openssl.msi
+
+upstream:
+  provider: web_regex
+  check_url: https://cdn.zabbix.com/zabbix/binaries/stable/7.0/
+  version_regex: 'href="(\d+\.\d+\.\d+)/"'
+  download_url_template: https://cdn.zabbix.com/zabbix/binaries/stable/{{version_major_minor}}/{{version}}/zabbix_agent2-{{version}}-windows-amd64-openssl.msi
+  filename_template: zabbix_agent2-{{version}}-windows-amd64-openssl.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Zabbix Agent 2
+parameters:
+  - key: SERVER
+    label: Zabbix Server / Proxy (Passive)
+    description: Comma-delimited IP addresses or DNS names of Zabbix servers/proxies (required by Zabbix MSI)
+    default: ""
+    required: true
+    arg_format: "SERVER={{value}}"
+  - key: SERVERACTIVE
+    label: Zabbix ServerActive (Active Checks)
+    description: Zabbix server/proxy host:port for active checks & auto-registration (e.g. 192.168.100.100:10051)
+    default: ""
+    arg_format: "SERVERACTIVE={{value}}"
+    omit_if_empty: true
+  - key: HOSTNAME
+    label: Endpoint Hostname in Zabbix
+    description: Defaults to {{device.hostname}} so each Windows machine registers with its own unique hostname
+    default: "{{device.hostname}}"
+    required: true
+    arg_format: "HOSTNAME={{value}}"
+  - key: LISTENPORT
+    label: Agent Listen Port
+    description: Local TCP port for passive checks (default 10050)
+    default: "10050"
+    arg_format: "LISTENPORT={{value}}"
+    omit_if_empty: true
+  - key: HOSTMETADATA
+    label: HostMetadata (Auto-Registration)
+    description: Optional metadata string used by Zabbix Server active auto-registration rules (e.g. Windows Workstation)
+    default: "Windows"
+    arg_format: "HOSTMETADATA={{value}}"
+    omit_if_empty: true
+  - key: ENABLEPATH
+    label: Add Zabbix to System PATH
+    description: "1 = Add Zabbix Agent directory to Windows PATH, 0 = Do not modify PATH"
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "ENABLEPATH={{value}}"
+  - key: TLSCONNECT
+    label: TLS Outbound Mode (TLSConnect)
+    description: Leave empty/unencrypted, or set psk / cert
+    default: ""
+    options: ["", "unencrypted", "psk", "cert"]
+    arg_format: "TLSCONNECT={{value}}"
+    omit_if_empty: true
+  - key: TLSACCEPT
+    label: TLS Inbound Mode (TLSAccept)
+    description: Leave empty/unencrypted, or set psk / cert
+    default: ""
+    options: ["", "unencrypted", "psk", "cert"]
+    arg_format: "TLSACCEPT={{value}}"
+    omit_if_empty: true
+  - key: TLSPSKIDENTITY
+    label: TLS PSK Identity
+    description: PSK identity string when TLSConnect/TLSAccept uses psk
+    default: ""
+    arg_format: "TLSPSKIDENTITY={{value}}"
+    omit_if_empty: true
+  - key: TLSPSKVALUE
+    label: TLS PSK Hex Secret
+    description: Pre-shared key hex value (32+ bytes hex) when using psk (redacted in audit logs)
+    default: ""
+    arg_format: "TLSPSKVALUE={{value}}"
+    omit_if_empty: true

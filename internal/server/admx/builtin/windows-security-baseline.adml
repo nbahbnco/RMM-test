@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Microsoft Windows Security Baseline</displayName>
+  <description>Microsoft Security Compliance Toolkit (SCT) Administrative Templates &amp; Registry Hardening Baseline for Windows 11 &amp; Windows Server</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_Root">Windows Security Baseline</string>
+      <string id="Cat_LsaCreds">Account, Credential Protection &amp; LSASS</string>
+      <string id="Cat_UacLogon">User Account Control (UAC) &amp; Logon Security</string>
+      <string id="Cat_Laps">Windows LAPS (Local Admin Password Solution)</string>
+      <string id="Cat_DefenderAsr">Microsoft Defender Antivirus &amp; Exploit Guard (ASR)</string>
+      <string id="Cat_SmartScreen">SmartScreen, CredSSP, RPC &amp; Exploit Mitigation</string>
+      <string id="Cat_NetworkSmb">Network, SMB, LLMNR, NetBIOS &amp; Hardened UNC</string>
+      <string id="Cat_Firewall">Windows Defender Firewall (Domain, Private &amp; Public)</string>
+      <string id="Cat_PowerShellAudit">PowerShell, WinRM &amp; Command-Line Auditing</string>
+      <string id="Cat_Rdp">Remote Desktop Services (RDP) Hardening</string>
+      <string id="Cat_OsDevice">BitLocker, Removable Media, AutoPlay &amp; OS Hardening</string>
+
+      <!-- 1. LSA & Credentials -->
+      <string id="LsaRunAsPPL">Configure LSASS to run as a Protected Process Light (RunAsPPL)</string>
+      <string id="LsaRunAsPPL_Explain">Microsoft Baseline Recommended: Enabled (1 = Enabled with UEFI Lock, or 2 = Enabled without UEFI Lock). Protects Local Security Authority Subsystem Service (lsass.exe) memory against credential dumping tools such as Mimikatz.</string>
+      <string id="LsaRunAsPPL_UEFI">Enabled with UEFI Lock (1) — Recommended</string>
+      <string id="LsaRunAsPPL_NoUEFI">Enabled without UEFI Lock (2)</string>
+      <string id="LsaRunAsPPL_Disabled">Disabled (0)</string>
+
+      <string id="WDigestAuthentication">WDigest Authentication (plaintext credential caching in memory)</string>
+      <string id="WDigestAuthentication_Explain">Microsoft Baseline Recommended: Disabled (UseLogonCredential = 0). Prevents LSASS from retaining cleartext user passwords in memory for HTTP Digest authentication.</string>
+
+      <string id="DeviceGuardVBS">Turn On Virtualization Based Security (VBS &amp; Credential Guard)</string>
+      <string id="DeviceGuardVBS_Explain">Microsoft Baseline Recommended: Enabled with Secure Boot + DMA Protection (3) and Credential Guard Enabled with UEFI Lock (1). Isolates NTLM hashes, Kerberos TGTs, and LSASS secrets inside Hyper-V VTL1.</string>
+      <string id="VBS_SecureBootDMA">Secure Boot and DMA Protection (3) — Recommended</string>
+      <string id="VBS_SecureBootOnly">Secure Boot only (1)</string>
+      <string id="CredGuard_UEFI">Credential Guard Enabled with UEFI Lock (1) — Recommended</string>
+      <string id="CredGuard_NoLock">Credential Guard Enabled without lock (2)</string>
+      <string id="CredGuard_Disabled">Credential Guard Disabled (0)</string>
+
+      <string id="DisableDomainCreds">Network access: Do not allow storage of passwords and credentials for network authentication</string>
+      <string id="DisableDomainCreds_Explain">Microsoft Baseline Recommended: Enabled (1). Prevents Credential Manager from storing domain credentials that could be extracted post-compromise.</string>
+
+      <string id="NoLMHash">Network security: Do not store LAN Manager hash value on next password change</string>
+      <string id="NoLMHash_Explain">Microsoft Baseline Recommended: Enabled (1). Prevents Windows from storing cryptographically weak LAN Manager (LM) password hashes in the local SAM database.</string>
+
+      <string id="LmCompatibilityLevel">Network security: LAN Manager authentication level</string>
+      <string id="LmCompatibilityLevel_Explain">Microsoft Baseline Recommended: Enabled -> Send NTLMv2 response only. Refuse LM &amp; NTLM (5). Blocks legacy LM and NTLMv1 challenge-response protocols vulnerable to offline cracking and relay attacks.</string>
+      <string id="LmLevel_5">Send NTLMv2 response only. Refuse LM &amp; NTLM (5) — Recommended</string>
+      <string id="LmLevel_4">Send NTLMv2 response only. Refuse LM (4)</string>
+      <string id="LmLevel_3">Send NTLMv2 response only (3)</string>
+
+      <string id="CachedLogonsCount">Interactive logon: Number of previous logons to cache (in case domain controller is not available)</string>
+      <string id="CachedLogonsCount_Explain">Microsoft Baseline Recommended: Enabled (2 or 4 on workstations; 0 on member servers where offline domain logon is unnecessary). Reduces cached domain verifier exposure (MSCASH2).</string>
+      <string id="CachedLogons_2">2 logons — Workstation Baseline</string>
+      <string id="CachedLogons_4">4 logons — Laptop Mobility</string>
+      <string id="CachedLogons_0">0 logons (Disable caching) — Server Baseline</string>
+      <string id="CachedLogons_10">10 logons (Windows Default)</string>
+
+      <string id="LocalAccountTokenFilterPolicy">Apply UAC restrictions to local accounts on network logons (Pass-the-Hash mitigation)</string>
+      <string id="LocalAccountTokenFilterPolicy_Explain">Microsoft SecGuide Baseline Recommended: Enabled (LocalAccountTokenFilterPolicy = 0). Strips administrative rights from local accounts authenticating remotely over SMB/RPC/WMI, blocking lateral Pass-the-Hash movement with shared local admin credentials.</string>
+
+      <string id="RestrictAnonymousSAMAndShares">Network access: Restrict anonymous enumeration of SAM accounts and shares</string>
+      <string id="RestrictAnonymousSAMAndShares_Explain">Microsoft Baseline Recommended: Enabled. Enforces RestrictAnonymousSAM = 1, RestrictAnonymous = 1, and EveryoneIncludesAnonymous = 0 to block unauthenticated reconnaissance.</string>
+
+      <!-- 2. UAC & Logon -->
+      <string id="EnableLUA">User Account Control: Run all administrators in Admin Approval Mode</string>
+      <string id="EnableLUA_Explain">Microsoft Baseline Recommended: Enabled (1). Enforces split-token User Account Control for all administrative accounts.</string>
+
+      <string id="ConsentPromptBehaviorAdmin">User Account Control: Behavior of the elevation prompt for administrators in Admin Approval Mode</string>
+      <string id="ConsentPromptBehaviorAdmin_Explain">Microsoft Baseline Recommended: Enabled -> Prompt for consent on the secure desktop (2) or Prompt for credentials on the secure desktop (1).</string>
+      <string id="UACAdmin_ConsentSecure">Prompt for consent on the secure desktop (2) — Recommended</string>
+      <string id="UACAdmin_CredsSecure">Prompt for credentials on the secure desktop (1) — High Security</string>
+      <string id="UACAdmin_NonWindows">Prompt for consent for non-Windows binaries (5)</string>
+      <string id="UACAdmin_NoPrompt">Elevate without prompting (0 — Insecure)</string>
+
+      <string id="ConsentPromptBehaviorUser">User Account Control: Behavior of the elevation prompt for standard users</string>
+      <string id="ConsentPromptBehaviorUser_Explain">Microsoft Baseline Recommended: Enabled -> Automatically deny elevation requests (0). Prevents standard users from being phished into typing over-the-shoulder admin credentials and forces administrative tasks onto dedicated admin sessions.</string>
+      <string id="UACUser_AutoDeny">Automatically deny elevation requests (0) — Recommended</string>
+      <string id="UACUser_CredsSecure">Prompt for credentials on the secure desktop (1)</string>
+      <string id="UACUser_CredsNormal">Prompt for credentials (3)</string>
+
+      <string id="PromptOnSecureDesktop">User Account Control: Switch to the secure desktop when prompting for elevation</string>
+      <string id="PromptOnSecureDesktop_Explain">Microsoft Baseline Recommended: Enabled (1). Isolates UAC elevation prompts on Winlogon secure desktop so user-mode malware cannot spoof UI clicks.</string>
+
+      <string id="FilterAdministratorToken">User Account Control: Admin Approval Mode for the Built-in Administrator account</string>
+      <string id="FilterAdministratorToken_Explain">Microsoft Baseline Recommended: Enabled (1). Ensures even RID 500 Built-in Administrator runs under split-token UAC protection.</string>
+
+      <string id="InactivityTimeoutSecs">Interactive logon: Machine inactivity limit (seconds before screen lock)</string>
+      <string id="InactivityTimeoutSecs_Explain">Microsoft Baseline Recommended: Enabled -> 900 seconds (15 minutes) or less. Automatically locks interactive console sessions when idle.</string>
+
+      <string id="DontDisplayLastUserName">Interactive logon: Do not display last signed-in user</string>
+      <string id="DontDisplayLastUserName_Explain">Microsoft Baseline Recommended: Enabled (1) on shared/high-security systems and servers. Hides the previous username and logon tile on the Windows lock screen.</string>
+
+      <!-- 3. Windows LAPS -->
+      <string id="LapsBackupDirectory">Configure Windows LAPS password backup directory</string>
+      <string id="LapsBackupDirectory_Explain">Microsoft Baseline Recommended: Enabled (1 = Microsoft Entra ID, or 2 = Active Directory). Automatically rotates and escrows unique local administrator passwords per device.</string>
+      <string id="LapsDir_EntraID">Backup password to Microsoft Entra ID / Azure AD (1)</string>
+      <string id="LapsDir_ActiveDirectory">Backup password to Active Directory (2)</string>
+      <string id="LapsDir_Disabled">Disabled (0)</string>
+
+      <string id="LapsPasswordSettings">Windows LAPS Password Settings (Complexity, Length &amp; Age)</string>
+      <string id="LapsPasswordSettings_Explain">Microsoft Baseline Recommended: Enabled -> Large + small letters + numbers + special characters (4), minimum length 16, maximum age 30 days.</string>
+      <string id="LapsComplex_4">Large + small letters + numbers + specials (4) — Recommended</string>
+      <string id="LapsComplex_3">Large + small letters + numbers (3)</string>
+
+      <string id="LapsPostAuth">Windows LAPS Post-Authentication Actions</string>
+      <string id="LapsPostAuth_Explain">Microsoft Baseline Recommended: Enabled -> Reset password and logoff managed account (3) after grace period (e.g. 24 hours) following local admin authentication.</string>
+      <string id="LapsPost_ResetLogoff">Reset password and logoff managed account (3) — Recommended</string>
+      <string id="LapsPost_ResetOnly">Reset password without logoff (1)</string>
+      <string id="LapsPost_Disabled">Disabled (0)</string>
+
+      <!-- 4. Microsoft Defender & ASR -->
+      <string id="DefenderDisableAntiSpyware">Turn off Microsoft Defender Antivirus</string>
+      <string id="DefenderDisableAntiSpyware_Explain">Microsoft Baseline Recommended: Disabled (DisableAntiSpyware = 0). Ensures Microsoft Defender Antivirus cannot be disabled via local registry policy.</string>
+
+      <string id="DefenderRealTimeProtection">Turn on Microsoft Defender Real-Time, Behavior, IOAV &amp; Script Scanning</string>
+      <string id="DefenderRealTimeProtection_Explain">Microsoft Baseline Recommended: Enabled. Enforces real-time monitoring, behavior monitoring, downloaded file/attachment scanning (IOAV), and AMSI script scanning.</string>
+
+      <string id="DefenderPUAProtection">Configure detection for Potentially Unwanted Applications (PUA)</string>
+      <string id="DefenderPUAProtection_Explain">Microsoft Baseline Recommended: Enabled -> Block PUA (1). Blocks adware, bundleware, cryptominers, and evasive greyware.</string>
+      <string id="PUA_Block">Block Potentially Unwanted Applications (1) — Recommended</string>
+      <string id="PUA_Audit">Audit Mode only (2)</string>
+      <string id="PUA_Disabled">Disabled (0)</string>
+
+      <string id="DefenderCloudProtection">Configure Microsoft MAPS Cloud Protection &amp; Block at First Sight</string>
+      <string id="DefenderCloudProtection_Explain">Microsoft Baseline Recommended: Enabled -> Advanced MAPS (2), Send safe samples automatically (1), and Block at First Sight enabled.</string>
+      <string id="MAPS_Advanced">Advanced MAPS telemetry (2) — Recommended</string>
+      <string id="MAPS_Basic">Basic MAPS telemetry (1)</string>
+      <string id="Samples_SafeAuto">Send safe samples automatically (1) — Recommended</string>
+      <string id="Samples_AllAuto">Send all samples automatically (3)</string>
+      <string id="Samples_Never">Never send samples (2)</string>
+
+      <string id="DefenderNetworkProtection">Prevent users and apps from accessing dangerous websites (Exploit Guard Network Protection)</string>
+      <string id="DefenderNetworkProtection_Explain">Microsoft Baseline Recommended: Enabled -> Block (1). Extends SmartScreen reputation blocking across all processes, command-line tools, and non-Microsoft browsers.</string>
+      <string id="ExploitGuard_Block">Block (1) — Recommended</string>
+      <string id="ExploitGuard_Audit">Audit Mode (2)</string>
+      <string id="ExploitGuard_Disabled">Disabled (0)</string>
+
+      <string id="DefenderControlledFolderAccess">Configure Controlled Folder Access (Ransomware Protection)</string>
+      <string id="DefenderControlledFolderAccess_Explain">High-Security Recommended: Enabled -> Block (1) or Audit (2). Protects user document folders and system sectors against unauthorized modification by untrusted executables.</string>
+
+      <string id="DefenderASRRules">Configure Attack Surface Reduction (ASR) rules</string>
+      <string id="DefenderASRRules_Explain">Microsoft Baseline Recommended: Enabled with &lt;rule_guid&gt;=1 (Block), 2 (Audit), or 6 (Warn). Key ASR GUIDs: 9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2=1 (Block credential stealing from LSASS), d4f940ab-401b-4efc-aadc-ad5f3c50688a=1 (Block Office apps creating child processes), be9ba2d9-53ea-4cdc-84e5-9b1eeee46550=1 (Block executable content from email/webmail), 5beb7efe-fd9a-4556-801d-275e5ffc04cc=1 (Block obfuscated scripts), b2b3f03d-6a65-4f7b-a9c7-1c7ef74a9ba4=1 (Block untrusted processes from USB).</string>
+
+      <!-- 5. SmartScreen, CredSSP, RPC & SEHOP -->
+      <string id="EnableSmartScreen">Configure Windows Defender SmartScreen</string>
+      <string id="EnableSmartScreen_Explain">Microsoft Baseline Recommended: Enabled -> Warn and prevent bypass ("Warn"). Prevents users from ignoring SmartScreen warnings on unrecognized downloaded executables.</string>
+      <string id="SmartScreen_WarnBlock">Warn and prevent bypass (Warn) — Recommended</string>
+      <string id="SmartScreen_Prompt">Warn user (Prompt)</string>
+
+      <string id="EncryptionOracleRemediation">Encryption Oracle Remediation (CredSSP CVE-2018-0886)</string>
+      <string id="EncryptionOracleRemediation_Explain">Microsoft Baseline Recommended: Enabled -> Force Updated Clients (0). Blocks CredSSP man-in-the-middle attacks during RDP and WinRM authentication.</string>
+      <string id="CredSSP_ForceUpdated">Force Updated Clients (0) — Recommended</string>
+      <string id="CredSSP_Mitigated">Mitigated (1)</string>
+      <string id="CredSSP_Vulnerable">Vulnerable (2)</string>
+
+      <string id="RestrictRemoteClients">Restrict Unauthenticated RPC clients</string>
+      <string id="RestrictRemoteClients_Explain">Microsoft Baseline Recommended: Enabled -> Authenticated without exceptions (1) on workstations. Requires authentication for incoming RPC connections.</string>
+      <string id="RPC_AuthNoExceptions">Authenticated without exceptions (1) — Recommended</string>
+      <string id="RPC_AuthExceptions">Authenticated with exceptions (2)</string>
+      <string id="RPC_None">None — Allow unauthenticated RPC (0)</string>
+
+      <string id="SEHOPProtection">Enable Structured Exception Handling Overwrite Protection (SEHOP)</string>
+      <string id="SEHOPProtection_Explain">Microsoft SecGuide Recommended: Enabled (DisableExceptionChainValidation = 0). Validates SEH chains at runtime to block stack-based buffer overflow exploits.</string>
+
+      <!-- 6. Network, SMB, DNS & UNC -->
+      <string id="TurnOffLLMNR">Turn off multicast name resolution (LLMNR)</string>
+      <string id="TurnOffLLMNR_Explain">Microsoft Baseline Recommended: Enabled (EnableMulticast = 0). Mitigates Responder / link-local NTLMv2 hash capture attacks on local subnets.</string>
+
+      <string id="ConfigureNetbiosOptions">Configure NetBIOS name resolution settings</string>
+      <string id="ConfigureNetbiosOptions_Explain">Microsoft Baseline Recommended: Enabled -> Disable NetBIOS name resolution on public networks (2) or Disable all NetBIOS name resolution (0) to prevent NBNS spoofing.</string>
+      <string id="Netbios_DisablePublic">Disable NetBIOS name resolution on public networks (2) — Baseline</string>
+      <string id="Netbios_DisableAll">Disable NetBIOS name resolution on all networks (0) — Strict</string>
+      <string id="Netbios_Allow">Allow NetBIOS name resolution (1)</string>
+
+      <string id="DisableSMBv1Protocol">Disable SMBv1 Server &amp; Client Driver (mrxsmb10)</string>
+      <string id="DisableSMBv1Protocol_Explain">Microsoft Baseline Recommended: Enabled. Disables legacy SMBv1 on LanmanServer (SMB1 = 0) and disables the SMBv1 client driver (mrxsmb10 Start = 4), mitigating EternalBlue / WannaCry class vulnerabilities.</string>
+
+      <string id="SMBServerSign">Microsoft network server: Digitally sign communications (always)</string>
+      <string id="SMBServerSign_Explain">Microsoft Baseline Recommended: Enabled (RequireSecuritySignature = 1). Prevents SMB relay and man-in-the-middle tampering on incoming SMB sessions.</string>
+
+      <string id="SMBClientSign">Microsoft network client: Digitally sign communications (always)</string>
+      <string id="SMBClientSign_Explain">Microsoft Baseline Recommended: Enabled (RequireSecuritySignature = 1). Requires cryptographic packet signing on outbound SMB client connections.</string>
+
+      <string id="EnableInsecureGuestLogons">Enable insecure guest logons (SMB2 / SMB3)</string>
+      <string id="EnableInsecureGuestLogons_Explain">Microsoft Baseline Recommended: Disabled (AllowInsecureGuestAuth = 0). Blocks unauthenticated SMB guest fallback to untrusted file servers.</string>
+
+      <string id="HardenedUNCPaths">Hardened UNC Paths (Require Mutual Auth &amp; Integrity for SYSVOL / NETLOGON)</string>
+      <string id="HardenedUNCPaths_Explain">Microsoft Baseline Recommended: Enabled with entries \\*\NETLOGON=RequireMutualAuthentication=1, RequireIntegrity=1, RequirePrivacy=1 and \\*\SYSVOL=RequireMutualAuthentication=1, RequireIntegrity=1, RequirePrivacy=1 (MS15-011 / JASBUG mitigation).</string>
+
+      <string id="DisableWPAD">Disable Web Proxy Auto-Discovery (WPAD)</string>
+      <string id="DisableWPAD_Explain">Microsoft Baseline Recommended: Enabled (WpadOverride = 1). Prevents automatic WPAD proxy poisoning over DHCP/DNS/LLMNR.</string>
+
+      <string id="DisableIPSourceRouting">MSS: (DisableIPSourceRouting) IP source routing protection level</string>
+      <string id="DisableIPSourceRouting_Explain">Microsoft Baseline Recommended: Enabled -> Highest protection, source routing is completely disabled (2).</string>
+      <string id="IPSource_DisabledAll">Highest protection — source routing completely disabled (2)</string>
+      <string id="IPSource_NoForward">Do not forward source routed packets (1)</string>
+      <string id="IPSource_Allow">Allow source routed packets (0)</string>
+
+      <!-- 7. Windows Firewall -->
+      <string id="FirewallDomainProfile">Windows Defender Firewall: Domain Profile — Enable &amp; Block Unsolicited Inbound</string>
+      <string id="FirewallDomainProfile_Explain">Microsoft Baseline Recommended: Enabled. Turns on Windows Defender Firewall on Domain networks and sets DefaultInboundAction = Block (1).</string>
+
+      <string id="FirewallPrivateProfile">Windows Defender Firewall: Private Profile — Enable &amp; Block Unsolicited Inbound</string>
+      <string id="FirewallPrivateProfile_Explain">Microsoft Baseline Recommended: Enabled. Turns on Windows Defender Firewall on Private networks and sets DefaultInboundAction = Block (1).</string>
+
+      <string id="FirewallPublicProfile">Windows Defender Firewall: Public Profile — Enable, Block Inbound &amp; Disallow Local Rule Merge</string>
+      <string id="FirewallPublicProfile_Explain">Microsoft Baseline Recommended: Enabled. Turns on Windows Defender Firewall on Public networks, blocks inbound connections, and disables merging local firewall/IPsec rules on untrusted Wi-Fi/public networks.</string>
+
+      <!-- 8. PowerShell, WinRM & Auditing -->
+      <string id="EnableScriptBlockLogging">Turn on PowerShell Script Block Logging</string>
+      <string id="EnableScriptBlockLogging_Explain">Microsoft Baseline Recommended: Enabled. Records de-obfuscated PowerShell code blocks executed dynamically to Event ID 4104 (Microsoft-Windows-PowerShell/Operational) for forensic visibility.</string>
+
+      <string id="EnablePowerShellTranscription">Turn on PowerShell Transcription</string>
+      <string id="EnablePowerShellTranscription_Explain">Forensic Hardening Recommended: Enabled (optional). Captures full input/output transcripts of all PowerShell sessions to a secured directory.</string>
+
+      <string id="ProcessCreationIncludeCmdLine">Include command line in process creation events (Event ID 4688)</string>
+      <string id="ProcessCreationIncludeCmdLine_Explain">Microsoft Baseline Recommended: Enabled (ProcessCreationIncludeCmdLine_Enabled = 1). Logs full process command-line arguments in Security Event ID 4688.</string>
+
+      <string id="WinRMClientHardening">WinRM Client: Disallow Basic Auth, Digest Auth &amp; Unencrypted Traffic</string>
+      <string id="WinRMClientHardening_Explain">Microsoft Baseline Recommended: Enabled. Sets AllowBasic = 0, AllowDigest = 0, and AllowUnencryptedTraffic = 0 on the Windows Remote Management client.</string>
+
+      <string id="WinRMServiceHardening">WinRM Service: Disallow Basic Auth, Unencrypted Traffic &amp; RunAs Credential Storage</string>
+      <string id="WinRMServiceHardening_Explain">Microsoft Baseline Recommended: Enabled. Sets AllowBasic = 0, AllowUnencryptedTraffic = 0, and DisableRunAs = 1 on the WinRM service.</string>
+
+      <!-- 9. RDP -->
+      <string id="AllowRemoteDesktopConnections">Allow users to connect remotely by using Remote Desktop Services</string>
+      <string id="AllowRemoteDesktopConnections_Explain">Microsoft Workstation Baseline Recommended: Disabled (fDenyTSConnections = 1) unless remote desktop is explicitly required; on Servers where RDP is needed, pair with NLA and High Encryption.</string>
+
+      <string id="RequireRDPNetworkLevelAuth">Require user authentication for remote connections by using Network Level Authentication (NLA)</string>
+      <string id="RequireRDPNetworkLevelAuth_Explain">Microsoft Baseline Recommended: Enabled (UserAuthentication = 1). Requires CredSSP/Kerberos pre-authentication before allocating a Windows logon session.</string>
+
+      <string id="RDPMinEncryptionLevel">Set RDP client connection encryption level</string>
+      <string id="RDPMinEncryptionLevel_Explain">Microsoft Baseline Recommended: Enabled -> High Level (3). Enforces 128-bit encryption in both directions.</string>
+      <string id="RDPEnc_High">High Level — 128-bit bidirectional encryption (3) — Recommended</string>
+      <string id="RDPEnc_FIPS">FIPS 140-2 Compliant encryption (4)</string>
+      <string id="RDPEnc_ClientCompat">Client Compatible encryption (2)</string>
+
+      <string id="RDPDisablePasswordSaving">Do not allow passwords to be saved in Remote Desktop Connection</string>
+      <string id="RDPDisablePasswordSaving_Explain">Microsoft Baseline Recommended: Enabled (DisablePasswordSaving = 1). Prevents mstsc.exe from saving reusable RDP credentials locally.</string>
+
+      <string id="RDPDisableDriveRedirection">Do not allow local drive redirection over Remote Desktop</string>
+      <string id="RDPDisableDriveRedirection_Explain">Microsoft Baseline Recommended: Enabled (fDisableCdm = 1). Prevents data exfiltration and malware lateral transfer over redirected RDP client drives.</string>
+
+      <string id="RDPPromptForPassword">Always prompt for password upon Remote Desktop connection</string>
+      <string id="RDPPromptForPassword_Explain">Microsoft Baseline Recommended: Enabled (fPromptForPassword = 1). Forces interactive credential verification on RDP connect even if credentials were supplied programmatically.</string>
+
+      <!-- 10. BitLocker, Removable Media, AutoPlay & OS -->
+      <string id="TurnOffAutoplay">Turn off AutoPlay</string>
+      <string id="TurnOffAutoplay_Explain">Microsoft Baseline Recommended: Enabled -> All drives (255). Prevents automatic media inspection/handlers when USB or optical media is inserted.</string>
+      <string id="Autoplay_AllDrives">All drives (255) — Recommended</string>
+      <string id="Autoplay_CDRemovable">CD-ROM and removable media drives (181)</string>
+
+      <string id="DefaultAutoRunBehavior">Set the default behavior for AutoRun</string>
+      <string id="DefaultAutoRunBehavior_Explain">Microsoft Baseline Recommended: Enabled -> Do not execute any autorun commands (1). Blocks autorun.inf execution from mounted volumes.</string>
+      <string id="Autorun_DoNotExecute">Do not execute any autorun commands (1) — Recommended</string>
+      <string id="Autorun_Enable">Fully enable autorun commands (2)</string>
+
+      <string id="DenyRemovableStorageWrite">Removable Disks: Deny write access (USB DLP)</string>
+      <string id="DenyRemovableStorageWrite_Explain">High-Security / DLP Option: When Enabled, blocks writing data to removable USB mass storage devices.</string>
+
+      <string id="BitLockerEncryptionMethod">Choose BitLocker drive encryption method and cipher strength (Windows 10/11 XTS-AES)</string>
+      <string id="BitLockerEncryptionMethod_Explain">Microsoft Baseline Recommended: Enabled -> XTS-AES 256-bit (7) for OS and Fixed Data drives, and AES-CBC 256-bit (4) or XTS-AES 256-bit (7) for Removable Data drives.</string>
+      <string id="Cipher_XTS256">XTS-AES 256-bit (7) — Recommended</string>
+      <string id="Cipher_XTS128">XTS-AES 128-bit (6)</string>
+      <string id="Cipher_CBC256">AES-CBC 256-bit (4) — Removable Compatibility</string>
+
+      <string id="BitLockerRequireStartupAuth">Require additional BitLocker authentication at startup (TPM protection)</string>
+      <string id="BitLockerRequireStartupAuth_Explain">Microsoft Baseline Recommended: Enabled with "Allow BitLocker without a compatible TPM" unchecked (0) so OS volume keys remain sealed in hardware TPM 2.0.</string>
+
+      <string id="BitLockerOSRecoveryADBackup">Choose how BitLocker-protected operating system drives can be recovered (AD DS Escrow)</string>
+      <string id="BitLockerOSRecoveryADBackup_Explain">Microsoft Baseline &amp; Active Directory Recommended: Enabled -> Require/Allow 48-digit recovery password, Save BitLocker recovery information to AD DS (msFVE-RecoveryInformation), store Recovery passwords and key packages (1), and Do not enable BitLocker until recovery information is stored in AD DS.</string>
+      <string id="BitLockerFDVRecoveryADBackup">Choose how BitLocker-protected fixed data drives can be recovered (AD DS Escrow)</string>
+      <string id="BitLockerFDVRecoveryADBackup_Explain">Microsoft Baseline &amp; Active Directory Recommended: Enabled -> Save Fixed Data Volume BitLocker recovery passwords to AD DS (msFVE-RecoveryInformation) before encryption completes.</string>
+      <string id="BitLockerRDVRecoveryADBackup">Choose how BitLocker-protected removable data drives can be recovered (AD DS Escrow)</string>
+      <string id="BitLockerRDVRecoveryADBackup_Explain">Active Directory Escrow Option: Enabled -> Save Removable Data Drive BitLocker recovery passwords to AD DS (msFVE-RecoveryInformation).</string>
+      <string id="FVE_RecoveryPassword_Require">Require 48-digit recovery password (1) — Recommended</string>
+      <string id="FVE_RecoveryPassword_Allow">Allow 48-digit recovery password (2)</string>
+      <string id="FVE_RecoveryPassword_Disallow">Do not allow 48-digit recovery password (0)</string>
+      <string id="FVE_ADInfo_PasswordAndKeyPkg">Recovery passwords and key packages (1) — Recommended</string>
+      <string id="FVE_ADInfo_PasswordOnly">Recovery passwords only (2)</string>
+
+      <string id="AllowTelemetry">Allow Diagnostic Data (Windows Telemetry Level)</string>
+      <string id="AllowTelemetry_Explain">Microsoft Baseline Recommended: Enabled -> Send required diagnostic data (1) on Windows Pro/Enterprise, or Security [Enterprise/Server Only] (0).</string>
+      <string id="Telemetry_Required">Send required diagnostic data only (1) — Baseline</string>
+      <string id="Telemetry_Security">Security diagnostic data only — Enterprise / Server (0)</string>
+      <string id="Telemetry_Optional">Send optional diagnostic data (3)</string>
+
+      <string id="DisableConsumerFeatures">Turn off Microsoft consumer experiences</string>
+      <string id="DisableConsumerFeatures_Explain">Microsoft Enterprise Baseline Recommended: Enabled (1). Prevents silent installation of consumer third-party apps/games and Start menu promotional tiles.</string>
+
+      <string id="AllowPrintSpoolerRemote">Allow Print Spooler to accept client connections (PrintNightmare mitigation)</string>
+      <string id="AllowPrintSpoolerRemote_Explain">Microsoft Baseline Recommended: Disabled (RegisterSpoolerRemoteRpcEndPoint = 2) on all Workstations and non-Print Servers to eliminate remote Print Spooler attack surface (CVE-2021-34527).</string>
+    </stringTable>
+
+    <presentationTable>
+      <presentation id="LsaRunAsPPL">
+        <dropdownList refId="RunAsPPL" defaultItem="0">LSASS Protected Process Light mode</dropdownList>
+      </presentation>
+      <presentation id="DeviceGuardVBS">
+        <dropdownList refId="RequirePlatformSecurityFeatures" defaultItem="0">Platform Security Level</dropdownList>
+        <dropdownList refId="LsaCfgFlags" defaultItem="0">Credential Guard Configuration</dropdownList>
+      </presentation>
+      <presentation id="LmCompatibilityLevel">
+        <dropdownList refId="LmCompatibilityLevel" defaultItem="0">LAN Manager Authentication Level</dropdownList>
+      </presentation>
+      <presentation id="CachedLogonsCount">
+        <dropdownList refId="CachedLogonsCount" defaultItem="0">Number of previous logons to cache</dropdownList>
+      </presentation>
+      <presentation id="ConsentPromptBehaviorAdmin">
+        <dropdownList refId="ConsentPromptBehaviorAdmin" defaultItem="0">Elevation prompt behavior for administrators</dropdownList>
+      </presentation>
+      <presentation id="ConsentPromptBehaviorUser">
+        <dropdownList refId="ConsentPromptBehaviorUser" defaultItem="0">Elevation prompt behavior for standard users</dropdownList>
+      </presentation>
+      <presentation id="InactivityTimeoutSecs">
+        <decimalTextBox refId="InactivityTimeoutSecs" defaultValue="900">Machine inactivity timeout (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="LapsBackupDirectory">
+        <dropdownList refId="BackupDirectory" defaultItem="0">Password backup directory</dropdownList>
+      </presentation>
+      <presentation id="LapsPasswordSettings">
+        <dropdownList refId="PasswordComplexity" defaultItem="0">Password complexity</dropdownList>
+        <decimalTextBox refId="PasswordLength" defaultValue="16">Password length (characters)</decimalTextBox>
+        <decimalTextBox refId="PasswordAgeDays" defaultValue="30">Password age (days)</decimalTextBox>
+      </presentation>
+      <presentation id="LapsPostAuth">
+        <decimalTextBox refId="PostAuthenticationResetDelay" defaultValue="24">Grace period before reset (hours)</decimalTextBox>
+        <dropdownList refId="PostAuthenticationActions" defaultItem="0">Post-authentication action</dropdownList>
+      </presentation>
+      <presentation id="DefenderPUAProtection">
+        <dropdownList refId="PUAProtection" defaultItem="0">PUA protection mode</dropdownList>
+      </presentation>
+      <presentation id="DefenderCloudProtection">
+        <dropdownList refId="SpynetReporting" defaultItem="0">Microsoft MAPS membership</dropdownList>
+        <dropdownList refId="SubmitSamplesConsent" defaultItem="0">Sample submission consent</dropdownList>
+        <checkBox refId="BlockAtFirstSight" defaultChecked="true">Enable Block at First Sight</checkBox>
+      </presentation>
+      <presentation id="DefenderNetworkProtection">
+        <dropdownList refId="EnableNetworkProtection" defaultItem="0">Network Protection mode</dropdownList>
+      </presentation>
+      <presentation id="DefenderControlledFolderAccess">
+        <dropdownList refId="EnableControlledFolderAccess" defaultItem="0">Controlled Folder Access mode</dropdownList>
+      </presentation>
+      <presentation id="DefenderASRRules">
+        <listBox refId="ASRRulesList">Attack Surface Reduction Rules (GUID=1 Block, GUID=2 Audit, GUID=6 Warn — one per line)</listBox>
+      </presentation>
+      <presentation id="EnableSmartScreen">
+        <dropdownList refId="ShellSmartScreenLevel" defaultItem="0">SmartScreen enforcement level</dropdownList>
+      </presentation>
+      <presentation id="EncryptionOracleRemediation">
+        <dropdownList refId="AllowEncryptionOracle" defaultItem="0">Protection level</dropdownList>
+      </presentation>
+      <presentation id="RestrictRemoteClients">
+        <dropdownList refId="RestrictRemoteClients" defaultItem="0">RPC Unauthenticated Client Restriction</dropdownList>
+      </presentation>
+      <presentation id="ConfigureNetbiosOptions">
+        <dropdownList refId="EnableNetbios" defaultItem="0">NetBIOS name resolution policy</dropdownList>
+      </presentation>
+      <presentation id="HardenedUNCPaths">
+        <listBox refId="HardenedPathsList">Hardened UNC Path entries (\\Server\Share=RequireMutualAuthentication=1, RequireIntegrity=1)</listBox>
+      </presentation>
+      <presentation id="DisableIPSourceRouting">
+        <dropdownList refId="DisableIPSourceRouting" defaultItem="0">IP source routing protection level</dropdownList>
+      </presentation>
+      <presentation id="EnableScriptBlockLogging">
+        <checkBox refId="EnableScriptBlockInvocationLogging" defaultChecked="false">Log script block invocation start/stop events (verbose)</checkBox>
+      </presentation>
+      <presentation id="EnablePowerShellTranscription">
+        <textBox refId="OutputDirectory">
+          <label>Transcript Output Directory</label>
+          <defaultValue>C:\ProgramData\RMM\PSTranscripts</defaultValue>
+        </textBox>
+        <checkBox refId="EnableInvocationHeader" defaultChecked="true">Include invocation headers</checkBox>
+      </presentation>
+      <presentation id="RDPMinEncryptionLevel">
+        <dropdownList refId="MinEncryptionLevel" defaultItem="0">Client connection encryption level</dropdownList>
+      </presentation>
+      <presentation id="TurnOffAutoplay">
+        <dropdownList refId="NoDriveTypeAutoRun" defaultItem="0">Turn off AutoPlay on</dropdownList>
+      </presentation>
+      <presentation id="DefaultAutoRunBehavior">
+        <dropdownList refId="NoAutorun" defaultItem="0">Default AutoRun behavior</dropdownList>
+      </presentation>
+      <presentation id="BitLockerEncryptionMethod">
+        <dropdownList refId="EncryptionMethodWithXtsOs" defaultItem="0">Operating System drives cipher</dropdownList>
+        <dropdownList refId="EncryptionMethodWithXtsFdv" defaultItem="0">Fixed Data drives cipher</dropdownList>
+        <dropdownList refId="EncryptionMethodWithXtsRdv" defaultItem="0">Removable Data drives cipher</dropdownList>
+      </presentation>
+      <presentation id="BitLockerRequireStartupAuth">
+        <checkBox refId="EnableBDEWithNoTPM" defaultChecked="false">Allow BitLocker without a compatible TPM (requires USB startup key — keep unchecked for TPM-only)</checkBox>
+      </presentation>
+      <presentation id="BitLockerOSRecoveryADBackup">
+        <dropdownList refId="OSRecoveryPassword" defaultItem="0">Configure 48-digit recovery password</dropdownList>
+        <checkBox refId="OSActiveDirectoryBackup" defaultChecked="true">Save BitLocker recovery information to Active Directory Domain Services (msFVE-RecoveryInformation)</checkBox>
+        <dropdownList refId="OSActiveDirectoryInfoToStore" defaultItem="0">Configure storage of BitLocker recovery information to AD DS</dropdownList>
+        <checkBox refId="OSRequireActiveDirectoryBackup" defaultChecked="true">Do not enable BitLocker until recovery information is stored in AD DS for operating system drives</checkBox>
+        <checkBox refId="OSHideRecoveryPage" defaultChecked="false">Omit recovery options from the BitLocker setup wizard</checkBox>
+      </presentation>
+      <presentation id="BitLockerFDVRecoveryADBackup">
+        <dropdownList refId="FDVRecoveryPassword" defaultItem="0">Configure 48-digit recovery password</dropdownList>
+        <checkBox refId="FDVActiveDirectoryBackup" defaultChecked="true">Save BitLocker recovery information to AD DS for fixed data drives</checkBox>
+        <dropdownList refId="FDVActiveDirectoryInfoToStore" defaultItem="0">Configure storage of BitLocker recovery information to AD DS</dropdownList>
+        <checkBox refId="FDVRequireActiveDirectoryBackup" defaultChecked="true">Do not enable BitLocker until recovery information is stored in AD DS for fixed data drives</checkBox>
+      </presentation>
+      <presentation id="BitLockerRDVRecoveryADBackup">
+        <dropdownList refId="RDVRecoveryPassword" defaultItem="0">Configure 48-digit recovery password</dropdownList>
+        <checkBox refId="RDVActiveDirectoryBackup" defaultChecked="true">Save BitLocker recovery information to AD DS for removable data drives</checkBox>
+        <dropdownList refId="RDVActiveDirectoryInfoToStore" defaultItem="0">Configure storage of BitLocker recovery information to AD DS</dropdownList>
+        <checkBox refId="RDVRequireActiveDirectoryBackup" defaultChecked="false">Do not enable BitLocker until recovery information is stored in AD DS for removable data drives</checkBox>
+      </presentation>
+      <presentation id="AllowTelemetry">
+        <dropdownList refId="AllowTelemetry" defaultItem="0">Diagnostic data level</dropdownList>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

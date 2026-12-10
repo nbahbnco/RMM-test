@@ -1,0 +1,65 @@
+# Microsoft PowerShell 7 (64-bit MSI)
+slug: powershell-7
+extends: msi
+name: PowerShell 7 (64-bit)
+version: "7.6.10"
+category: Developer Tools
+description: Cross-platform PowerShell 7 runtime (pwsh.exe) with MSI properties for PATH, Event Log manifest, and WinRM PSRemoting.
+download_url: https://github.com/PowerShell/PowerShell/releases/download/v7.6.10/PowerShell-7.6.10-win-x64.msi
+filename: PowerShell-7.6.10-win-x64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: PowerShell/PowerShell
+  tag_prefix: v
+  asset_pattern: PowerShell-*-win-x64.msi
+  download_url_template: https://github.com/PowerShell/PowerShell/releases/download/v{{version}}/PowerShell-{{version}}-win-x64.msi
+  filename_template: PowerShell-{{version}}-win-x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: PowerShell 7
+
+parameters:
+  - key: ADD_PATH
+    label: Add pwsh to System PATH (ADD_PATH)
+    description: Prepend PowerShell 7 directory to system PATH
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "ADD_PATH={{value}}"
+
+  - key: REGISTER_MANIFEST
+    label: Register Windows Event Logging Manifest (REGISTER_MANIFEST)
+    description: Register PowerShell 7 ETW event log provider
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "REGISTER_MANIFEST={{value}}"
+
+  - key: ENABLE_PSREMOTING
+    label: Enable WinRM PSRemoting (ENABLE_PSREMOTING)
+    description: Configure PowerShell 7 WinRM remoting endpoint during setup
+    default: "0"
+    options: ["0", "1"]
+    arg_format: "ENABLE_PSREMOTING={{value}}"
+
+  - key: ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL
+    label: Explorer 'Open PowerShell 7 here' Context Menu
+    description: Add folder right-click menu item in Windows Explorer
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL={{value}}"
+
+  - key: USE_MU
+    label: Opt-in to Microsoft Update (USE_MU)
+    description: Allow servicing PowerShell 7 via Windows Update
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "USE_MU={{value}}"
+
+  - key: ENABLE_MU
+    label: Enable Microsoft Update Channel (ENABLE_MU)
+    description: Enable Microsoft Update if not already active
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "ENABLE_MU={{value}}"

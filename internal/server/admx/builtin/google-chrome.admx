@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="chrome" namespace="Google.Policies.Chrome" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="chrome_root" displayName="$(string.Cat_Chrome)" />
+    <category name="chrome_startup" displayName="$(string.Cat_Startup)">
+      <parentCategory ref="chrome_root" />
+    </category>
+    <category name="chrome_privacy" displayName="$(string.Cat_Privacy)">
+      <parentCategory ref="chrome_root" />
+    </category>
+    <category name="chrome_extensions" displayName="$(string.Cat_Extensions)">
+      <parentCategory ref="chrome_root" />
+    </category>
+    <category name="chrome_passwords" displayName="$(string.Cat_Passwords)">
+      <parentCategory ref="chrome_root" />
+    </category>
+    <category name="chrome_urlfilter" displayName="$(string.Cat_URLFilter)">
+      <parentCategory ref="chrome_root" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="HomepageLocation" class="Both" displayName="$(string.HomepageLocation)" explainText="$(string.HomepageLocation_Explain)" presentation="$(presentation.HomepageLocation)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_startup" />
+      <elements>
+        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+
+    <policy name="HomepageIsNewTabPage" class="Both" displayName="$(string.HomepageIsNewTabPage)" explainText="$(string.HomepageIsNewTabPage_Explain)" key="Software\Policies\Google\Chrome" valueName="HomepageIsNewTabPage">
+      <parentCategory ref="chrome_startup" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ShowHomeButton" class="Both" displayName="$(string.ShowHomeButton)" explainText="$(string.ShowHomeButton_Explain)" key="Software\Policies\Google\Chrome" valueName="ShowHomeButton">
+      <parentCategory ref="chrome_startup" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="RestoreOnStartup" class="Both" displayName="$(string.RestoreOnStartup)" explainText="$(string.RestoreOnStartup_Explain)" presentation="$(presentation.RestoreOnStartup)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_startup" />
+      <elements>
+        <enum id="RestoreOnStartup" valueName="RestoreOnStartup" required="true">
+          <item displayName="$(string.RestoreOnStartup_NewTab)"><value><decimal value="5" /></value></item>
+          <item displayName="$(string.RestoreOnStartup_LastSession)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.RestoreOnStartup_URLs)"><value><decimal value="4" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="RestoreOnStartupURLs" class="Both" displayName="$(string.RestoreOnStartupURLs)" explainText="$(string.RestoreOnStartupURLs_Explain)" presentation="$(presentation.RestoreOnStartupURLs)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_startup" />
+      <elements>
+        <list id="RestoreOnStartupURLsDesc" key="Software\Policies\Google\Chrome\RestoreOnStartupURLs" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="IncognitoModeAvailability" class="Both" displayName="$(string.IncognitoModeAvailability)" explainText="$(string.IncognitoModeAvailability_Explain)" presentation="$(presentation.IncognitoModeAvailability)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_privacy" />
+      <elements>
+        <enum id="IncognitoModeAvailability" valueName="IncognitoModeAvailability" required="true">
+          <item displayName="$(string.IncognitoMode_Available)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.IncognitoMode_Disabled)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.IncognitoMode_Forced)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="BrowserGuestModeEnabled" class="Both" displayName="$(string.BrowserGuestModeEnabled)" explainText="$(string.BrowserGuestModeEnabled_Explain)" key="Software\Policies\Google\Chrome" valueName="BrowserGuestModeEnabled">
+      <parentCategory ref="chrome_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="SafeBrowsingProtectionLevel" class="Both" displayName="$(string.SafeBrowsingProtectionLevel)" explainText="$(string.SafeBrowsingProtectionLevel_Explain)" presentation="$(presentation.SafeBrowsingProtectionLevel)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_privacy" />
+      <elements>
+        <enum id="SafeBrowsingProtectionLevel" valueName="SafeBrowsingProtectionLevel" required="true">
+          <item displayName="$(string.SafeBrowsing_Off)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.SafeBrowsing_Standard)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.SafeBrowsing_Enhanced)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DnsOverHttpsMode" class="Both" displayName="$(string.DnsOverHttpsMode)" explainText="$(string.DnsOverHttpsMode_Explain)" presentation="$(presentation.DnsOverHttpsMode)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_privacy" />
+      <elements>
+        <enum id="DnsOverHttpsMode" valueName="DnsOverHttpsMode" required="true">
+          <item displayName="$(string.DoH_Off)"><value><string>off</string></value></item>
+          <item displayName="$(string.DoH_Automatic)"><value><string>automatic</string></value></item>
+          <item displayName="$(string.DoH_Secure)"><value><string>secure</string></value></item>
+        </enum>
+        <text id="DnsOverHttpsTemplates" valueName="DnsOverHttpsTemplates" maxLength="1024" />
+      </elements>
+    </policy>
+
+    <policy name="DeveloperToolsAvailability" class="Both" displayName="$(string.DeveloperToolsAvailability)" explainText="$(string.DeveloperToolsAvailability_Explain)" presentation="$(presentation.DeveloperToolsAvailability)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_privacy" />
+      <elements>
+        <enum id="DeveloperToolsAvailability" valueName="DeveloperToolsAvailability" required="true">
+          <item displayName="$(string.DevTools_DisallowedForForceInstalled)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.DevTools_Allowed)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.DevTools_Disallowed)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="PasswordManagerEnabled" class="Both" displayName="$(string.PasswordManagerEnabled)" explainText="$(string.PasswordManagerEnabled_Explain)" key="Software\Policies\Google\Chrome" valueName="PasswordManagerEnabled">
+      <parentCategory ref="chrome_passwords" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="AutofillCreditCardEnabled" class="Both" displayName="$(string.AutofillCreditCardEnabled)" explainText="$(string.AutofillCreditCardEnabled_Explain)" key="Software\Policies\Google\Chrome" valueName="AutofillCreditCardEnabled">
+      <parentCategory ref="chrome_passwords" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BrowserSignin" class="Both" displayName="$(string.BrowserSignin)" explainText="$(string.BrowserSignin_Explain)" presentation="$(presentation.BrowserSignin)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_passwords" />
+      <elements>
+        <enum id="BrowserSignin" valueName="BrowserSignin" required="true">
+          <item displayName="$(string.Signin_Disabled)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Signin_Enabled)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Signin_Forced)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="ExtensionInstallForcelist" class="Both" displayName="$(string.ExtensionInstallForcelist)" explainText="$(string.ExtensionInstallForcelist_Explain)" presentation="$(presentation.ExtensionInstallForcelist)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_extensions" />
+      <elements>
+        <list id="ExtensionInstallForcelistDesc" key="Software\Policies\Google\Chrome\ExtensionInstallForcelist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="ExtensionInstallBlocklist" class="Both" displayName="$(string.ExtensionInstallBlocklist)" explainText="$(string.ExtensionInstallBlocklist_Explain)" presentation="$(presentation.ExtensionInstallBlocklist)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_extensions" />
+      <elements>
+        <list id="ExtensionInstallBlocklistDesc" key="Software\Policies\Google\Chrome\ExtensionInstallBlocklist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="ExtensionInstallAllowlist" class="Both" displayName="$(string.ExtensionInstallAllowlist)" explainText="$(string.ExtensionInstallAllowlist_Explain)" presentation="$(presentation.ExtensionInstallAllowlist)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_extensions" />
+      <elements>
+        <list id="ExtensionInstallAllowlistDesc" key="Software\Policies\Google\Chrome\ExtensionInstallAllowlist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="URLBlocklist" class="Both" displayName="$(string.URLBlocklist)" explainText="$(string.URLBlocklist_Explain)" presentation="$(presentation.URLBlocklist)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_urlfilter" />
+      <elements>
+        <list id="URLBlocklistDesc" key="Software\Policies\Google\Chrome\URLBlocklist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="URLAllowlist" class="Both" displayName="$(string.URLAllowlist)" explainText="$(string.URLAllowlist_Explain)" presentation="$(presentation.URLAllowlist)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="chrome_urlfilter" />
+      <elements>
+        <list id="URLAllowlistDesc" key="Software\Policies\Google\Chrome\URLAllowlist" valuePrefix="" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

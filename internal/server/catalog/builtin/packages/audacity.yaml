@@ -1,0 +1,24 @@
+# Audacity Digital Audio Editor (64-bit MSI)
+slug: audacity
+extends: msi
+name: Audacity (64-bit)
+version: "4.0.2"
+category: Multimedia
+description: Free, open-source multi-track audio editor and recorder (GPL).
+download_url: https://github.com/audacity/audacity/releases/download/Audacity-4.0.2/audacity-win-4.0.2-x86_64.msi
+filename: audacity-win-4.0.2-x86_64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: audacity/audacity
+  tag_prefix: Audacity-
+  asset_pattern: audacity-win-*-x86_64.msi
+  download_url_template: https://github.com/audacity/audacity/releases/download/Audacity-{{version}}/audacity-win-{{version}}-x86_64.msi
+  filename_template: audacity-win-{{version}}-x86_64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Audacity
+
+parameters: []

@@ -1,0 +1,23 @@
+# voidtools Everything Search Engine (64-bit MSI)
+slug: everything
+extends: msi
+name: Everything Search (64-bit)
+version: "1.4.1.1032"
+category: Utilities
+description: Instant NTFS filename search utility for Windows (64-bit MSI).
+download_url: https://www.voidtools.com/Everything-1.4.1.1032.x64.msi
+filename: Everything-1.4.1.1032.x64.msi
+timeout_seconds: 300
+
+upstream:
+  provider: web_regex
+  check_url: https://www.voidtools.com/downloads/
+  version_regex: 'Everything-(\d+\.\d+\.\d+\.\d+)\.x64\.msi'
+  download_url_template: https://www.voidtools.com/Everything-{{version}}.x64.msi
+  filename_template: Everything-{{version}}.x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Everything
+
+parameters: []

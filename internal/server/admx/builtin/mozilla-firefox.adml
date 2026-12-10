@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Mozilla Firefox Enterprise</displayName>
+  <description>Mozilla Firefox Enterprise Administrative Templates (ADMX)</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_Firefox">Mozilla Firefox</string>
+      <string id="Cat_Privacy">Telemetry, Accounts &amp; Privacy</string>
+      <string id="Cat_Startup">Homepage &amp; Bookmarks</string>
+      <string id="Cat_Extensions">Extensions &amp; Website Filter</string>
+      <string id="Cat_Security">Certificates, Logins &amp; DNS</string>
+
+      <string id="DisableTelemetry">Disable Telemetry</string>
+      <string id="DisableTelemetry_Explain">Prevents Mozilla Firefox from uploading diagnostic and usage telemetry data to Mozilla.</string>
+      <string id="DisableFirefoxStudies">Disable Firefox Studies (Shield)</string>
+      <string id="DisableFirefoxStudies_Explain">Prevents Firefox from running remote Shield studies or Normandy experiments.</string>
+      <string id="DisablePocket">Disable Pocket integration</string>
+      <string id="DisablePocket_Explain">Removes Save-to-Pocket buttons and recommendations in Firefox.</string>
+      <string id="DisableFirefoxAccounts">Disable Firefox Sync / Accounts</string>
+      <string id="DisableFirefoxAccounts_Explain">Disables Mozilla Account sign-in and cloud bookmark/password sync across personal devices.</string>
+      <string id="DisablePrivateBrowsing">Disable Private Browsing</string>
+      <string id="DisablePrivateBrowsing_Explain">Removes the ability to open Private Browsing windows in Firefox.</string>
+
+      <string id="OfferToSaveLogins">Offer to save logins</string>
+      <string id="OfferToSaveLogins_Explain">Controls whether Firefox prompts users to save usernames and passwords.</string>
+      <string id="PasswordManagerEnabled">Enable built-in Password Manager</string>
+      <string id="PasswordManagerEnabled_Explain">When Disabled, completely disables access to about:logins and Firefox's built-in password store.</string>
+      <string id="ImportEnterpriseRoots">Import Windows Enterprise Root Certificates</string>
+      <string id="ImportEnterpriseRoots_Explain">Instructs Firefox to trust Root CAs installed in the Windows Local Machine / User Certificate Store (essential for internal PKI and TLS inspection).</string>
+      <string id="DNSOverHTTPS">Configure DNS over HTTPS (DoH)</string>
+      <string id="DNSOverHTTPS_Explain">Enables or disables DNS-over-HTTPS in Firefox and optionally locks a custom DoH resolver URL.</string>
+      <string id="DisableDeveloperTools">Disable Developer Tools</string>
+      <string id="DisableDeveloperTools_Explain">Blocks access to Web Developer Tools in Mozilla Firefox.</string>
+
+      <string id="Homepage">Configure Firefox Homepage &amp; Start Page</string>
+      <string id="Homepage_Explain">Sets the Firefox Homepage URL and controls startup session behavior.</string>
+      <string id="StartPage_None">Blank page (none)</string>
+      <string id="StartPage_Homepage">Homepage (homepage)</string>
+      <string id="StartPage_Previous">Restore previous session (previous-session)</string>
+      <string id="StartPage_Locked">Locked Homepage (homepage-locked)</string>
+      <string id="NoDefaultBookmarks">Do not create default Mozilla bookmarks</string>
+      <string id="NoDefaultBookmarks_Explain">Suppresses default Mozilla bookmarks when creating new Firefox user profiles.</string>
+
+      <string id="ExtensionsInstall">Install Extensions (.xpi URLs or paths)</string>
+      <string id="ExtensionsInstall_Explain">List of HTTPS URLs or local/UNC file paths to .xpi add-ons to install automatically (e.g. https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi).</string>
+      <string id="WebsiteFilterBlock">Block Websites (Match Patterns)</string>
+      <string id="WebsiteFilterBlock_Explain">Blocks websites matching WebExtension match patterns (e.g. *://*.example.com/* or &lt;all_urls&gt;).</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="DNSOverHTTPS">
+        <textBox refId="ProviderURL">
+          <label>Custom DoH Provider URL (optional)</label>
+          <defaultValue>https://mozilla.cloudflare-dns.com/dns-query</defaultValue>
+        </textBox>
+        <checkBox refId="Locked" defaultChecked="true">Lock DoH configuration so users cannot change it</checkBox>
+      </presentation>
+      <presentation id="Homepage">
+        <textBox refId="HomepageURL">
+          <label>Homepage URL</label>
+          <defaultValue>https://intranet.example.com</defaultValue>
+        </textBox>
+        <dropdownList refId="HomepageStartPage" defaultItem="1">Startup page behavior</dropdownList>
+      </presentation>
+      <presentation id="ExtensionsInstall">
+        <listBox refId="ExtensionsInstallList">Extension XPI URLs or file paths (one per line)</listBox>
+      </presentation>
+      <presentation id="WebsiteFilterBlock">
+        <listBox refId="WebsiteFilterBlockList">Blocked match patterns (one per line)</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

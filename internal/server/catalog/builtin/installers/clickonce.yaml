@@ -1,0 +1,31 @@
+# Base profile for Microsoft ClickOnce (.application manifest or setup.exe bootstrapper) .NET deployments.
+# ClickOnce applications install per-user by design; choose active_user when deploying to a signed-in desktop session.
+slug: clickonce
+kind: installer
+name: ClickOnce (.NET Deployment)
+category: Base Installer
+description: Base profile for Microsoft ClickOnce (.application or setup.exe) .NET deployments handled via dfshim.dll or bootstrapper.
+installer_type: clickonce
+silent_args: []
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: MANIFEST_URL
+    label: Manifest URL or UNC Path (.application)
+    description: Optional HTTPS URL or UNC path to the .application deployment manifest (leave empty when uploading setup.exe)
+    default: ""
+    arg_format: "MANIFEST_URL={{value}}"
+    omit_if_empty: true
+  - key: RUN_AS
+    label: Execution Context
+    description: ClickOnce targets per-user profiles; use active_user to install into the signed-in user session
+    default: "active_user"
+    options: ["active_user", "system"]
+    arg_format: "RUN_AS={{value}}"
+    omit_if_empty: true
+  - key: EXTRA_ARGS
+    label: Bootstrapper Arguments
+    description: Optional flags forwarded when executing a staged ClickOnce setup.exe bootstrapper
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

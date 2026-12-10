@@ -1,0 +1,11 @@
+# Base profile for .zip archives extracted on the endpoint (executes install.ps1 if present).
+slug: zip
+kind: installer
+name: Portable / Scripted ZIP Archive
+category: Base Installer
+description: Base profile for .zip bundles extracted safely on the endpoint with optional install.ps1 hook.
+installer_type: zip
+silent_args: []
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters: []

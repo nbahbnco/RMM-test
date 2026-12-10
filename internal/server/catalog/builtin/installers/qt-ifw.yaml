@@ -1,0 +1,34 @@
+# Base profile for Qt Installer Framework (Qt IFW) 4.x+ unattended installers.
+# Runs headless with --accept-licenses --default-answer --confirm-command install.
+slug: qt-ifw
+kind: installer
+name: Qt Installer Framework (Qt IFW)
+category: Base Installer
+description: Base profile for Qt Installer Framework setups using --accept-licenses --default-answer --confirm-command install.
+installer_type: exe
+silent_args:
+  - --accept-licenses
+  - --default-answer
+  - --confirm-command
+  - install
+success_exit_codes: [0, 3010]
+timeout_seconds: 900
+parameters:
+  - key: ROOT
+    label: Target Root Directory (--root)
+    description: Optional destination installation directory
+    default: ""
+    arg_format: "--root {{value}}"
+    omit_if_empty: true
+  - key: SCRIPT
+    label: Control Script (--script)
+    description: Optional Qt IFW JavaScript automation file (needed for older Qt IFW 3.x installers)
+    default: ""
+    arg_format: "--script {{value}}"
+    omit_if_empty: true
+  - key: PACKAGES
+    label: Component Packages
+    description: Optional specific component identifier(s) to install instead of the default set
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

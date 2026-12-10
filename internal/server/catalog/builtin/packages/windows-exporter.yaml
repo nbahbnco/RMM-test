@@ -1,0 +1,49 @@
+# Prometheus Windows Exporter (64-bit MSI)
+slug: windows-exporter
+extends: msi
+name: Prometheus Windows Exporter (64-bit)
+version: "0.32.1"
+category: Monitoring
+description: Official Prometheus exporter for Windows hardware, OS, service, and performance counter telemetry.
+download_url: https://github.com/prometheus-community/windows_exporter/releases/download/v0.32.1/windows_exporter-0.32.1-amd64.msi
+filename: windows_exporter-0.32.1-amd64.msi
+timeout_seconds: 300
+
+upstream:
+  provider: github_release
+  repo: prometheus-community/windows_exporter
+  tag_prefix: v
+  asset_pattern: windows_exporter-*-amd64.msi
+  download_url_template: https://github.com/prometheus-community/windows_exporter/releases/download/v{{version}}/windows_exporter-{{version}}-amd64.msi
+  filename_template: windows_exporter-{{version}}-amd64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: windows_exporter
+
+parameters:
+  - key: ENABLED_COLLECTORS
+    label: Enabled Collectors (ENABLED_COLLECTORS)
+    description: Comma-separated collector list (e.g. cpu,memorymemory,logical_disk,physical_diskphysical_disk,net,os,service,system or [defaults])
+    default: "cpu,memorymemory,logical_disk,physical_diskphysical_disk,net,os,service,system"
+    arg_format: "ENABLED_COLLECTORS={{value}}"
+
+  - key: LISTEN_PORT
+    label: Scrape HTTP Port (LISTEN_PORT)
+    description: TCP port on which /metrics is served
+    default: "9182"
+    arg_format: "LISTEN_PORT={{value}}"
+
+  - key: LISTEN_ADDR
+    label: Bind Address (LISTEN_ADDR)
+    description: Optional IP address to bind (empty binds all interfaces)
+    default: ""
+    arg_format: "LISTEN_ADDR={{value}}"
+    omit_if_empty: true
+
+  - key: EXTRA_FLAGS
+    label: Extra CLI Flags (EXTRA_FLAGS)
+    description: Optional extra flags passed to windows_exporter service
+    default: ""
+    arg_format: "EXTRA_FLAGS={{value}}"
+    omit_if_empty: true

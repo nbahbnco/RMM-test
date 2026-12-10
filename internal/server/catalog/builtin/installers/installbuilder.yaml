@@ -1,0 +1,34 @@
+# Base profile for VMware / BitRock InstallBuilder cross-platform installers.
+# Runs completely headless with --mode unattended --unattendedmodeui none.
+slug: installbuilder
+kind: installer
+name: InstallBuilder (VMware / BitRock)
+category: Base Installer
+description: Base profile for VMware / BitRock InstallBuilder setups using --mode unattended --unattendedmodeui none.
+installer_type: exe
+silent_args:
+  - --mode
+  - unattended
+  - --unattendedmodeui
+  - none
+success_exit_codes: [0, 3010]
+timeout_seconds: 900
+parameters:
+  - key: PREFIX
+    label: Install Prefix (--prefix)
+    description: Optional destination installation directory prefix
+    default: ""
+    arg_format: "--prefix {{value}}"
+    omit_if_empty: true
+  - key: OPTIONFILE
+    label: Option File (--optionfile)
+    description: Optional key=value response file supplying installer answers
+    default: ""
+    arg_format: "--optionfile {{value}}"
+    omit_if_empty: true
+  - key: EXTRA_ARGS
+    label: Additional Installer Flags
+    description: Optional custom InstallBuilder flag (e.g. --enable-components core)
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

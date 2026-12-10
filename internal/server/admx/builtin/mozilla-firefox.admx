@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="firefox" namespace="Mozilla.Policies.Firefox" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="firefox_root" displayName="$(string.Cat_Firefox)" />
+    <category name="firefox_privacy" displayName="$(string.Cat_Privacy)">
+      <parentCategory ref="firefox_root" />
+    </category>
+    <category name="firefox_startup" displayName="$(string.Cat_Startup)">
+      <parentCategory ref="firefox_root" />
+    </category>
+    <category name="firefox_extensions" displayName="$(string.Cat_Extensions)">
+      <parentCategory ref="firefox_root" />
+    </category>
+    <category name="firefox_security" displayName="$(string.Cat_Security)">
+      <parentCategory ref="firefox_root" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="DisableTelemetry" class="Both" displayName="$(string.DisableTelemetry)" explainText="$(string.DisableTelemetry_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisableTelemetry">
+      <parentCategory ref="firefox_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DisableFirefoxStudies" class="Both" displayName="$(string.DisableFirefoxStudies)" explainText="$(string.DisableFirefoxStudies_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisableFirefoxStudies">
+      <parentCategory ref="firefox_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DisablePocket" class="Both" displayName="$(string.DisablePocket)" explainText="$(string.DisablePocket_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisablePocket">
+      <parentCategory ref="firefox_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DisableFirefoxAccounts" class="Both" displayName="$(string.DisableFirefoxAccounts)" explainText="$(string.DisableFirefoxAccounts_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisableFirefoxAccounts">
+      <parentCategory ref="firefox_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DisablePrivateBrowsing" class="Both" displayName="$(string.DisablePrivateBrowsing)" explainText="$(string.DisablePrivateBrowsing_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisablePrivateBrowsing">
+      <parentCategory ref="firefox_privacy" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="OfferToSaveLogins" class="Both" displayName="$(string.OfferToSaveLogins)" explainText="$(string.OfferToSaveLogins_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="OfferToSaveLogins">
+      <parentCategory ref="firefox_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="PasswordManagerEnabled" class="Both" displayName="$(string.PasswordManagerEnabled)" explainText="$(string.PasswordManagerEnabled_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="PasswordManagerEnabled">
+      <parentCategory ref="firefox_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ImportEnterpriseRoots" class="Both" displayName="$(string.ImportEnterpriseRoots)" explainText="$(string.ImportEnterpriseRoots_Explain)" key="Software\Policies\Mozilla\Firefox\Certificates" valueName="ImportEnterpriseRoots">
+      <parentCategory ref="firefox_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DNSOverHTTPS" class="Both" displayName="$(string.DNSOverHTTPS)" explainText="$(string.DNSOverHTTPS_Explain)" presentation="$(presentation.DNSOverHTTPS)" key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled">
+      <parentCategory ref="firefox_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <text id="ProviderURL" valueName="ProviderURL" maxLength="1024" />
+        <boolean id="Locked" valueName="Locked">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="DisableDeveloperTools" class="Both" displayName="$(string.DisableDeveloperTools)" explainText="$(string.DisableDeveloperTools_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="DisableDeveloperTools">
+      <parentCategory ref="firefox_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="Homepage" class="Both" displayName="$(string.Homepage)" explainText="$(string.Homepage_Explain)" presentation="$(presentation.Homepage)" key="Software\Policies\Mozilla\Firefox\Homepage">
+      <parentCategory ref="firefox_startup" />
+      <elements>
+        <text id="HomepageURL" valueName="URL" required="true" maxLength="2048" />
+        <enum id="HomepageStartPage" valueName="StartPage" required="true">
+          <item displayName="$(string.StartPage_None)"><value><string>none</string></value></item>
+          <item displayName="$(string.StartPage_Homepage)"><value><string>homepage</string></value></item>
+          <item displayName="$(string.StartPage_Previous)"><value><string>previous-session</string></value></item>
+          <item displayName="$(string.StartPage_Locked)"><value><string>homepage-locked</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="NoDefaultBookmarks" class="Both" displayName="$(string.NoDefaultBookmarks)" explainText="$(string.NoDefaultBookmarks_Explain)" key="Software\Policies\Mozilla\Firefox" valueName="NoDefaultBookmarks">
+      <parentCategory ref="firefox_startup" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ExtensionsInstall" class="Both" displayName="$(string.ExtensionsInstall)" explainText="$(string.ExtensionsInstall_Explain)" presentation="$(presentation.ExtensionsInstall)" key="Software\Policies\Mozilla\Firefox">
+      <parentCategory ref="firefox_extensions" />
+      <elements>
+        <list id="ExtensionsInstallList" key="Software\Policies\Mozilla\Firefox\Extensions\Install" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="WebsiteFilterBlock" class="Both" displayName="$(string.WebsiteFilterBlock)" explainText="$(string.WebsiteFilterBlock_Explain)" presentation="$(presentation.WebsiteFilterBlock)" key="Software\Policies\Mozilla\Firefox">
+      <parentCategory ref="firefox_extensions" />
+      <elements>
+        <list id="WebsiteFilterBlockList" key="Software\Policies\Mozilla\Firefox\WebsiteFilter\Block" valuePrefix="" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

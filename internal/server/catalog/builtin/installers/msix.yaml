@@ -1,0 +1,31 @@
+# Base profile for Microsoft MSIX / MSIXBundle / AppX modern containerized packages.
+# Executed natively by the agent via Add-AppxProvisionedPackage (machine-wide) or Add-AppxPackage.
+slug: msix
+kind: installer
+name: MSIX Package
+category: Base Installer
+description: Base profile for .msix and .msixbundle packages provisioned machine-wide via Windows AppX/MSIX PowerShell cmdlets.
+installer_type: msix
+silent_args: []
+success_exit_codes: [0, 3010]
+timeout_seconds: 900
+parameters:
+  - key: PROVISION_ALL_USERS
+    label: Provision Machine-Wide (All Users)
+    description: When true, runs Add-AppxProvisionedPackage -Online so the MSIX package is available for every user profile
+    default: "true"
+    options: ["true", "false"]
+    arg_format: "PROVISION={{value}}"
+    omit_if_empty: true
+  - key: LICENSE_PATH
+    label: Offline License XML Path
+    description: Optional path to an enterprise XML license file (leave empty to pass -SkipLicense)
+    default: ""
+    arg_format: "LICENSE_PATH={{value}}"
+    omit_if_empty: true
+  - key: DEPENDENCY_PATHS
+    label: Dependency Package Paths
+    description: Optional comma-separated local paths to required framework .msix/.appx dependencies
+    default: ""
+    arg_format: "DEPENDENCY_PATHS={{value}}"
+    omit_if_empty: true

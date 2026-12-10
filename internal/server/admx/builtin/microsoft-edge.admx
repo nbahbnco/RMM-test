@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="msedge" namespace="Microsoft.Policies.Edge" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="edge_root" displayName="$(string.Cat_Edge)" />
+    <category name="edge_startup" displayName="$(string.Cat_Startup)">
+      <parentCategory ref="edge_root" />
+    </category>
+    <category name="edge_security" displayName="$(string.Cat_Security)">
+      <parentCategory ref="edge_root" />
+    </category>
+    <category name="edge_ai" displayName="$(string.Cat_AI)">
+      <parentCategory ref="edge_root" />
+    </category>
+    <category name="edge_extensions" displayName="$(string.Cat_Extensions)">
+      <parentCategory ref="edge_root" />
+    </category>
+    <category name="edge_urlfilter" displayName="$(string.Cat_URLFilter)">
+      <parentCategory ref="edge_root" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="HomepageLocation" class="Both" displayName="$(string.HomepageLocation)" explainText="$(string.HomepageLocation_Explain)" presentation="$(presentation.HomepageLocation)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_startup" />
+      <elements>
+        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+
+    <policy name="NewTabPageContentEnabled" class="Both" displayName="$(string.NewTabPageContentEnabled)" explainText="$(string.NewTabPageContentEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="NewTabPageContentEnabled">
+      <parentCategory ref="edge_startup" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="RestoreOnStartup" class="Both" displayName="$(string.RestoreOnStartup)" explainText="$(string.RestoreOnStartup_Explain)" presentation="$(presentation.RestoreOnStartup)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_startup" />
+      <elements>
+        <enum id="RestoreOnStartup" valueName="RestoreOnStartup" required="true">
+          <item displayName="$(string.Restore_NewTab)"><value><decimal value="5" /></value></item>
+          <item displayName="$(string.Restore_Last)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Restore_URLs)"><value><decimal value="4" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="RestoreOnStartupURLs" class="Both" displayName="$(string.RestoreOnStartupURLs)" explainText="$(string.RestoreOnStartupURLs_Explain)" presentation="$(presentation.RestoreOnStartupURLs)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_startup" />
+      <elements>
+        <list id="RestoreOnStartupURLsDesc" key="Software\Policies\Microsoft\Edge\RestoreOnStartupURLs" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="SleepingTabsEnabled" class="Both" displayName="$(string.SleepingTabsEnabled)" explainText="$(string.SleepingTabsEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="SleepingTabsEnabled">
+      <parentCategory ref="edge_startup" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="SmartScreenEnabled" class="Both" displayName="$(string.SmartScreenEnabled)" explainText="$(string.SmartScreenEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="SmartScreenEnabled">
+      <parentCategory ref="edge_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="SmartScreenPuaEnabled" class="Both" displayName="$(string.SmartScreenPuaEnabled)" explainText="$(string.SmartScreenPuaEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="SmartScreenPuaEnabled">
+      <parentCategory ref="edge_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="PreventSmartScreenPromptOverride" class="Both" displayName="$(string.PreventSmartScreenPromptOverride)" explainText="$(string.PreventSmartScreenPromptOverride_Explain)" key="Software\Policies\Microsoft\Edge" valueName="PreventSmartScreenPromptOverride">
+      <parentCategory ref="edge_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="InPrivateModeAvailability" class="Both" displayName="$(string.InPrivateModeAvailability)" explainText="$(string.InPrivateModeAvailability_Explain)" presentation="$(presentation.InPrivateModeAvailability)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_security" />
+      <elements>
+        <enum id="InPrivateModeAvailability" valueName="InPrivateModeAvailability" required="true">
+          <item displayName="$(string.InPrivate_Available)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.InPrivate_Disabled)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.InPrivate_Forced)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="PasswordManagerEnabled" class="Both" displayName="$(string.PasswordManagerEnabled)" explainText="$(string.PasswordManagerEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="PasswordManagerEnabled">
+      <parentCategory ref="edge_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="TrackingPrevention" class="Both" displayName="$(string.TrackingPrevention)" explainText="$(string.TrackingPrevention_Explain)" presentation="$(presentation.TrackingPrevention)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_security" />
+      <elements>
+        <enum id="TrackingPrevention" valueName="TrackingPrevention" required="true">
+          <item displayName="$(string.TP_Off)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.TP_Basic)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.TP_Balanced)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.TP_Strict)"><value><decimal value="3" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="HubsSidebarEnabled" class="Both" displayName="$(string.HubsSidebarEnabled)" explainText="$(string.HubsSidebarEnabled_Explain)" key="Software\Policies\Microsoft\Edge" valueName="HubsSidebarEnabled">
+      <parentCategory ref="edge_ai" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="CopilotPageContext" class="Both" displayName="$(string.CopilotPageContext)" explainText="$(string.CopilotPageContext_Explain)" key="Software\Policies\Microsoft\Edge" valueName="CopilotPageContext">
+      <parentCategory ref="edge_ai" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ExtensionInstallForcelist" class="Both" displayName="$(string.ExtensionInstallForcelist)" explainText="$(string.ExtensionInstallForcelist_Explain)" presentation="$(presentation.ExtensionInstallForcelist)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_extensions" />
+      <elements>
+        <list id="ExtensionInstallForcelistDesc" key="Software\Policies\Microsoft\Edge\ExtensionInstallForcelist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="ExtensionInstallBlocklist" class="Both" displayName="$(string.ExtensionInstallBlocklist)" explainText="$(string.ExtensionInstallBlocklist_Explain)" presentation="$(presentation.ExtensionInstallBlocklist)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_extensions" />
+      <elements>
+        <list id="ExtensionInstallBlocklistDesc" key="Software\Policies\Microsoft\Edge\ExtensionInstallBlocklist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="URLBlocklist" class="Both" displayName="$(string.URLBlocklist)" explainText="$(string.URLBlocklist_Explain)" presentation="$(presentation.URLBlocklist)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_urlfilter" />
+      <elements>
+        <list id="URLBlocklistDesc" key="Software\Policies\Microsoft\Edge\URLBlocklist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="URLAllowlist" class="Both" displayName="$(string.URLAllowlist)" explainText="$(string.URLAllowlist_Explain)" presentation="$(presentation.URLAllowlist)" key="Software\Policies\Microsoft\Edge">
+      <parentCategory ref="edge_urlfilter" />
+      <elements>
+        <list id="URLAllowlistDesc" key="Software\Policies\Microsoft\Edge\URLAllowlist" valuePrefix="" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

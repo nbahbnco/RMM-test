@@ -1,0 +1,36 @@
+# VLC Media Player (64-bit MSI)
+slug: vlc
+extends: msi
+name: VLC Media Player (64-bit)
+version: "3.0.24"
+category: Multimedia
+description: VideoLAN free and open-source cross-platform multimedia player (64-bit Enterprise MSI).
+download_url: https://download.videolan.org/pub/videolan/vlc/last/win64/vlc-3.0.24-win64.msi
+filename: vlc-3.0.24-win64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: web_regex
+  check_url: https://download.videolan.org/pub/videolan/vlc/last/win64/
+  version_regex: 'vlc-(\d+\.\d+(?:\.\d+)?)-win64\.msi'
+  download_url_template: https://download.videolan.org/pub/videolan/vlc/{{version}}/win64/vlc-{{version}}-win64.msi
+  filename_template: vlc-{{version}}-win64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: VLC media player
+
+parameters:
+  - key: ADDDESKTOPICON
+    label: Create Desktop Icon (ADDDESKTOPICON)
+    description: Set to 1 to place a VLC icon on the Public Desktop, or 0 to suppress
+    default: "0"
+    options: ["0", "1"]
+    arg_format: "ADDDESKTOPICON={{value}}"
+
+  - key: APPLICATIONLANGUAGE
+    label: UI Language LCID (ApplicationLanguage)
+    description: Optional Windows LCID code (e.g. 1033 for English, 1034 for Spanish)
+    default: ""
+    arg_format: "ApplicationLanguage={{value}}"
+    omit_if_empty: true

@@ -1,0 +1,30 @@
+# PuTTY SSH and Telnet Client (64-bit MSI)
+slug: putty
+extends: msi
+name: PuTTY (64-bit)
+version: "0.85"
+category: Networking
+description: Free MIT-licensed SSH, Telnet, SCP, and SFTP client suite (putty, plink, pscp, psftp, pageant, puttygen).
+download_url: https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-0.85-installer.msi
+filename: putty-64bit-0.85-installer.msi
+timeout_seconds: 300
+
+upstream:
+  provider: web_regex
+  check_url: https://the.earth.li/~sgtatham/putty/latest/w64/
+  version_regex: 'putty-64bit-(\d+\.\d+)-installer\.msi'
+  latest_download_url: https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-{{version}}-installer.msi
+  download_url_template: https://the.earth.li/~sgtatham/putty/{{version}}/w64/putty-64bit-{{version}}-installer.msi
+  filename_template: putty-64bit-{{version}}-installer.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: PuTTY
+
+parameters:
+  - key: ADDLOCAL
+    label: MSI Features to Install (ADDLOCAL)
+    description: Optional comma-separated MSI features (e.g. FilesFeature,PathFeature,PPKFeature,DesktopFeature)
+    default: ""
+    arg_format: "ADDLOCAL={{value}}"
+    omit_if_empty: true

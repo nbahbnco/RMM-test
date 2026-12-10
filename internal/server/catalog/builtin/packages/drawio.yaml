@@ -1,0 +1,24 @@
+# draw.io / diagrams.net Desktop Diagramming App (64-bit MSI)
+slug: drawio
+extends: msi
+name: draw.io Desktop (64-bit)
+version: "32.7.4"
+category: Productivity
+description: Offline open-source diagramming and flowcharting desktop app (Apache-2.0) built on diagrams.net.
+download_url: https://github.com/jgraph/drawio-desktop/releases/download/v32.7.4/draw.io-32.7.4.msi
+filename: draw.io-32.7.4.msi
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: jgraph/drawio-desktop
+  tag_prefix: v
+  asset_pattern: draw.io-*.msi
+  download_url_template: https://github.com/jgraph/drawio-desktop/releases/download/v{{version}}/draw.io-{{version}}.msi
+  filename_template: draw.io-{{version}}.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: draw.io
+
+parameters: []

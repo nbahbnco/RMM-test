@@ -1,0 +1,26 @@
+# Base profile for Electron Builder (NSIS) and Electron Forge Windows setups.
+# Defaults to /S and /allusers for machine-wide silent deployment; clear SCOPE or override args for Squirrel.Windows (--silent).
+slug: electron-builder
+kind: installer
+name: Electron Builder / Electron Forge
+category: Base Installer
+description: Base profile for Electron Builder and Electron Forge Windows installers with silent machine-wide switches.
+installer_type: exe
+silent_args:
+  - /S
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: SCOPE
+    label: Installation Scope
+    description: Pass /allusers for machine-wide Program Files deployment, /currentuser for per-user, or leave empty for Squirrel/single-mode setups
+    default: "/allusers"
+    options: ["/allusers", "/currentuser", ""]
+    arg_format: "{{value}}"
+    omit_if_empty: true
+  - key: INSTALLDIR
+    label: Installation Directory (/D=)
+    description: Optional trailing unquoted install directory for NSIS-based Electron Builder setups
+    default: ""
+    arg_format: "/D={{value}}"
+    omit_if_empty: true

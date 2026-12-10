@@ -1,0 +1,714 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="winsec" namespace="Microsoft.Policies.WindowsSecurityBaseline" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="winsec_root" displayName="$(string.Cat_Root)" />
+    <category name="cat_lsa_creds" displayName="$(string.Cat_LsaCreds)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_uac_logon" displayName="$(string.Cat_UacLogon)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_laps" displayName="$(string.Cat_Laps)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_defender_asr" displayName="$(string.Cat_DefenderAsr)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_smartscreen" displayName="$(string.Cat_SmartScreen)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_network_smb" displayName="$(string.Cat_NetworkSmb)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_firewall" displayName="$(string.Cat_Firewall)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_powershell_audit" displayName="$(string.Cat_PowerShellAudit)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_rdp" displayName="$(string.Cat_Rdp)">
+      <parentCategory ref="winsec_root" />
+    </category>
+    <category name="cat_os_device" displayName="$(string.Cat_OsDevice)">
+      <parentCategory ref="winsec_root" />
+    </category>
+  </categories>
+
+  <policies>
+    <!-- 1. Account, Credential Protection & LSASS -->
+    <policy name="LsaRunAsPPL" class="Machine" displayName="$(string.LsaRunAsPPL)" explainText="$(string.LsaRunAsPPL_Explain)" presentation="$(presentation.LsaRunAsPPL)" key="SYSTEM\CurrentControlSet\Control\Lsa">
+      <parentCategory ref="cat_lsa_creds" />
+      <elements>
+        <enum id="RunAsPPL" valueName="RunAsPPL" required="true">
+          <item displayName="$(string.LsaRunAsPPL_UEFI)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.LsaRunAsPPL_NoUEFI)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.LsaRunAsPPL_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="WDigestAuthentication" class="Machine" displayName="$(string.WDigestAuthentication)" explainText="$(string.WDigestAuthentication_Explain)" key="SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest" valueName="UseLogonCredential">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DeviceGuardVirtualizationBasedSecurity" class="Machine" displayName="$(string.DeviceGuardVBS)" explainText="$(string.DeviceGuardVBS_Explain)" presentation="$(presentation.DeviceGuardVBS)" key="SOFTWARE\Policies\Microsoft\Windows\DeviceGuard" valueName="EnableVirtualizationBasedSecurity">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <enum id="RequirePlatformSecurityFeatures" valueName="RequirePlatformSecurityFeatures" required="true">
+          <item displayName="$(string.VBS_SecureBootDMA)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.VBS_SecureBootOnly)"><value><decimal value="1" /></value></item>
+        </enum>
+        <enum id="LsaCfgFlags" valueName="LsaCfgFlags" required="true">
+          <item displayName="$(string.CredGuard_UEFI)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.CredGuard_NoLock)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.CredGuard_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DisableDomainCreds" class="Machine" displayName="$(string.DisableDomainCreds)" explainText="$(string.DisableDomainCreds_Explain)" key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="DisableDomainCreds">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="NoLMHash" class="Machine" displayName="$(string.NoLMHash)" explainText="$(string.NoLMHash_Explain)" key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="NoLMHash">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="LmCompatibilityLevel" class="Machine" displayName="$(string.LmCompatibilityLevel)" explainText="$(string.LmCompatibilityLevel_Explain)" presentation="$(presentation.LmCompatibilityLevel)" key="SYSTEM\CurrentControlSet\Control\Lsa">
+      <parentCategory ref="cat_lsa_creds" />
+      <elements>
+        <enum id="LmCompatibilityLevel" valueName="LmCompatibilityLevel" required="true">
+          <item displayName="$(string.LmLevel_5)"><value><decimal value="5" /></value></item>
+          <item displayName="$(string.LmLevel_4)"><value><decimal value="4" /></value></item>
+          <item displayName="$(string.LmLevel_3)"><value><decimal value="3" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="CachedLogonsCount" class="Machine" displayName="$(string.CachedLogonsCount)" explainText="$(string.CachedLogonsCount_Explain)" presentation="$(presentation.CachedLogonsCount)" key="SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon">
+      <parentCategory ref="cat_lsa_creds" />
+      <elements>
+        <enum id="CachedLogonsCount" valueName="CachedLogonsCount" required="true">
+          <item displayName="$(string.CachedLogons_2)"><value><string>2</string></value></item>
+          <item displayName="$(string.CachedLogons_4)"><value><string>4</string></value></item>
+          <item displayName="$(string.CachedLogons_0)"><value><string>0</string></value></item>
+          <item displayName="$(string.CachedLogons_10)"><value><string>10</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="LocalAccountTokenFilterPolicy" class="Machine" displayName="$(string.LocalAccountTokenFilterPolicy)" explainText="$(string.LocalAccountTokenFilterPolicy_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" valueName="LocalAccountTokenFilterPolicy">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledValue><decimal value="0" /></enabledValue>
+      <disabledValue><decimal value="1" /></disabledValue>
+    </policy>
+
+    <policy name="RestrictAnonymousSAMAndShares" class="Machine" displayName="$(string.RestrictAnonymousSAMAndShares)" explainText="$(string.RestrictAnonymousSAMAndShares_Explain)" key="SYSTEM\CurrentControlSet\Control\Lsa">
+      <parentCategory ref="cat_lsa_creds" />
+      <enabledList>
+        <item key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="RestrictAnonymousSAM"><value><decimal value="1" /></value></item>
+        <item key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="RestrictAnonymous"><value><decimal value="1" /></value></item>
+        <item key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="EveryoneIncludesAnonymous"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="RestrictAnonymousSAM"><value><decimal value="0" /></value></item>
+        <item key="SYSTEM\CurrentControlSet\Control\Lsa" valueName="RestrictAnonymous"><value><decimal value="0" /></value></item>
+      </disabledList>
+    </policy>
+
+    <!-- 2. User Account Control (UAC) & Logon Security -->
+    <policy name="EnableLUA" class="Machine" displayName="$(string.EnableLUA)" explainText="$(string.EnableLUA_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" valueName="EnableLUA">
+      <parentCategory ref="cat_uac_logon" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ConsentPromptBehaviorAdmin" class="Machine" displayName="$(string.ConsentPromptBehaviorAdmin)" explainText="$(string.ConsentPromptBehaviorAdmin_Explain)" presentation="$(presentation.ConsentPromptBehaviorAdmin)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System">
+      <parentCategory ref="cat_uac_logon" />
+      <elements>
+        <enum id="ConsentPromptBehaviorAdmin" valueName="ConsentPromptBehaviorAdmin" required="true">
+          <item displayName="$(string.UACAdmin_ConsentSecure)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.UACAdmin_CredsSecure)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.UACAdmin_NonWindows)"><value><decimal value="5" /></value></item>
+          <item displayName="$(string.UACAdmin_NoPrompt)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="ConsentPromptBehaviorUser" class="Machine" displayName="$(string.ConsentPromptBehaviorUser)" explainText="$(string.ConsentPromptBehaviorUser_Explain)" presentation="$(presentation.ConsentPromptBehaviorUser)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System">
+      <parentCategory ref="cat_uac_logon" />
+      <elements>
+        <enum id="ConsentPromptBehaviorUser" valueName="ConsentPromptBehaviorUser" required="true">
+          <item displayName="$(string.UACUser_AutoDeny)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.UACUser_CredsSecure)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.UACUser_CredsNormal)"><value><decimal value="3" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="PromptOnSecureDesktop" class="Machine" displayName="$(string.PromptOnSecureDesktop)" explainText="$(string.PromptOnSecureDesktop_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" valueName="PromptOnSecureDesktop">
+      <parentCategory ref="cat_uac_logon" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="FilterAdministratorToken" class="Machine" displayName="$(string.FilterAdministratorToken)" explainText="$(string.FilterAdministratorToken_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" valueName="FilterAdministratorToken">
+      <parentCategory ref="cat_uac_logon" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="InactivityTimeoutSecs" class="Machine" displayName="$(string.InactivityTimeoutSecs)" explainText="$(string.InactivityTimeoutSecs_Explain)" presentation="$(presentation.InactivityTimeoutSecs)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System">
+      <parentCategory ref="cat_uac_logon" />
+      <elements>
+        <decimal id="InactivityTimeoutSecs" valueName="InactivityTimeoutSecs" required="true" minValue="60" maxValue="86400" />
+      </elements>
+    </policy>
+
+    <policy name="DontDisplayLastUserName" class="Machine" displayName="$(string.DontDisplayLastUserName)" explainText="$(string.DontDisplayLastUserName_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" valueName="DontDisplayLastUserName">
+      <parentCategory ref="cat_uac_logon" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 3. Windows LAPS -->
+    <policy name="LapsBackupDirectory" class="Machine" displayName="$(string.LapsBackupDirectory)" explainText="$(string.LapsBackupDirectory_Explain)" presentation="$(presentation.LapsBackupDirectory)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS">
+      <parentCategory ref="cat_laps" />
+      <elements>
+        <enum id="BackupDirectory" valueName="BackupDirectory" required="true">
+          <item displayName="$(string.LapsDir_EntraID)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.LapsDir_ActiveDirectory)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.LapsDir_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="LapsPasswordSettings" class="Machine" displayName="$(string.LapsPasswordSettings)" explainText="$(string.LapsPasswordSettings_Explain)" presentation="$(presentation.LapsPasswordSettings)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS">
+      <parentCategory ref="cat_laps" />
+      <elements>
+        <enum id="PasswordComplexity" valueName="PasswordComplexity" required="true">
+          <item displayName="$(string.LapsComplex_4)"><value><decimal value="4" /></value></item>
+          <item displayName="$(string.LapsComplex_3)"><value><decimal value="3" /></value></item>
+        </enum>
+        <decimal id="PasswordLength" valueName="PasswordLength" required="true" minValue="8" maxValue="64" />
+        <decimal id="PasswordAgeDays" valueName="PasswordAgeDays" required="true" minValue="1" maxValue="365" />
+      </elements>
+    </policy>
+
+    <policy name="LapsPostAuthenticationActions" class="Machine" displayName="$(string.LapsPostAuth)" explainText="$(string.LapsPostAuth_Explain)" presentation="$(presentation.LapsPostAuth)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS">
+      <parentCategory ref="cat_laps" />
+      <elements>
+        <decimal id="PostAuthenticationResetDelay" valueName="PostAuthenticationResetDelay" required="true" minValue="0" maxValue="168" />
+        <enum id="PostAuthenticationActions" valueName="PostAuthenticationActions" required="true">
+          <item displayName="$(string.LapsPost_ResetLogoff)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.LapsPost_ResetOnly)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.LapsPost_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 4. Microsoft Defender Antivirus & Attack Surface Reduction -->
+    <policy name="DefenderDisableAntiSpyware" class="Machine" displayName="$(string.DefenderDisableAntiSpyware)" explainText="$(string.DefenderDisableAntiSpyware_Explain)" key="SOFTWARE\Policies\Microsoft\Windows Defender" valueName="DisableAntiSpyware">
+      <parentCategory ref="cat_defender_asr" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DefenderRealTimeProtection" class="Machine" displayName="$(string.DefenderRealTimeProtection)" explainText="$(string.DefenderRealTimeProtection_Explain)" key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection">
+      <parentCategory ref="cat_defender_asr" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" valueName="DisableRealtimeMonitoring"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" valueName="DisableBehaviorMonitoring"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" valueName="DisableIOAVProtection"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" valueName="DisableScriptScanning"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" valueName="DisableRealtimeMonitoring"><value><decimal value="1" /></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="DefenderPUAProtection" class="Machine" displayName="$(string.DefenderPUAProtection)" explainText="$(string.DefenderPUAProtection_Explain)" presentation="$(presentation.DefenderPUAProtection)" key="SOFTWARE\Policies\Microsoft\Windows Defender">
+      <parentCategory ref="cat_defender_asr" />
+      <elements>
+        <enum id="PUAProtection" valueName="PUAProtection" required="true">
+          <item displayName="$(string.PUA_Block)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.PUA_Audit)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.PUA_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DefenderCloudProtection" class="Machine" displayName="$(string.DefenderCloudProtection)" explainText="$(string.DefenderCloudProtection_Explain)" presentation="$(presentation.DefenderCloudProtection)" key="SOFTWARE\Policies\Microsoft\Windows Defender\Spynet">
+      <parentCategory ref="cat_defender_asr" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows Defender\Spynet" valueName="LocalSettingOverrideSpynetReporting"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <elements>
+        <enum id="SpynetReporting" valueName="SpynetReporting" required="true">
+          <item displayName="$(string.MAPS_Advanced)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.MAPS_Basic)"><value><decimal value="1" /></value></item>
+        </enum>
+        <enum id="SubmitSamplesConsent" valueName="SubmitSamplesConsent" required="true">
+          <item displayName="$(string.Samples_SafeAuto)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Samples_AllAuto)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.Samples_Never)"><value><decimal value="2" /></value></item>
+        </enum>
+        <boolean id="BlockAtFirstSight" valueName="DisableBlockAtFirstSeen">
+          <trueValue><decimal value="0" /></trueValue>
+          <falseValue><decimal value="1" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="DefenderNetworkProtection" class="Machine" displayName="$(string.DefenderNetworkProtection)" explainText="$(string.DefenderNetworkProtection_Explain)" presentation="$(presentation.DefenderNetworkProtection)" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Network Protection">
+      <parentCategory ref="cat_defender_asr" />
+      <elements>
+        <enum id="EnableNetworkProtection" valueName="EnableNetworkProtection" required="true">
+          <item displayName="$(string.ExploitGuard_Block)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ExploitGuard_Audit)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.ExploitGuard_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DefenderControlledFolderAccess" class="Machine" displayName="$(string.DefenderControlledFolderAccess)" explainText="$(string.DefenderControlledFolderAccess_Explain)" presentation="$(presentation.DefenderControlledFolderAccess)" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access">
+      <parentCategory ref="cat_defender_asr" />
+      <elements>
+        <enum id="EnableControlledFolderAccess" valueName="EnableControlledFolderAccess" required="true">
+          <item displayName="$(string.ExploitGuard_Block)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.ExploitGuard_Audit)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.ExploitGuard_Disabled)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DefenderAttackSurfaceReductionRules" class="Machine" displayName="$(string.DefenderASRRules)" explainText="$(string.DefenderASRRules_Explain)" presentation="$(presentation.DefenderASRRules)" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR" valueName="ExploitGuard_ASR_Rules">
+      <parentCategory ref="cat_defender_asr" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <list id="ASRRulesList" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules" explicitValue="true" />
+      </elements>
+    </policy>
+
+    <!-- 5. SmartScreen, CredSSP, RPC & Exploit Protection -->
+    <policy name="EnableSmartScreen" class="Machine" displayName="$(string.EnableSmartScreen)" explainText="$(string.EnableSmartScreen_Explain)" presentation="$(presentation.EnableSmartScreen)" key="SOFTWARE\Policies\Microsoft\Windows\System" valueName="EnableSmartScreen">
+      <parentCategory ref="cat_smartscreen" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <enum id="ShellSmartScreenLevel" valueName="ShellSmartScreenLevel" required="true">
+          <item displayName="$(string.SmartScreen_WarnBlock)"><value><string>Warn</string></value></item>
+          <item displayName="$(string.SmartScreen_Prompt)"><value><string>Prompt</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="EncryptionOracleRemediation" class="Machine" displayName="$(string.EncryptionOracleRemediation)" explainText="$(string.EncryptionOracleRemediation_Explain)" presentation="$(presentation.EncryptionOracleRemediation)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\CredSSP\Parameters">
+      <parentCategory ref="cat_smartscreen" />
+      <elements>
+        <enum id="AllowEncryptionOracle" valueName="AllowEncryptionOracle" required="true">
+          <item displayName="$(string.CredSSP_ForceUpdated)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.CredSSP_Mitigated)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.CredSSP_Vulnerable)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="RestrictRemoteClients" class="Machine" displayName="$(string.RestrictRemoteClients)" explainText="$(string.RestrictRemoteClients_Explain)" presentation="$(presentation.RestrictRemoteClients)" key="SOFTWARE\Policies\Microsoft\Windows NT\Rpc">
+      <parentCategory ref="cat_smartscreen" />
+      <elements>
+        <enum id="RestrictRemoteClients" valueName="RestrictRemoteClients" required="true">
+          <item displayName="$(string.RPC_AuthNoExceptions)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.RPC_AuthExceptions)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.RPC_None)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="SEHOPProtection" class="Machine" displayName="$(string.SEHOPProtection)" explainText="$(string.SEHOPProtection_Explain)" key="SYSTEM\CurrentControlSet\Control\Session Manager\kernel" valueName="DisableExceptionChainValidation">
+      <parentCategory ref="cat_smartscreen" />
+      <enabledValue><decimal value="0" /></enabledValue>
+      <disabledValue><decimal value="1" /></disabledValue>
+    </policy>
+
+    <!-- 6. Network, SMB, DNS & Name Resolution Hardening -->
+    <policy name="TurnOffMulticastNameResolution" class="Machine" displayName="$(string.TurnOffLLMNR)" explainText="$(string.TurnOffLLMNR_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" valueName="EnableMulticast">
+      <parentCategory ref="cat_network_smb" />
+      <enabledValue><decimal value="0" /></enabledValue>
+      <disabledValue><decimal value="1" /></disabledValue>
+    </policy>
+
+    <policy name="ConfigureNetbiosOptions" class="Machine" displayName="$(string.ConfigureNetbiosOptions)" explainText="$(string.ConfigureNetbiosOptions_Explain)" presentation="$(presentation.ConfigureNetbiosOptions)" key="SOFTWARE\Policies\Microsoft\Windows NT\DNSClient">
+      <parentCategory ref="cat_network_smb" />
+      <elements>
+        <enum id="EnableNetbios" valueName="EnableNetbios" required="true">
+          <item displayName="$(string.Netbios_DisablePublic)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.Netbios_DisableAll)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Netbios_Allow)"><value><decimal value="1" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DisableSMBv1Protocol" class="Machine" displayName="$(string.DisableSMBv1Protocol)" explainText="$(string.DisableSMBv1Protocol_Explain)" key="SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters">
+      <parentCategory ref="cat_network_smb" />
+      <enabledList>
+        <item key="SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" valueName="SMB1"><value><decimal value="0" /></value></item>
+        <item key="SYSTEM\CurrentControlSet\Services\mrxsmb10" valueName="Start"><value><decimal value="4" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" valueName="SMB1"><value><decimal value="1" /></value></item>
+        <item key="SYSTEM\CurrentControlSet\Services\mrxsmb10" valueName="Start"><value><decimal value="2" /></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="SMBServerRequireSecuritySignature" class="Machine" displayName="$(string.SMBServerSign)" explainText="$(string.SMBServerSign_Explain)" key="SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" valueName="RequireSecuritySignature">
+      <parentCategory ref="cat_network_smb" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="SMBClientRequireSecuritySignature" class="Machine" displayName="$(string.SMBClientSign)" explainText="$(string.SMBClientSign_Explain)" key="SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters" valueName="RequireSecuritySignature">
+      <parentCategory ref="cat_network_smb" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="EnableInsecureGuestLogons" class="Machine" displayName="$(string.EnableInsecureGuestLogons)" explainText="$(string.EnableInsecureGuestLogons_Explain)" key="SOFTWARE\Policies\Microsoft\Windows\LanmanWorkstation" valueName="AllowInsecureGuestAuth">
+      <parentCategory ref="cat_network_smb" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="HardenedUNCPaths" class="Machine" displayName="$(string.HardenedUNCPaths)" explainText="$(string.HardenedUNCPaths_Explain)" presentation="$(presentation.HardenedUNCPaths)" key="SOFTWARE\Policies\Microsoft\Windows\NetworkProvider\HardenedPaths">
+      <parentCategory ref="cat_network_smb" />
+      <elements>
+        <list id="HardenedPathsList" key="SOFTWARE\Policies\Microsoft\Windows\NetworkProvider\HardenedPaths" explicitValue="true" />
+      </elements>
+    </policy>
+
+    <policy name="DisableWPAD" class="Machine" displayName="$(string.DisableWPAD)" explainText="$(string.DisableWPAD_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad" valueName="WpadOverride">
+      <parentCategory ref="cat_network_smb" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DisableIPSourceRouting" class="Machine" displayName="$(string.DisableIPSourceRouting)" explainText="$(string.DisableIPSourceRouting_Explain)" presentation="$(presentation.DisableIPSourceRouting)" key="SYSTEM\CurrentControlSet\Services\Tcpip\Parameters">
+      <parentCategory ref="cat_network_smb" />
+      <elements>
+        <enum id="DisableIPSourceRouting" valueName="DisableIPSourceRouting" required="true">
+          <item displayName="$(string.IPSource_DisabledAll)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.IPSource_NoForward)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.IPSource_Allow)"><value><decimal value="0" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- 7. Windows Defender Firewall -->
+    <policy name="FirewallDomainProfile" class="Machine" displayName="$(string.FirewallDomainProfile)" explainText="$(string.FirewallDomainProfile_Explain)" key="SOFTWARE\Policies\Microsoft\WindowsFirewall\DomainProfile">
+      <parentCategory ref="cat_firewall" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\DomainProfile" valueName="EnableFirewall"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\DomainProfile" valueName="DefaultInboundAction"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\DomainProfile" valueName="DisableNotifications"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\DomainProfile" valueName="EnableFirewall"><value><decimal value="0" /></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="FirewallPrivateProfile" class="Machine" displayName="$(string.FirewallPrivateProfile)" explainText="$(string.FirewallPrivateProfile_Explain)" key="SOFTWARE\Policies\Microsoft\WindowsFirewall\StandardProfile">
+      <parentCategory ref="cat_firewall" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\StandardProfile" valueName="EnableFirewall"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\StandardProfile" valueName="DefaultInboundAction"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\StandardProfile" valueName="DisableNotifications"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\StandardProfile" valueName="EnableFirewall"><value><decimal value="0" /></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="FirewallPublicProfile" class="Machine" displayName="$(string.FirewallPublicProfile)" explainText="$(string.FirewallPublicProfile_Explain)" key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile">
+      <parentCategory ref="cat_firewall" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile" valueName="EnableFirewall"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile" valueName="DefaultInboundAction"><value><decimal value="1" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile" valueName="AllowLocalPolicyMerge"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile" valueName="AllowLocalIPsecPolicyMerge"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\WindowsFirewall\PublicProfile" valueName="EnableFirewall"><value><decimal value="0" /></value></item>
+      </disabledList>
+    </policy>
+
+    <!-- 8. PowerShell, WinRM & Command-Line Auditing -->
+    <policy name="EnableScriptBlockLogging" class="Machine" displayName="$(string.EnableScriptBlockLogging)" explainText="$(string.EnableScriptBlockLogging_Explain)" presentation="$(presentation.EnableScriptBlockLogging)" key="SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging" valueName="EnableScriptBlockLogging">
+      <parentCategory ref="cat_powershell_audit" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <boolean id="EnableScriptBlockInvocationLogging" valueName="EnableScriptBlockInvocationLogging">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="EnablePowerShellTranscription" class="Machine" displayName="$(string.EnablePowerShellTranscription)" explainText="$(string.EnablePowerShellTranscription_Explain)" presentation="$(presentation.EnablePowerShellTranscription)" key="SOFTWARE\Policies\Microsoft\Windows\PowerShell\Transcription" valueName="EnableTranscripting">
+      <parentCategory ref="cat_powershell_audit" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <text id="OutputDirectory" valueName="OutputDirectory" maxLength="512" />
+        <boolean id="EnableInvocationHeader" valueName="EnableInvocationHeader">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="ProcessCreationIncludeCmdLine" class="Machine" displayName="$(string.ProcessCreationIncludeCmdLine)" explainText="$(string.ProcessCreationIncludeCmdLine_Explain)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" valueName="ProcessCreationIncludeCmdLine_Enabled">
+      <parentCategory ref="cat_powershell_audit" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="WinRMClientHardening" class="Machine" displayName="$(string.WinRMClientHardening)" explainText="$(string.WinRMClientHardening_Explain)" key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Client">
+      <parentCategory ref="cat_powershell_audit" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Client" valueName="AllowBasic"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Client" valueName="AllowUnencryptedTraffic"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Client" valueName="AllowDigest"><value><decimal value="0" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Client" valueName="AllowBasic"><value><decimal value="1" /></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="WinRMServiceHardening" class="Machine" displayName="$(string.WinRMServiceHardening)" explainText="$(string.WinRMServiceHardening_Explain)" key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Service">
+      <parentCategory ref="cat_powershell_audit" />
+      <enabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Service" valueName="AllowBasic"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Service" valueName="AllowUnencryptedTraffic"><value><decimal value="0" /></value></item>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Service" valueName="DisableRunAs"><value><decimal value="1" /></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="SOFTWARE\Policies\Microsoft\Windows\WinRM\Service" valueName="AllowBasic"><value><decimal value="1" /></value></item>
+      </disabledList>
+    </policy>
+
+    <!-- 9. Remote Desktop Services (RDP) Hardening -->
+    <policy name="AllowRemoteDesktopConnections" class="Machine" displayName="$(string.AllowRemoteDesktopConnections)" explainText="$(string.AllowRemoteDesktopConnections_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="fDenyTSConnections">
+      <parentCategory ref="cat_rdp" />
+      <enabledValue><decimal value="0" /></enabledValue>
+      <disabledValue><decimal value="1" /></disabledValue>
+    </policy>
+
+    <policy name="RequireRDPNetworkLevelAuth" class="Machine" displayName="$(string.RequireRDPNetworkLevelAuth)" explainText="$(string.RequireRDPNetworkLevelAuth_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="UserAuthentication">
+      <parentCategory ref="cat_rdp" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="RDPMinEncryptionLevel" class="Machine" displayName="$(string.RDPMinEncryptionLevel)" explainText="$(string.RDPMinEncryptionLevel_Explain)" presentation="$(presentation.RDPMinEncryptionLevel)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services">
+      <parentCategory ref="cat_rdp" />
+      <elements>
+        <enum id="MinEncryptionLevel" valueName="MinEncryptionLevel" required="true">
+          <item displayName="$(string.RDPEnc_High)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.RDPEnc_FIPS)"><value><decimal value="4" /></value></item>
+          <item displayName="$(string.RDPEnc_ClientCompat)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="RDPDisablePasswordSaving" class="Machine" displayName="$(string.RDPDisablePasswordSaving)" explainText="$(string.RDPDisablePasswordSaving_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="DisablePasswordSaving">
+      <parentCategory ref="cat_rdp" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="RDPDisableDriveRedirection" class="Machine" displayName="$(string.RDPDisableDriveRedirection)" explainText="$(string.RDPDisableDriveRedirection_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="fDisableCdm">
+      <parentCategory ref="cat_rdp" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="RDPPromptForPassword" class="Machine" displayName="$(string.RDPPromptForPassword)" explainText="$(string.RDPPromptForPassword_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" valueName="fPromptForPassword">
+      <parentCategory ref="cat_rdp" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- 10. BitLocker, Removable Media, AutoPlay & OS Hardening -->
+    <policy name="TurnOffAutoplay" class="Both" displayName="$(string.TurnOffAutoplay)" explainText="$(string.TurnOffAutoplay_Explain)" presentation="$(presentation.TurnOffAutoplay)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer">
+      <parentCategory ref="cat_os_device" />
+      <elements>
+        <enum id="NoDriveTypeAutoRun" valueName="NoDriveTypeAutoRun" required="true">
+          <item displayName="$(string.Autoplay_AllDrives)"><value><decimal value="255" /></value></item>
+          <item displayName="$(string.Autoplay_CDRemovable)"><value><decimal value="181" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DefaultAutoRunBehavior" class="Machine" displayName="$(string.DefaultAutoRunBehavior)" explainText="$(string.DefaultAutoRunBehavior_Explain)" presentation="$(presentation.DefaultAutoRunBehavior)" key="SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer">
+      <parentCategory ref="cat_os_device" />
+      <elements>
+        <enum id="NoAutorun" valueName="NoAutorun" required="true">
+          <item displayName="$(string.Autorun_DoNotExecute)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Autorun_Enable)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DenyRemovableStorageWrite" class="Both" displayName="$(string.DenyRemovableStorageWrite)" explainText="$(string.DenyRemovableStorageWrite_Explain)" key="SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices\{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}" valueName="Deny_Write">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BitLockerEncryptionMethod" class="Machine" displayName="$(string.BitLockerEncryptionMethod)" explainText="$(string.BitLockerEncryptionMethod_Explain)" presentation="$(presentation.BitLockerEncryptionMethod)" key="SOFTWARE\Policies\Microsoft\FVE">
+      <parentCategory ref="cat_os_device" />
+      <elements>
+        <enum id="EncryptionMethodWithXtsOs" valueName="EncryptionMethodWithXtsOs" required="true">
+          <item displayName="$(string.Cipher_XTS256)"><value><decimal value="7" /></value></item>
+          <item displayName="$(string.Cipher_XTS128)"><value><decimal value="6" /></value></item>
+        </enum>
+        <enum id="EncryptionMethodWithXtsFdv" valueName="EncryptionMethodWithXtsFdv" required="true">
+          <item displayName="$(string.Cipher_XTS256)"><value><decimal value="7" /></value></item>
+          <item displayName="$(string.Cipher_XTS128)"><value><decimal value="6" /></value></item>
+        </enum>
+        <enum id="EncryptionMethodWithXtsRdv" valueName="EncryptionMethodWithXtsRdv" required="true">
+          <item displayName="$(string.Cipher_CBC256)"><value><decimal value="4" /></value></item>
+          <item displayName="$(string.Cipher_XTS256)"><value><decimal value="7" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="BitLockerRequireStartupAuth" class="Machine" displayName="$(string.BitLockerRequireStartupAuth)" explainText="$(string.BitLockerRequireStartupAuth_Explain)" presentation="$(presentation.BitLockerRequireStartupAuth)" key="SOFTWARE\Policies\Microsoft\FVE" valueName="UseAdvancedStartup">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <boolean id="EnableBDEWithNoTPM" valueName="EnableBDEWithNoTPM">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="BitLockerOSRecoveryADBackup" class="Machine" displayName="$(string.BitLockerOSRecoveryADBackup)" explainText="$(string.BitLockerOSRecoveryADBackup_Explain)" presentation="$(presentation.BitLockerOSRecoveryADBackup)" key="SOFTWARE\Policies\Microsoft\FVE" valueName="OSRecovery">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <enum id="OSRecoveryPassword" valueName="OSRecoveryPassword" required="true">
+          <item displayName="$(string.FVE_RecoveryPassword_Require)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Allow)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Disallow)"><value><decimal value="0" /></value></item>
+        </enum>
+        <boolean id="OSActiveDirectoryBackup" valueName="OSActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <enum id="OSActiveDirectoryInfoToStore" valueName="OSActiveDirectoryInfoToStore" required="true">
+          <item displayName="$(string.FVE_ADInfo_PasswordAndKeyPkg)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_ADInfo_PasswordOnly)"><value><decimal value="2" /></value></item>
+        </enum>
+        <boolean id="OSRequireActiveDirectoryBackup" valueName="OSRequireActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <boolean id="OSHideRecoveryPage" valueName="OSHideRecoveryPage">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="BitLockerFDVRecoveryADBackup" class="Machine" displayName="$(string.BitLockerFDVRecoveryADBackup)" explainText="$(string.BitLockerFDVRecoveryADBackup_Explain)" presentation="$(presentation.BitLockerFDVRecoveryADBackup)" key="SOFTWARE\Policies\Microsoft\FVE" valueName="FDVRecovery">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <enum id="FDVRecoveryPassword" valueName="FDVRecoveryPassword" required="true">
+          <item displayName="$(string.FVE_RecoveryPassword_Require)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Allow)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Disallow)"><value><decimal value="0" /></value></item>
+        </enum>
+        <boolean id="FDVActiveDirectoryBackup" valueName="FDVActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <enum id="FDVActiveDirectoryInfoToStore" valueName="FDVActiveDirectoryInfoToStore" required="true">
+          <item displayName="$(string.FVE_ADInfo_PasswordAndKeyPkg)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_ADInfo_PasswordOnly)"><value><decimal value="2" /></value></item>
+        </enum>
+        <boolean id="FDVRequireActiveDirectoryBackup" valueName="FDVRequireActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="BitLockerRDVRecoveryADBackup" class="Machine" displayName="$(string.BitLockerRDVRecoveryADBackup)" explainText="$(string.BitLockerRDVRecoveryADBackup_Explain)" presentation="$(presentation.BitLockerRDVRecoveryADBackup)" key="SOFTWARE\Policies\Microsoft\FVE" valueName="RDVRecovery">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <enum id="RDVRecoveryPassword" valueName="RDVRecoveryPassword" required="true">
+          <item displayName="$(string.FVE_RecoveryPassword_Require)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Allow)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.FVE_RecoveryPassword_Disallow)"><value><decimal value="0" /></value></item>
+        </enum>
+        <boolean id="RDVActiveDirectoryBackup" valueName="RDVActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <enum id="RDVActiveDirectoryInfoToStore" valueName="RDVActiveDirectoryInfoToStore" required="true">
+          <item displayName="$(string.FVE_ADInfo_PasswordAndKeyPkg)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.FVE_ADInfo_PasswordOnly)"><value><decimal value="2" /></value></item>
+        </enum>
+        <boolean id="RDVRequireActiveDirectoryBackup" valueName="RDVRequireActiveDirectoryBackup">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <policy name="AllowTelemetry" class="Machine" displayName="$(string.AllowTelemetry)" explainText="$(string.AllowTelemetry_Explain)" presentation="$(presentation.AllowTelemetry)" key="SOFTWARE\Policies\Microsoft\Windows\DataCollection">
+      <parentCategory ref="cat_os_device" />
+      <elements>
+        <enum id="AllowTelemetry" valueName="AllowTelemetry" required="true">
+          <item displayName="$(string.Telemetry_Required)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Telemetry_Security)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Telemetry_Optional)"><value><decimal value="3" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DisableConsumerFeatures" class="Machine" displayName="$(string.DisableConsumerFeatures)" explainText="$(string.DisableConsumerFeatures_Explain)" key="SOFTWARE\Policies\Microsoft\Windows\CloudContent" valueName="DisableWindowsConsumerFeatures">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="AllowPrintSpoolerRemoteConnections" class="Machine" displayName="$(string.AllowPrintSpoolerRemote)" explainText="$(string.AllowPrintSpoolerRemote_Explain)" key="SOFTWARE\Policies\Microsoft\Windows NT\Printers" valueName="RegisterSpoolerRemoteRpcEndPoint">
+      <parentCategory ref="cat_os_device" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="2" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

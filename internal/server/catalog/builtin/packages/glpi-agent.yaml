@@ -1,0 +1,64 @@
+# Official GLPI Inventory Agent for Windows (x64 MSI).
+# Inherits silent msiexec execution, exit codes [0, 3010], 1618 retry, and INSTALLDIR from `msi`.
+slug: glpi-agent
+extends: msi
+name: GLPI Agent
+version: "1.21"
+category: Inventory & ITSM
+description: Official GLPI Inventory Agent for Windows (x64 MSI) with parameterized server URL, asset tag, service mode, and immediate inventory trigger.
+download_url: https://github.com/glpi-project/glpi-agent/releases/download/1.21/GLPI-Agent-1.21-x64.msi
+filename: GLPI-Agent-1.21-x64.msi
+
+upstream:
+  provider: github_release
+  repo: glpi-project/glpi-agent
+  asset_pattern: GLPI-Agent-*-x64.msi
+  download_url_template: https://github.com/glpi-project/glpi-agent/releases/download/{{version}}/GLPI-Agent-{{version}}-x64.msi
+  filename_template: GLPI-Agent-{{version}}-x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: GLPI Agent
+parameters:
+  - key: SERVER
+    label: GLPI Server URL
+    description: Full GLPI inventory endpoint (e.g. https://glpi.example.com/front/inventory.php or /marketplace/glpiinventory/)
+    default: ""
+    required: true
+    arg_format: "SERVER={{value}}"
+  - key: TAG
+    label: Asset Tag
+    description: Optional GLPI administrative tag to categorize this endpoint (supports {{device.hostname}}, {{org.id}})
+    default: ""
+    arg_format: "TAG={{value}}"
+    omit_if_empty: true
+  - key: EXECMODE
+    label: Execution Mode
+    description: "1 = Windows Service (recommended), 2 = Scheduled Task, 0 = Manual only"
+    default: "1"
+    options: ["1", "2", "0"]
+    arg_format: "EXECMODE={{value}}"
+  - key: RUNNOW
+    label: Run Inventory Immediately
+    description: "1 = Trigger an immediate inventory push right after MSI installation, 0 = Wait for schedule"
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "RUNNOW={{value}}"
+  - key: ADD_FIREWALL_EXCEPTION
+    label: Add Windows Firewall Exception
+    description: "1 = Allow GLPI Agent HTTP port (62354) in Windows Firewall, 0 = Disabled"
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "ADD_FIREWALL_EXCEPTION={{value}}"
+  - key: NO_SSL_CHECK
+    label: Skip SSL Certificate Validation
+    description: "0 = Enforce valid TLS certificate (recommended), 1 = Trust self-signed GLPI certs"
+    default: "0"
+    options: ["0", "1"]
+    arg_format: "NO_SSL_CHECK={{value}}"
+  - key: HTTPD_TRUST
+    label: Trusted Push Subnets/IPs
+    description: Comma-separated IPs/CIDRs allowed to trigger remote inventory (e.g. 127.0.0.1/32,192.168.100.0/24)
+    default: "127.0.0.1/32"
+    arg_format: "HTTPD_TRUST={{value}}"
+    omit_if_empty: true

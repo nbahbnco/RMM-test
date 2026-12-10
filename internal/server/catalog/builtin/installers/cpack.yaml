@@ -1,0 +1,19 @@
+# Base profile for CMake CPack Windows installers (NSIS generator default).
+# CPack packages generated with the WiX generator (.msi) can extend `msi` directly.
+slug: cpack
+kind: installer
+name: CPack (CMake Packager)
+category: Base Installer
+description: Base profile for CMake CPack Windows setups (NSIS generator) using /S and trailing /D= path override.
+installer_type: exe
+silent_args:
+  - /S
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: INSTALLDIR
+    label: Installation Directory (/D=)
+    description: Optional destination directory (placed last without quotes per CPack/NSIS specification)
+    default: ""
+    arg_format: "/D={{value}}"
+    omit_if_empty: true

@@ -1,0 +1,34 @@
+# Base profile for WiX Toolset Burn bootstrapper (.exe) bundles.
+# Pure WiX .msi outputs can also extend `msi` directly; use `wix` for Burn .exe setups
+# (which wrap one or more MSIs/EXEs with standard /install /quiet /norestart flags).
+slug: wix
+kind: installer
+name: WiX Toolset (Burn EXE Bundle)
+category: Base Installer
+description: Base profile for WiX Toolset Burn (.exe) setups using /install /quiet /norestart and Burn log/property overrides.
+installer_type: exe
+silent_args:
+  - /install
+  - /quiet
+  - /norestart
+success_exit_codes: [0, 3010, 1641]
+timeout_seconds: 900
+parameters:
+  - key: INSTALLFOLDER
+    label: Installation Directory (INSTALLFOLDER)
+    description: Optional Burn variable or MSI property overriding the target installation folder
+    default: ""
+    arg_format: "INSTALLFOLDER={{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Log File Path (/log)
+    description: Optional verbose Burn installer log path on the endpoint
+    default: ""
+    arg_format: "/log {{value}}"
+    omit_if_empty: true
+  - key: EXTRA_ARGS
+    label: Additional Burn Variables / Properties
+    description: Optional extra Burn variable or MSI property (e.g. ACCEPT_EULA=1)
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Brave Browser Enterprise</displayName>
+  <description>Brave Browser Administrative Templates (ADMX)</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_Brave">Brave Browser</string>
+      <string id="Cat_BraveFeatures">Tor, Wallet, Rewards, VPN &amp; Leo AI</string>
+      <string id="Cat_Security">Privacy, Homepage &amp; Passwords</string>
+      <string id="Cat_Extensions">Extensions &amp; URL Filtering</string>
+
+      <string id="TorDisabled">Disable Tor Private Windows</string>
+      <string id="TorDisabled_Explain">When Enabled (1), completely disables Private Windows with Tor in Brave Browser on managed endpoints.</string>
+      <string id="BraveRewardsDisabled">Disable Brave Rewards</string>
+      <string id="BraveRewardsDisabled_Explain">When Enabled (1), disables Brave Rewards and BAT token UI across the browser.</string>
+      <string id="BraveWalletDisabled">Disable Brave Web3 Crypto Wallet</string>
+      <string id="BraveWalletDisabled_Explain">When Enabled (1), disables the built-in Brave Web3 cryptocurrency wallet.</string>
+      <string id="BraveVPNDisabled">Disable Brave Firewall + VPN</string>
+      <string id="BraveVPNDisabled_Explain">When Enabled (1), hides and disables the consumer Brave VPN feature on corporate networks.</string>
+      <string id="BraveAIChatEnabled">Enable Brave Leo AI Assistant</string>
+      <string id="BraveAIChatEnabled_Explain">When Disabled (0), turns off the Brave Leo AI sidebar assistant.</string>
+
+      <string id="HomepageLocation">Configure the home page URL</string>
+      <string id="HomepageLocation_Explain">Sets the default corporate home page URL in Brave Browser.</string>
+      <string id="IncognitoModeAvailability">Private window availability</string>
+      <string id="IncognitoModeAvailability_Explain">Controls whether users can open Private browsing windows in Brave.</string>
+      <string id="Incognito_Available">Private mode available (0)</string>
+      <string id="Incognito_Disabled">Private mode disabled (1)</string>
+      <string id="Incognito_Forced">Private mode forced (2)</string>
+      <string id="PasswordManagerEnabled">Enable saving passwords to password manager</string>
+      <string id="PasswordManagerEnabled_Explain">Controls Brave's built-in password manager.</string>
+
+      <string id="ExtensionInstallForcelist">Configure force-installed extensions</string>
+      <string id="ExtensionInstallForcelist_Explain">Silently installs Chrome Web Store extensions in Brave Browser.</string>
+      <string id="URLBlocklist">Block access to a list of URLs</string>
+      <string id="URLBlocklist_Explain">Blocks navigation to matching URLs in Brave Browser.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="HomepageLocation">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://search.brave.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="IncognitoModeAvailability">
+        <dropdownList refId="IncognitoModeAvailability" defaultItem="1">Private mode policy</dropdownList>
+      </presentation>
+      <presentation id="ExtensionInstallForcelist">
+        <listBox refId="ExtensionInstallForcelistDesc">Extension IDs and update URLs (one per line)</listBox>
+      </presentation>
+      <presentation id="URLBlocklist">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

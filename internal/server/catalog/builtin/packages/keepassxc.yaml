@@ -1,0 +1,23 @@
+# KeePassXC Password Manager (64-bit MSI)
+slug: keepassxc
+extends: msi
+name: KeePassXC (64-bit)
+version: "2.8.0"
+category: Security
+description: Open-source cross-platform offline password manager (GPL) supporting KDBX databases, YubiKey, and browser integration.
+download_url: https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.msi
+filename: KeePassXC-2.8.0-x64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: keepassxreboot/keepassxc
+  asset_pattern: KeePassXC-*-x64.msi
+  download_url_template: https://github.com/keepassxreboot/keepassxc/releases/download/{{version}}/KeePassXC-{{version}}-x64.msi
+  filename_template: KeePassXC-{{version}}-x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: KeePassXC
+
+parameters: []

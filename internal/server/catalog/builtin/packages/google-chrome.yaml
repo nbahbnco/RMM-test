@@ -1,0 +1,37 @@
+# Google Chrome Enterprise Standalone (64-bit MSI)
+slug: google-chrome
+extends: msi
+name: Google Chrome Enterprise (64-bit)
+version: "158.0.8127.37"
+category: Web Browsers
+description: Official Google Chrome Enterprise 64-bit standalone MSI installer for machine-wide deployment.
+download_url: https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+filename: googlechromestandaloneenterprise64.msi
+timeout_seconds: 900
+
+upstream:
+  provider: json_api
+  check_url: https://versionhistory.googleapis.com/v1/chrome/platforms/win64/channels/stable/versions/all/releases?filter=endtime=none
+  json_path: releases.0.version
+  latest_download_url: https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+  filename_template: googlechromestandaloneenterprise64-{{version}}.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Google Chrome
+
+parameters:
+  - key: NOGOOGLEUPDATEPING
+    label: Suppress Initial Update Ping (NOGOOGLEUPDATEPING)
+    description: Skip initial Google Update network ping after silent installation
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "NOGOOGLEUPDATEPING={{value}}"
+
+  - key: ALLOWDOWNGRADE
+    label: Allow Version Downgrade (ALLOWDOWNGRADE)
+    description: Set to 1 to allow installing over a newer version of Chrome
+    default: ""
+    options: ["", "1", "0"]
+    arg_format: "ALLOWDOWNGRADE={{value}}"
+    omit_if_empty: true

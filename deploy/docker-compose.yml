@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rmm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rmm
+      POSTGRES_PASSWORD: rmm_dev_password
+      POSTGRES_DB: rmm
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - rmm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rmm -d rmm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: rmm-valkey
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:16379:6379"
+    volumes:
+      - rmm_valkey:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: rmm-seaweedfs
+    restart: unless-stopped
+    command:
+      - "server"
+      - "-dir=/data"
+      - "-s3"
+      - "-s3.port=8333"
+      - "-s3.config=/etc/seaweedfs/s3.json"
+      - "-volume.max=100"
+    ports:
+      - "0.0.0.0:18333:8333"
+    volumes:
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - rmm_seaweed:/data
+
+  rmm-server:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: rmm-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+    environment:
+      RMM_PG_DSN: "postgres://rmm:rmm_dev_password@postgres:5432/rmm?sslmode=disable"
+      RMM_VALKEY_ADDR: "valkey:6379"
+      RMM_PUBLIC_HOST: "${RMM_PUBLIC_HOST:-192.168.100.100}"
+      RMM_S3_ENDPOINT: "http://${RMM_PUBLIC_HOST:-192.168.100.100}:18333"
+      RMM_S3_ACCESS_KEY: "rmm-access-key"
+      RMM_S3_SECRET_KEY: "rmm-secret-key-change-in-prod"
+      RMM_S3_BUCKET: "rmm-artifacts"
+      RMM_AGENT_LISTEN: "0.0.0.0:8443"
+      RMM_ADMIN_LISTEN: "0.0.0.0:8090"
+    ports:
+      - "0.0.0.0:8443:8443"
+      - "0.0.0.0:8090:8090"
+
+volumes:
+  rmm_pgdata:
+  rmm_valkey:
+  rmm_seaweed:

@@ -1,0 +1,10 @@
+{
+  "_comment": "Copy to ci/targets.json (git-ignored) or provide the same JSON via the RMM_CI_TARGETS secret. One entry per Windows machine reachable over OpenSSH.",
+  "targets": [
+    { "name": "win10-22h2",  "host": "10.20.0.11", "port": 22, "user": "ci", "os": "windows10",     "domain_joined": false, "tags": ["workstation"] },
+    { "name": "win11-24h2",  "host": "10.20.0.12", "port": 22, "user": "ci", "os": "windows11",     "domain_joined": false, "tags": ["workstation", "tpm"] },
+    { "name": "srv2019",     "host": "10.20.0.21", "port": 22, "user": "ci", "os": "windows-server", "domain_joined": false, "tags": ["server"] },
+    { "name": "srv2022",     "host": "10.20.0.22", "port": 22, "user": "ci", "os": "windows-server", "domain_joined": false, "tags": ["server"] },
+    { "name": "srv2025-dc",  "host": "10.20.0.25", "port": 22, "user": "ci", "os": "windows-server", "domain_joined": true,  "tags": ["server", "domain-controller"] }
+  ]
+}

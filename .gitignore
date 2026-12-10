@@ -1,0 +1,55 @@
+# Binaries and build artifacts
+bin/
+dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.msi
+
+# Go test & coverage
+*.test
+*.out
+coverage.txt
+go.work
+__pycache__/
+
+# Staged agent binaries embedded via go:embed (see internal/server/agentbin/assets/README.md)
+internal/server/agentbin/assets/rmm-agent-*
+
+# File-sync conflict leftovers (Syncthing/Resilio/etc.)
+*.sync-conflict-*
+
+# Frontend / Node (future web console)
+node_modules/
+.next/
+out/
+
+# Environment & local secrets
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Agent workspace skills
+/skills/
+
+# Python bytecode (ci/smoke_api.py)
+__pycache__/
+
+# Screenshot-lab runtime state (the tools themselves — run-lab.mjs, rmmshot.yml — are tracked)
+.lab/agent-state/
+.lab/chrome-profile/
+.lab/*.log
+.lab/*.png
+
+# Real CI target inventory (copy from ci/targets.example.json — contains real hosts + SSH user)
+ci/targets.json

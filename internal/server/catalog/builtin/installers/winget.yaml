@@ -1,0 +1,25 @@
+# Base profile for packages installed via Microsoft Winget in system (--scope machine) mode.
+# Agent resolves DesktopAppInstaller winget.exe and runs with --exact --silent --scope machine
+# --accept-package-agreements --accept-source-agreements --disable-interactivity.
+slug: winget
+kind: installer
+name: Windows Package Manager (Winget — System)
+category: Base Installer
+description: Base profile for Winget packages installed silently in machine-wide system scope (--scope machine).
+installer_type: winget
+silent_args: []
+success_exit_codes: [0]
+timeout_seconds: 900
+parameters:
+  - key: LOCATION
+    label: Custom Install Location (--location)
+    description: Optional installation directory supported by compatible Winget manifests
+    default: ""
+    arg_format: "--location {{value}}"
+    omit_if_empty: true
+  - key: OVERRIDE
+    label: Installer Override String (--override)
+    description: Optional raw arguments forwarded directly to the underlying vendor installer
+    default: ""
+    arg_format: "--override={{value}}"
+    omit_if_empty: true

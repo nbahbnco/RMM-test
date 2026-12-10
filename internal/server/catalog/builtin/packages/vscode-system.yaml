@@ -1,0 +1,26 @@
+# Microsoft Visual Studio Code System Installer (x64 Inno Setup).
+# Inherits /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- and DIR/GROUP/COMPONENTS from `innosetup`,
+# while overriding MERGETASKS default so Code.exe does not launch under SYSTEM.
+slug: vscode-system
+extends: innosetup
+name: Visual Studio Code (System)
+version: "1.148.0"
+category: Developer Tools
+description: Microsoft Visual Studio Code System Installer (x64 Inno Setup) inheriting /VERYSILENT flags and customizing MERGETASKS.
+download_url: https://update.code.visualstudio.com/latest/win32-x64/stable
+filename: VSCodeSetup-x64.exe
+
+upstream:
+  provider: json_api
+  check_url: https://update.code.visualstudio.com/api/update/win32-x64/stable/latest
+  json_path: productVersion
+  url_json_path: url
+  download_url_template: https://update.code.visualstudio.com/{{version}}/win32-x64/stable
+  filename_template: VSCodeSetup-x64-{{version}}.exe
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Microsoft Visual Studio Code
+parameters:
+  - key: MERGETASKS
+    default: "!runcode,addcontextmenufiles,addcontextmenufolders,associatewithfiles,addtopath"

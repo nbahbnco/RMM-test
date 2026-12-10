@@ -1,0 +1,42 @@
+# SumatraPDF Lightweight PDF/ePub/XPS Reader (64-bit Standalone Installer)
+slug: sumatrapdf
+name: SumatraPDF (64-bit)
+version: "3.6.1"
+category: Documents & PDF
+description: Fast, lightweight open-source PDF, eBook (ePub, Mobi), XPS, DjVu, CHM, and Comic Book reader for Windows.
+installer_type: exe
+download_url: https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-64-install.exe
+filename: SumatraPDF-3.6.1-64-install.exe
+silent_args:
+  - -s
+  - -all-users
+success_exit_codes: [0, 3010]
+timeout_seconds: 300
+
+upstream:
+  provider: web_regex
+  check_url: https://www.sumatrapdfreader.org/download-free-pdf-viewer
+  version_regex: 'SumatraPDF-(\d+\.\d+(?:\.\d+)?)-64-install\.exe'
+  download_url_template: https://www.sumatrapdfreader.org/dl/rel/{{version}}/SumatraPDF-{{version}}-64-install.exe
+  filename_template: SumatraPDF-{{version}}-64-install.exe
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: SumatraPDF
+
+parameters:
+  - key: WITH_FILTER
+    label: Install Windows Search PDF iFilter (-with-filter)
+    description: Pass -with-filter to enable full-text PDF indexing in Windows Search
+    default: ""
+    options: ["", "-with-filter"]
+    arg_format: "{{value}}"
+    omit_if_empty: true
+
+  - key: WITH_PREVIEW
+    label: Install Explorer Shell Previewer (-with-preview)
+    description: Pass -with-preview to register PDF thumbnail/preview handler in File Explorer
+    default: ""
+    options: ["", "-with-preview"]
+    arg_format: "{{value}}"
+    omit_if_empty: true

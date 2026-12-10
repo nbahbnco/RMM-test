@@ -1,0 +1,32 @@
+# Base profile for ej-technologies install4j installers (widely used for Java desktop & server apps).
+# Uses -q (unattended mode) and -overwrite, with optional -dir and -varfile response files.
+slug: install4j
+kind: installer
+name: install4j Installer
+category: Base Installer
+description: Base profile for install4j unattended setups using -q -overwrite with optional -dir and response -varfile support.
+installer_type: exe
+silent_args:
+  - -q
+  - -overwrite
+success_exit_codes: [0, 3010]
+timeout_seconds: 900
+parameters:
+  - key: DIR
+    label: Installation Directory (-dir)
+    description: Optional target directory overriding the default install4j destination
+    default: ""
+    arg_format: "-dir {{value}}"
+    omit_if_empty: true
+  - key: VARFILE
+    label: Response Variable File (-varfile)
+    description: Optional path to a response.varfile recorded from a reference installation
+    default: ""
+    arg_format: "-varfile {{value}}"
+    omit_if_empty: true
+  - key: EXTRA_ARGS
+    label: Additional install4j Flags
+    description: Optional extra switch such as -Dinstall4j.keepLog=true or -Vsys.programGroupDisabled$Boolean=true
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

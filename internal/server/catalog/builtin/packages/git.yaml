@@ -1,0 +1,56 @@
+# Git for Windows (64-bit Inno Setup)
+slug: git
+extends: innosetup
+name: Git for Windows (64-bit)
+version: "2.56.1"
+category: Developer Tools
+description: Distributed version control system and Git Bash environment inheriting Inno Setup flags with customizable PATH, SSH, and default branch options.
+download_url: https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/Git-2.56.1-64-bit.exe
+filename: Git-2.56.1-64-bit.exe
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: git-for-windows/git
+  tag_prefix: v
+  asset_pattern: Git-*-64-bit.exe
+  download_url_template: https://github.com/git-for-windows/git/releases/download/v{{version}}.windows.1/Git-{{version}}-64-bit.exe
+  filename_template: Git-{{version}}-64-bit.exe
+
+silent_args:
+  - /NOCANCEL
+  - /CLOSEAPPLICATIONS
+  - /RESTARTAPPLICATIONS
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Git
+
+parameters:
+  - key: DEFAULTBRANCHOPTION
+    label: Default Branch Name (git init)
+    description: Default initial branch name configured system-wide
+    default: main
+    arg_format: "/o:DefaultBranchOption={{value}}"
+    omit_if_empty: true
+
+  - key: PATHOPTION
+    label: System PATH Integration
+    description: Cmd = Git from command line and 3rd-party software; BashOnly = Git Bash only; CmdTools = Git + Unix tools
+    default: Cmd
+    options: ["Cmd", "BashOnly", "CmdTools"]
+    arg_format: "/o:PathOption={{value}}"
+
+  - key: EDITOROPTION
+    label: Default Git Editor
+    description: Default text editor invoked by Git
+    default: Nano
+    options: ["Nano", "VIM", "Notepad", "VisualStudioCode"]
+    arg_format: "/o:EditorOption={{value}}"
+
+  - key: SSHOPTION
+    label: SSH Executable
+    description: Bundled OpenSSH, Windows ExternalOpenSSH, or PuTTY Plink
+    default: OpenSSH
+    options: ["OpenSSH", "ExternalOpenSSH", "Plink"]
+    arg_format: "/o:SSHOption={{value}}"

@@ -1,0 +1,31 @@
+# Base profile for IzPack cross-platform Java (.jar) installers.
+# Executed natively via `java -jar <installer.jar>` using -options-system (or -auto <xml> when supplied).
+slug: izpack
+kind: installer
+name: IzPack (Java JAR Installer)
+category: Base Installer
+description: Base profile for IzPack Java .jar installers executed headless via java -jar with -options-system or -auto XML.
+installer_type: jar
+silent_args:
+  - -options-system
+success_exit_codes: [0]
+timeout_seconds: 900
+parameters:
+  - key: AUTO_XML
+    label: Auto-Install XML (-auto)
+    description: Optional path to an IzPack XML answer script (replaces -options-system automatically when set)
+    default: ""
+    arg_format: "-auto {{value}}"
+    omit_if_empty: true
+  - key: DEFAULTS_FILE
+    label: Defaults Properties (-defaults-file)
+    description: Optional .properties override file for IzPack 5+ headless installs
+    default: ""
+    arg_format: "-defaults-file {{value}}"
+    omit_if_empty: true
+  - key: JAVA_PATH
+    label: Explicit Java Binary Path
+    description: Optional absolute path to java.exe / java when not present on system PATH or JAVA_HOME
+    default: ""
+    arg_format: "JAVA_PATH={{value}}"
+    omit_if_empty: true

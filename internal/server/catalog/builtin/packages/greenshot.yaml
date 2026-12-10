@@ -1,0 +1,26 @@
+# Greenshot screenshot utility packaged with Inno Setup.
+# Inherits /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- and /DIR, /GROUP, /COMPONENTS, /MERGETASKS from `innosetup`.
+slug: greenshot
+extends: innosetup
+name: Greenshot
+version: "1.3.328"
+category: Utilities
+description: Lightweight screenshot utility for Windows packaged with Inno Setup, inheriting unattended Inno Setup flags and task controls.
+download_url: https://github.com/greenshot/greenshot/releases/download/v1.3.328/Greenshot-INSTALLER-1.3.328-RELEASE.exe
+filename: Greenshot-INSTALLER-1.3.328-RELEASE.exe
+timeout_seconds: 300
+
+upstream:
+  provider: github_release
+  repo: greenshot/greenshot
+  tag_prefix: v
+  asset_pattern: Greenshot-INSTALLER-*-RELEASE.exe
+  download_url_template: https://github.com/greenshot/greenshot/releases/download/v{{version}}/Greenshot-INSTALLER-{{version}}-RELEASE.exe
+  filename_template: Greenshot-INSTALLER-{{version}}-RELEASE.exe
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Greenshot
+parameters:
+  - key: MERGETASKS
+    default: "!startup"

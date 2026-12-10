@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="brave" namespace="BraveSoftware.Policies.Brave" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="brave_root" displayName="$(string.Cat_Brave)" />
+    <category name="brave_features" displayName="$(string.Cat_BraveFeatures)">
+      <parentCategory ref="brave_root" />
+    </category>
+    <category name="brave_security" displayName="$(string.Cat_Security)">
+      <parentCategory ref="brave_root" />
+    </category>
+    <category name="brave_extensions" displayName="$(string.Cat_Extensions)">
+      <parentCategory ref="brave_root" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="TorDisabled" class="Both" displayName="$(string.TorDisabled)" explainText="$(string.TorDisabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="TorDisabled">
+      <parentCategory ref="brave_features" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BraveRewardsDisabled" class="Both" displayName="$(string.BraveRewardsDisabled)" explainText="$(string.BraveRewardsDisabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="BraveRewardsDisabled">
+      <parentCategory ref="brave_features" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BraveWalletDisabled" class="Both" displayName="$(string.BraveWalletDisabled)" explainText="$(string.BraveWalletDisabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="BraveWalletDisabled">
+      <parentCategory ref="brave_features" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BraveVPNDisabled" class="Both" displayName="$(string.BraveVPNDisabled)" explainText="$(string.BraveVPNDisabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="BraveVPNDisabled">
+      <parentCategory ref="brave_features" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="BraveAIChatEnabled" class="Both" displayName="$(string.BraveAIChatEnabled)" explainText="$(string.BraveAIChatEnabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="BraveAIChatEnabled">
+      <parentCategory ref="brave_features" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="HomepageLocation" class="Both" displayName="$(string.HomepageLocation)" explainText="$(string.HomepageLocation_Explain)" presentation="$(presentation.HomepageLocation)" key="Software\Policies\BraveSoftware\Brave">
+      <parentCategory ref="brave_security" />
+      <elements>
+        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+
+    <policy name="IncognitoModeAvailability" class="Both" displayName="$(string.IncognitoModeAvailability)" explainText="$(string.IncognitoModeAvailability_Explain)" presentation="$(presentation.IncognitoModeAvailability)" key="Software\Policies\BraveSoftware\Brave">
+      <parentCategory ref="brave_security" />
+      <elements>
+        <enum id="IncognitoModeAvailability" valueName="IncognitoModeAvailability" required="true">
+          <item displayName="$(string.Incognito_Available)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Incognito_Disabled)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Incognito_Forced)"><value><decimal value="2" /></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="PasswordManagerEnabled" class="Both" displayName="$(string.PasswordManagerEnabled)" explainText="$(string.PasswordManagerEnabled_Explain)" key="Software\Policies\BraveSoftware\Brave" valueName="PasswordManagerEnabled">
+      <parentCategory ref="brave_security" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="ExtensionInstallForcelist" class="Both" displayName="$(string.ExtensionInstallForcelist)" explainText="$(string.ExtensionInstallForcelist_Explain)" presentation="$(presentation.ExtensionInstallForcelist)" key="Software\Policies\BraveSoftware\Brave">
+      <parentCategory ref="brave_extensions" />
+      <elements>
+        <list id="ExtensionInstallForcelistDesc" key="Software\Policies\BraveSoftware\Brave\ExtensionInstallForcelist" valuePrefix="" />
+      </elements>
+    </policy>
+
+    <policy name="URLBlocklist" class="Both" displayName="$(string.URLBlocklist)" explainText="$(string.URLBlocklist_Explain)" presentation="$(presentation.URLBlocklist)" key="Software\Policies\BraveSoftware\Brave">
+      <parentCategory ref="brave_extensions" />
+      <elements>
+        <list id="URLBlocklistDesc" key="Software\Policies\BraveSoftware\Brave\URLBlocklist" valuePrefix="" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

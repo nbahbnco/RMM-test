@@ -1,0 +1,58 @@
+# Mozilla Firefox Extended Support Release (64-bit Enterprise MSI)
+slug: firefox-esr
+extends: msi
+name: Mozilla Firefox ESR (64-bit)
+version: "153.8.0"
+category: Web Browsers
+description: Mozilla Firefox Extended Support Release (64-bit Enterprise MSI) with customizable shortcut and maintenance service properties.
+download_url: https://download.mozilla.org/?product=firefox-esr-msi-latest-ssl&os=win64&lang=en-US
+filename: FirefoxSetup-ESR-x64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: json_api
+  check_url: https://product-details.mozilla.org/1.0/firefox_versions.json
+  json_path: FIREFOX_ESR
+  latest_download_url: https://download.mozilla.org/?product=firefox-esr-msi-latest-ssl&os=win64&lang=en-US
+  download_url_template: https://archive.mozilla.org/pub/firefox/releases/{{version}}esr/win64/en-US/Firefox%20Setup%20{{version}}esr.msi
+  filename_template: FirefoxSetup-{{version}}esr-x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Mozilla Firefox
+
+parameters:
+  - key: DESKTOP_SHORTCUT
+    label: Create Desktop Shortcut (DESKTOP_SHORTCUT)
+    description: Create a Firefox shortcut on the Public Desktop
+    default: "true"
+    options: ["true", "false"]
+    arg_format: "DESKTOP_SHORTCUT={{value}}"
+
+  - key: TASKBAR_SHORTCUT
+    label: Pin to Taskbar (TASKBAR_SHORTCUT)
+    description: Attempt to pin Firefox to the Windows taskbar
+    default: "false"
+    options: ["true", "false"]
+    arg_format: "TASKBAR_SHORTCUT={{value}}"
+
+  - key: PREVENT_REBOOT_REQUIRED
+    label: Prevent Reboot Prompt (PREVENT_REBOOT_REQUIRED)
+    description: Suppress 3010 reboot-required exit status when replacing in-use files
+    default: "true"
+    options: ["true", "false"]
+    arg_format: "PREVENT_REBOOT_REQUIRED={{value}}"
+
+  - key: INSTALL_MAINTENANCE_SERVICE
+    label: Mozilla Maintenance Service (INSTALL_MAINTENANCE_SERVICE)
+    description: Install background update service allowing silent updates without UAC
+    default: "true"
+    options: ["true", "false"]
+    arg_format: "INSTALL_MAINTENANCE_SERVICE={{value}}"
+
+  - key: OPTIONAL_EXTENSIONS
+    label: Install Optional Extensions (OPTIONAL_EXTENSIONS)
+    description: Include optional bundled Mozilla extensions
+    default: "false"
+    options: ["true", "false"]
+    arg_format: "OPTIONAL_EXTENSIONS={{value}}"

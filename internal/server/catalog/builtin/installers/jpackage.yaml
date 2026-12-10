@@ -1,0 +1,26 @@
+# Base profile for Java JDK jpackage native Windows (.exe) installers (WiX-backed).
+# For jpackage --type msi outputs, extend `msi` directly.
+slug: jpackage
+kind: installer
+name: jpackage (Java JDK Native Packager)
+category: Base Installer
+description: Base profile for JDK jpackage native .exe installers (WiX-backed) using /quiet /norestart.
+installer_type: exe
+silent_args:
+  - /quiet
+  - /norestart
+success_exit_codes: [0, 3010, 1641]
+timeout_seconds: 900
+parameters:
+  - key: INSTALLDIR
+    label: Installation Directory (INSTALLDIR)
+    description: Optional target directory when the jpackage installer was built with --win-dir-chooser
+    default: ""
+    arg_format: "INSTALLDIR={{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Log File Path (/log)
+    description: Optional verbose installation log file path on the endpoint
+    default: ""
+    arg_format: "/log {{value}}"
+    omit_if_empty: true

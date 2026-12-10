@@ -1,0 +1,29 @@
+# ShareX Screen Capture, File Sharing & Productivity Tool (64-bit Inno Setup)
+slug: sharex
+extends: innosetup
+name: ShareX (64-bit)
+version: "22.5.0"
+category: Productivity
+description: Free and open-source screen capture, screen recorder, and productivity suite (GPLv3) inheriting Inno Setup flags with /NORUN.
+download_url: https://github.com/ShareX/ShareX/releases/download/v22.5.0/ShareX-22.5.0-setup-x64.exe
+filename: ShareX-22.5.0-setup-x64.exe
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: ShareX/ShareX
+  tag_prefix: v
+  asset_pattern: ShareX-*-setup-x64.exe
+  download_url_template: https://github.com/ShareX/ShareX/releases/download/v{{version}}/ShareX-{{version}}-setup-x64.exe
+  filename_template: ShareX-{{version}}-setup-x64.exe
+
+silent_args:
+  - /NORUN
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: ShareX
+
+parameters:
+  - key: MERGETASKS
+    default: "!CreateDesktopIcon,!CreateContextMenuButton"

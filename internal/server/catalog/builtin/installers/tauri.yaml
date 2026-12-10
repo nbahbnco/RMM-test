@@ -1,0 +1,19 @@
+# Base profile for Tauri Bundler Windows installers (NSIS default in Tauri v2).
+# Tauri WiX .msi bundles can extend `msi` directly.
+slug: tauri
+kind: installer
+name: Tauri Bundler
+category: Base Installer
+description: Base profile for Tauri Bundler Windows NSIS setups using /S and optional trailing /D= install path.
+installer_type: exe
+silent_args:
+  - /S
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: INSTALLDIR
+    label: Installation Directory (/D=)
+    description: Optional trailing unquoted target folder for Tauri NSIS setups
+    default: ""
+    arg_format: "/D={{value}}"
+    omit_if_empty: true

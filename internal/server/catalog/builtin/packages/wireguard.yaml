@@ -1,0 +1,29 @@
+# WireGuard VPN Client for Windows (64-bit MSI)
+slug: wireguard
+extends: msi
+name: WireGuard VPN Client (64-bit)
+version: "1.1.1"
+category: Security & VPN
+description: Fast, modern, cryptographic WireGuard VPN tunnel client for Windows with DO_NOT_OPEN_GUI enabled for headless SYSTEM rollout.
+download_url: https://download.wireguard.com/windows-client/wireguard-amd64-1.1.1.msi
+filename: wireguard-amd64-1.1.1.msi
+timeout_seconds: 300
+
+upstream:
+  provider: web_regex
+  check_url: https://download.wireguard.com/windows-client/
+  version_regex: 'wireguard-amd64-(\d+\.\d+(?:\.\d+)?)\.msi'
+  download_url_template: https://download.wireguard.com/windows-client/wireguard-amd64-{{version}}.msi
+  filename_template: wireguard-amd64-{{version}}.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: WireGuard
+
+parameters:
+  - key: DO_NOT_OPEN_GUI
+    label: Suppress Post-Install GUI Launch (DO_NOT_OPEN_GUI)
+    description: Keep set to 1 so WireGuard does not spawn its manager window when installed under SYSTEM
+    default: "1"
+    options: ["1", "0"]
+    arg_format: "DO_NOT_OPEN_GUI={{value}}"

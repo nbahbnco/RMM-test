@@ -1,0 +1,36 @@
+# RustDesk Remote Desktop Client (64-bit MSI)
+slug: rustdesk
+extends: msi
+name: RustDesk Remote Desktop (64-bit)
+version: "1.5.3"
+category: Remote Access
+description: Open-source remote desktop client and service (AGPL-3.0) compatible with RMM Just-In-Time (JIT) ephemeral password brokering.
+download_url: https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.msi
+filename: rustdesk-1.5.3-x86_64.msi
+timeout_seconds: 600
+
+upstream:
+  provider: github_release
+  repo: rustdesk/rustdesk
+  asset_pattern: rustdesk-*-x86_64.msi
+  download_url_template: https://github.com/rustdesk/rustdesk/releases/download/{{version}}/rustdesk-{{version}}-x86_64.msi
+  filename_template: rustdesk-{{version}}-x86_64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: RustDesk
+
+parameters:
+  - key: CREATESTARTMENUSHORTCUTS
+    label: Create Start Menu Shortcuts (CREATESTARTMENUSHORTCUTS)
+    description: Create Start Menu shortcuts (Y or N)
+    default: "Y"
+    options: ["Y", "N"]
+    arg_format: "CREATESTARTMENUSHORTCUTS={{value}}"
+
+  - key: CREATEDESKTOPSHORTCUTS
+    label: Create Desktop Shortcut (CREATEDESKTOPSHORTCUTS)
+    description: Create Public Desktop shortcut (Y or N)
+    default: "N"
+    options: ["N", "Y"]
+    arg_format: "CREATEDESKTOPSHORTCUTS={{value}}"

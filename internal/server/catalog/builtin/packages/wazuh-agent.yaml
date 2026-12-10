@@ -1,0 +1,50 @@
+# Wazuh Open-Source XDR / SIEM Endpoint Agent (MSI)
+slug: wazuh-agent
+extends: msi
+name: Wazuh Security Agent
+version: "4.14.11"
+category: Security & SIEM
+description: Open-source XDR and SIEM endpoint security agent with parameterized manager address, agent group, and {{device.hostname}} registration.
+download_url: https://packages.wazuh.com/4.x/windows/wazuh-agent-4.14.11-1.msi
+filename: wazuh-agent-4.14.11-1.msi
+timeout_seconds: 600
+
+upstream:
+  provider: web_regex
+  check_url: https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-windows.html
+  version_regex: 'wazuh-agent-(\d+\.\d+\.\d+)-1\.msi'
+  download_url_template: https://packages.wazuh.com/4.x/windows/wazuh-agent-{{version}}-1.msi
+  filename_template: wazuh-agent-{{version}}-1.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Wazuh Agent
+
+parameters:
+  - key: WAZUH_MANAGER
+    label: Wazuh Manager Host/IP (WAZUH_MANAGER)
+    description: Hostname or IP address of the Wazuh Manager server
+    default: ""
+    required: true
+    arg_format: "WAZUH_MANAGER={{value}}"
+
+  - key: WAZUH_AGENT_NAME
+    label: Agent Name (WAZUH_AGENT_NAME)
+    description: Unique endpoint name registered in Wazuh (supports {{device.hostname}})
+    default: "{{device.hostname}}"
+    arg_format: "WAZUH_AGENT_NAME={{value}}"
+    omit_if_empty: true
+
+  - key: WAZUH_AGENT_GROUP
+    label: Agent Group(s) (WAZUH_AGENT_GROUP)
+    description: Optional comma-separated Wazuh configuration groups
+    default: "default"
+    arg_format: "WAZUH_AGENT_GROUP={{value}}"
+    omit_if_empty: true
+
+  - key: WAZUH_REGISTRATION_SERVER
+    label: Registration Server (WAZUH_REGISTRATION_SERVER)
+    description: Optional separate enrollment server address if different from WAZUH_MANAGER
+    default: ""
+    arg_format: "WAZUH_REGISTRATION_SERVER={{value}}"
+    omit_if_empty: true

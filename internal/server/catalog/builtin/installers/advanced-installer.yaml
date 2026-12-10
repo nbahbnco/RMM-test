@@ -1,0 +1,35 @@
+# Base profile for Advanced Installer (.exe) bootstrapper setups.
+# Uses /exenoui to silence the EXE bootstrapper and /qn /norestart for the inner MSI engine.
+# Pure .msi or .msix outputs built with Advanced Installer can extend `msi` or `msix` directly.
+slug: advanced-installer
+kind: installer
+name: Advanced Installer
+category: Base Installer
+description: Base profile for Advanced Installer (.exe) setups using /exenoui /qn /norestart with APPDIR and machine-scope options.
+installer_type: exe
+silent_args:
+  - /exenoui
+  - /qn
+  - /norestart
+success_exit_codes: [0, 3010, 1641]
+timeout_seconds: 900
+parameters:
+  - key: APPDIR
+    label: Application Directory (APPDIR)
+    description: Optional target installation folder overriding Advanced Installer's default APPDIR
+    default: ""
+    arg_format: "APPDIR={{value}}"
+    omit_if_empty: true
+  - key: ALLUSERS
+    label: Per-Machine Scope (ALLUSERS)
+    description: Set to 1 to install for all users on the machine; leave empty to use the package default
+    default: "1"
+    options: ["1", ""]
+    arg_format: "ALLUSERS={{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Verbose Log File (/L*V)
+    description: Optional path to write a verbose Windows Installer log
+    default: ""
+    arg_format: "/L*V {{value}}"
+    omit_if_empty: true

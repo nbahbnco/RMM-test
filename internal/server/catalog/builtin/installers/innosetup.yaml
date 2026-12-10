@@ -1,0 +1,41 @@
+# Base profile for Inno Setup (.exe) installers.
+# Child templates setting `extends: innosetup` automatically inherit unattended switches
+# and standard Inno Setup CLI parameters (/DIR, /GROUP, /MERGETASKS, /COMPONENTS).
+slug: innosetup
+kind: installer
+name: Inno Setup Installer
+category: Base Installer
+description: Base profile for Inno Setup (.exe) installers with /VERYSILENT switches and standard task/directory parameters.
+installer_type: exe
+silent_args:
+  - /VERYSILENT
+  - /SUPPRESSMSGBOXES
+  - /NORESTART
+  - /SP-
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: DIR
+    label: Installation Directory (/DIR)
+    description: Override the default directory shown on the Select Destination Location page
+    default: ""
+    arg_format: "/DIR={{value}}"
+    omit_if_empty: true
+  - key: GROUP
+    label: Start Menu Folder (/GROUP)
+    description: Override the default Start Menu folder name
+    default: ""
+    arg_format: "/GROUP={{value}}"
+    omit_if_empty: true
+  - key: MERGETASKS
+    label: Inno Setup Tasks (/MERGETASKS)
+    description: Comma-separated task modifiers (prefix with ! to disable a default task, e.g. !desktopicon,addtopath)
+    default: ""
+    arg_format: "/MERGETASKS={{value}}"
+    omit_if_empty: true
+  - key: COMPONENTS
+    label: Selected Components (/COMPONENTS)
+    description: Comma-separated component names overriding the default selection
+    default: ""
+    arg_format: "/COMPONENTS={{value}}"
+    omit_if_empty: true

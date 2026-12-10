@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Google Chrome Enterprise</displayName>
+  <description>Google Chrome Enterprise Administrative Templates (ADMX)</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_Chrome">Google Chrome</string>
+      <string id="Cat_Startup">Startup, Home page and New Tab page</string>
+      <string id="Cat_Privacy">Privacy, Security &amp; Modes</string>
+      <string id="Cat_Extensions">Extensions</string>
+      <string id="Cat_Passwords">Password Manager, Sign-in &amp; Autofill</string>
+      <string id="Cat_URLFilter">URL Allowlist &amp; Blocklist</string>
+
+      <string id="HomepageLocation">Configure the home page URL</string>
+      <string id="HomepageLocation_Explain">Configures the default home page URL in Google Chrome when users click the Home button (e.g. https://intranet.corp.example.com).</string>
+      <string id="HomepageIsNewTabPage">Use New Tab Page as homepage</string>
+      <string id="HomepageIsNewTabPage_Explain">When Enabled, the homepage is always the New Tab page. When Disabled, HomepageLocation is used.</string>
+      <string id="ShowHomeButton">Show Home button on toolbar</string>
+      <string id="ShowHomeButton_Explain">Forces the Home button to appear (Enabled) or hide (Disabled) on the Chrome toolbar.</string>
+      <string id="RestoreOnStartup">Action on startup</string>
+      <string id="RestoreOnStartup_Explain">Specifies the action to take on browser startup: open New Tab page (5), restore last session (1), or open a list of URLs (4).</string>
+      <string id="RestoreOnStartup_NewTab">Open the New Tab page</string>
+      <string id="RestoreOnStartup_LastSession">Restore the last session</string>
+      <string id="RestoreOnStartup_URLs">Open a list of URLs</string>
+      <string id="RestoreOnStartupURLs">URLs to open on startup</string>
+      <string id="RestoreOnStartupURLs_Explain">When RestoreOnStartup is set to 4 (Open a list of URLs), specifies the list of URLs opened at browser launch.</string>
+
+      <string id="IncognitoModeAvailability">Incognito mode availability</string>
+      <string id="IncognitoModeAvailability_Explain">Controls whether the user may open pages in Incognito mode (0 = Available, 1 = Disabled, 2 = Forced).</string>
+      <string id="IncognitoMode_Available">Incognito mode available (0)</string>
+      <string id="IncognitoMode_Disabled">Incognito mode disabled (1)</string>
+      <string id="IncognitoMode_Forced">Incognito mode forced (2)</string>
+      <string id="BrowserGuestModeEnabled">Enable Guest mode in browser</string>
+      <string id="BrowserGuestModeEnabled_Explain">When Disabled, prevents users from starting Guest sessions in Google Chrome.</string>
+      <string id="SafeBrowsingProtectionLevel">Safe Browsing protection level</string>
+      <string id="SafeBrowsingProtectionLevel_Explain">Configures Google Chrome Safe Browsing protection mode (0 = Off, 1 = Standard, 2 = Enhanced).</string>
+      <string id="SafeBrowsing_Off">No protection (0)</string>
+      <string id="SafeBrowsing_Standard">Standard protection (1)</string>
+      <string id="SafeBrowsing_Enhanced">Enhanced protection (2)</string>
+      <string id="DnsOverHttpsMode">Control the mode of DNS-over-HTTPS</string>
+      <string id="DnsOverHttpsMode_Explain">Controls how DNS-over-HTTPS (DoH) queries are resolved and optionally sets a custom DoH URI template.</string>
+      <string id="DoH_Off">Disable DNS-over-HTTPS (off)</string>
+      <string id="DoH_Automatic">Enable DoH with insecure fallback (automatic)</string>
+      <string id="DoH_Secure">Enable DoH without fallback (secure)</string>
+      <string id="DeveloperToolsAvailability">Control where Developer Tools can be used</string>
+      <string id="DeveloperToolsAvailability_Explain">Controls access to Chrome DevTools (F12 / Inspect Element).</string>
+      <string id="DevTools_DisallowedForForceInstalled">Disallow on force-installed extensions (0)</string>
+      <string id="DevTools_Allowed">Always allow Developer Tools (1)</string>
+      <string id="DevTools_Disallowed">Never allow Developer Tools (2)</string>
+
+      <string id="PasswordManagerEnabled">Enable saving passwords to the password manager</string>
+      <string id="PasswordManagerEnabled_Explain">When Disabled, prevents Chrome from offering to save credentials in the built-in Password Manager (recommended when using an enterprise password vault).</string>
+      <string id="AutofillCreditCardEnabled">Enable Autofill for credit cards</string>
+      <string id="AutofillCreditCardEnabled_Explain">Allows or blocks Chrome from saving and autofilling payment card details.</string>
+      <string id="BrowserSignin">Browser sign-in settings</string>
+      <string id="BrowserSignin_Explain">Controls whether users can sign in to Chrome with Google accounts and sync browser data.</string>
+      <string id="Signin_Disabled">Disable browser sign-in (0)</string>
+      <string id="Signin_Enabled">Enable browser sign-in (1)</string>
+      <string id="Signin_Forced">Force users to sign-in to use the browser (2)</string>
+
+      <string id="ExtensionInstallForcelist">Configure the list of force-installed apps and extensions</string>
+      <string id="ExtensionInstallForcelist_Explain">Silently installs Chrome extensions that users cannot disable or uninstall. Format per line: extension_id;https://clients2.google.com/service/update2/crx (e.g. cjpalhdlnbpafiamejdnhcphjbkeiagm;https://clients2.google.com/service/update2/crx for uBlock Origin Lite / enterprise extensions).</string>
+      <string id="ExtensionInstallBlocklist">Configure extension installation blocklist</string>
+      <string id="ExtensionInstallBlocklist_Explain">Prevents installation of listed extension IDs. Specify '*' to block all extensions except those explicitly in ExtensionInstallAllowlist or ExtensionInstallForcelist.</string>
+      <string id="ExtensionInstallAllowlist">Configure extension installation allowlist</string>
+      <string id="ExtensionInstallAllowlist_Explain">Allows specific Chrome extension IDs to be installed when ExtensionInstallBlocklist is set to '*'.</string>
+
+      <string id="URLBlocklist">Block access to a list of URLs</string>
+      <string id="URLBlocklist_Explain">Prevents users from navigating to matching URL patterns (e.g. 'example.com', 'https://*', or '*').</string>
+      <string id="URLAllowlist">Allow access to a list of URLs</string>
+      <string id="URLAllowlist_Explain">Allows access to specific URL patterns as exceptions to URLBlocklist.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="HomepageLocation">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://www.google.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="RestoreOnStartup">
+        <dropdownList refId="RestoreOnStartup" defaultItem="0">Startup behavior</dropdownList>
+      </presentation>
+      <presentation id="RestoreOnStartupURLs">
+        <listBox refId="RestoreOnStartupURLsDesc">Startup URLs (one per line)</listBox>
+      </presentation>
+      <presentation id="IncognitoModeAvailability">
+        <dropdownList refId="IncognitoModeAvailability" defaultItem="1">Incognito mode policy</dropdownList>
+      </presentation>
+      <presentation id="SafeBrowsingProtectionLevel">
+        <dropdownList refId="SafeBrowsingProtectionLevel" defaultItem="1">Safe Browsing protection level</dropdownList>
+      </presentation>
+      <presentation id="DnsOverHttpsMode">
+        <dropdownList refId="DnsOverHttpsMode" defaultItem="1">DNS-over-HTTPS mode</dropdownList>
+        <textBox refId="DnsOverHttpsTemplates">
+          <label>Custom DoH Server Template URI (optional)</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="DeveloperToolsAvailability">
+        <dropdownList refId="DeveloperToolsAvailability" defaultItem="0">Developer Tools availability</dropdownList>
+      </presentation>
+      <presentation id="BrowserSignin">
+        <dropdownList refId="BrowserSignin" defaultItem="0">Browser sign-in mode</dropdownList>
+      </presentation>
+      <presentation id="ExtensionInstallForcelist">
+        <listBox refId="ExtensionInstallForcelistDesc">Extension IDs and update URLs (one per line)</listBox>
+      </presentation>
+      <presentation id="ExtensionInstallBlocklist">
+        <listBox refId="ExtensionInstallBlocklistDesc">Blocked Extension IDs or * (one per line)</listBox>
+      </presentation>
+      <presentation id="ExtensionInstallAllowlist">
+        <listBox refId="ExtensionInstallAllowlistDesc">Allowed Extension IDs (one per line)</listBox>
+      </presentation>
+      <presentation id="URLBlocklist">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="URLAllowlist">
+        <listBox refId="URLAllowlistDesc">Allowed URL patterns (one per line)</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

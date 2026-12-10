@@ -1,0 +1,31 @@
+# Notepad++ 64-bit NSIS Installer
+slug: notepadplusplus
+extends: nsis
+name: Notepad++ (64-bit)
+version: "8.9.9.1"
+category: Developer Tools
+description: Free GPL source code and text editor for Windows inheriting silent /S and /D= behavior from `nsis`.
+download_url: https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.Installer.x64.exe
+filename: npp.8.9.9.1.Installer.x64.exe
+timeout_seconds: 300
+
+upstream:
+  provider: github_release
+  repo: notepad-plus-plus/notepad-plus-plus
+  tag_prefix: v
+  asset_pattern: npp.*.Installer.x64.exe
+  download_url_template: https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v{{version}}/npp.{{version}}.Installer.x64.exe
+  filename_template: npp.{{version}}.Installer.x64.exe
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Notepad++
+
+parameters:
+  - key: NO_UPDATER
+    label: Disable WinGUp Auto-Updater (--noUpdater)
+    description: Pass --noUpdater to omit the automatic update plugin in managed environments
+    default: ""
+    options: ["", "--noUpdater"]
+    arg_format: "{{value}}"
+    omit_if_empty: true

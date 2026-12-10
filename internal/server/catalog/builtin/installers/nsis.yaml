@@ -1,0 +1,18 @@
+# Base profile for Nullsoft Scriptable Install System (NSIS) .exe installers.
+slug: nsis
+kind: installer
+name: NSIS Installer
+category: Base Installer
+description: Base profile for NSIS (.exe) installers using the case-sensitive /S silent switch and trailing /D= install path.
+installer_type: exe
+silent_args:
+  - /S
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: INSTALLDIR
+    label: Installation Directory (/D=)
+    description: Optional target directory (placed last without quotes per NSIS specification)
+    default: ""
+    arg_format: "/D={{value}}"
+    omit_if_empty: true

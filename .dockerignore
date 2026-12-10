@@ -1,0 +1,6 @@
+.git
+.lab
+bin
+skills
+rmm-agent.exe
+internal/server/agentbin/assets/rmm-agent-*

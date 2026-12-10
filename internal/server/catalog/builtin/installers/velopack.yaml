@@ -1,0 +1,25 @@
+# Base profile for Velopack (.exe) installers (successor to Clowd.Squirrel).
+# Runs headless with --silent and supports --installTo for predictable deployment paths.
+slug: velopack
+kind: installer
+name: Velopack Setup
+category: Base Installer
+description: Base profile for Velopack (.exe) installers using --silent with optional --installTo path and log file output.
+installer_type: exe
+silent_args:
+  - --silent
+success_exit_codes: [0, 3010]
+timeout_seconds: 600
+parameters:
+  - key: INSTALL_TO
+    label: Install Directory (--installTo)
+    description: Optional target directory (recommended when deploying to a shared machine location)
+    default: ""
+    arg_format: "--installTo {{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Log File Path (--log)
+    description: Optional file path for Velopack setup diagnostics
+    default: ""
+    arg_format: "--log {{value}}"
+    omit_if_empty: true

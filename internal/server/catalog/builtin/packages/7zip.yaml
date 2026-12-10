@@ -1,0 +1,22 @@
+# 7-Zip (64-bit Windows MSI) inheriting silent msiexec rules from `msi`.
+slug: 7zip
+extends: msi
+name: 7-Zip
+version: "26.06"
+category: Utilities
+description: 7-Zip (64-bit Windows MSI) file archiver inheriting silent MSI properties.
+download_url: https://www.7-zip.org/a/7z2606-x64.msi
+filename: 7z2606-x64.msi
+timeout_seconds: 300
+
+upstream:
+  provider: web_regex
+  check_url: https://www.7-zip.org/download.html
+  version_regex: 'Download 7-Zip (\d+\.\d+)'
+  download_url_template: https://www.7-zip.org/a/7z{{version_compact}}-x64.msi
+  filename_template: 7z{{version_compact}}-x64.msi
+
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: 7-Zip
+parameters: []

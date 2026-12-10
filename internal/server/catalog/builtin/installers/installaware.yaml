@@ -1,0 +1,31 @@
+# Base profile for InstallAware (.exe) GUI and script-based setups.
+# Runs unattended with /s and supports TARGETDIR, log output (/l=), and custom setup properties.
+slug: installaware
+kind: installer
+name: InstallAware Setup
+category: Base Installer
+description: Base profile for InstallAware (.exe) setups running silently with /s and optional TARGETDIR and logging switches.
+installer_type: exe
+silent_args:
+  - /s
+success_exit_codes: [0, 3010]
+timeout_seconds: 900
+parameters:
+  - key: TARGETDIR
+    label: Target Directory (TARGETDIR)
+    description: Optional installation folder overriding the default destination path
+    default: ""
+    arg_format: "TARGETDIR={{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Log File (/l=)
+    description: Optional path to write the InstallAware execution log
+    default: ""
+    arg_format: "/l={{value}}"
+    omit_if_empty: true
+  - key: PROPERTIES
+    label: Extra Setup Properties
+    description: Optional additional InstallAware variable assignment (e.g. ALLUSERS=1)
+    default: ""
+    arg_format: "{{value}}"
+    omit_if_empty: true

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Microsoft Edge Enterprise</displayName>
+  <description>Microsoft Edge Administrative Templates (ADMX)</description>
+  <resources>
+    <stringTable>
+      <string id="Cat_Edge">Microsoft Edge</string>
+      <string id="Cat_Startup">Startup, New Tab &amp; Performance</string>
+      <string id="Cat_Security">SmartScreen, Privacy &amp; Passwords</string>
+      <string id="Cat_AI">Sidebar &amp; Copilot Controls</string>
+      <string id="Cat_Extensions">Extensions</string>
+      <string id="Cat_URLFilter">URL Allowlist &amp; Blocklist</string>
+
+      <string id="HomepageLocation">Configure the home page URL</string>
+      <string id="HomepageLocation_Explain">Sets the default home page URL in Microsoft Edge.</string>
+      <string id="NewTabPageContentEnabled">Allow Microsoft News content on the New Tab page</string>
+      <string id="NewTabPageContentEnabled_Explain">When Disabled, hides MSN news feed and promotional content on the Edge New Tab page for a clean corporate view.</string>
+      <string id="RestoreOnStartup">Action to take on startup</string>
+      <string id="RestoreOnStartup_Explain">Controls whether Edge opens the New Tab page, restores the last session, or opens a list of URLs.</string>
+      <string id="Restore_NewTab">Open the New Tab page (5)</string>
+      <string id="Restore_Last">Restore last session (1)</string>
+      <string id="Restore_URLs">Open a list of URLs (4)</string>
+      <string id="RestoreOnStartupURLs">Sites to open when the browser starts</string>
+      <string id="RestoreOnStartupURLs_Explain">List of corporate URLs opened automatically when RestoreOnStartup is set to 4.</string>
+      <string id="SleepingTabsEnabled">Configure sleeping tabs</string>
+      <string id="SleepingTabsEnabled_Explain">Puts inactive background tabs to sleep to save RAM and CPU on endpoints.</string>
+
+      <string id="SmartScreenEnabled">Configure Microsoft Defender SmartScreen</string>
+      <string id="SmartScreenEnabled_Explain">Turns on Microsoft Defender SmartScreen anti-phishing and anti-malware protection in Edge.</string>
+      <string id="SmartScreenPuaEnabled">Configure Microsoft Defender SmartScreen to block potentially unwanted apps (PUA)</string>
+      <string id="SmartScreenPuaEnabled_Explain">Blocks downloads of low-reputation adware, bundleware, and cryptominers.</string>
+      <string id="PreventSmartScreenPromptOverride">Prevent bypassing Microsoft Defender SmartScreen prompts for sites</string>
+      <string id="PreventSmartScreenPromptOverride_Explain">Prevents users from clicking 'Continue anyway' on SmartScreen phishing warnings.</string>
+      <string id="InPrivateModeAvailability">Configure InPrivate mode availability</string>
+      <string id="InPrivateModeAvailability_Explain">Controls whether users can open InPrivate browsing windows in Microsoft Edge.</string>
+      <string id="InPrivate_Available">InPrivate mode available (0)</string>
+      <string id="InPrivate_Disabled">InPrivate mode disabled (1)</string>
+      <string id="InPrivate_Forced">InPrivate mode forced (2)</string>
+      <string id="PasswordManagerEnabled">Enable saving passwords to the password manager</string>
+      <string id="PasswordManagerEnabled_Explain">Allows or disables Edge's built-in password manager.</string>
+      <string id="TrackingPrevention">Configure tracking prevention</string>
+      <string id="TrackingPrevention_Explain">Sets the tracking prevention level in Microsoft Edge (Off, Basic, Balanced, or Strict).</string>
+      <string id="TP_Off">Off (0)</string>
+      <string id="TP_Basic">Basic (1)</string>
+      <string id="TP_Balanced">Balanced (2)</string>
+      <string id="TP_Strict">Strict (3)</string>
+
+      <string id="HubsSidebarEnabled">Show Hubs Sidebar in Microsoft Edge</string>
+      <string id="HubsSidebarEnabled_Explain">When Disabled, hides the Edge Sidebar and consumer widgets across the browser.</string>
+      <string id="CopilotPageContext">Control Copilot access to page context</string>
+      <string id="CopilotPageContext_Explain">When Disabled, prevents Edge Copilot from reading corporate webpage/PDF content in the active tab.</string>
+
+      <string id="ExtensionInstallForcelist">Control which extensions are installed silently</string>
+      <string id="ExtensionInstallForcelist_Explain">Force-installs Edge Add-ons or Chrome Web Store extensions. Format: extension_id;https://edge.microsoft.com/extensionwebstorebase/v1/crx.</string>
+      <string id="ExtensionInstallBlocklist">Control which extensions cannot be installed</string>
+      <string id="ExtensionInstallBlocklist_Explain">Specify '*' to block all unapproved extensions, or list individual extension IDs.</string>
+      <string id="URLBlocklist">Block access to a list of URLs</string>
+      <string id="URLBlocklist_Explain">Blocks navigation to matching URLs in Microsoft Edge.</string>
+      <string id="URLAllowlist">Define a list of allowed URLs</string>
+      <string id="URLAllowlist_Explain">Explicitly permits matching URLs when blocked by a broader URLBlocklist rule.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="HomepageLocation">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://www.office.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="RestoreOnStartup">
+        <dropdownList refId="RestoreOnStartup" defaultItem="0">Startup action</dropdownList>
+      </presentation>
+      <presentation id="RestoreOnStartupURLs">
+        <listBox refId="RestoreOnStartupURLsDesc">Startup URLs (one per line)</listBox>
+      </presentation>
+      <presentation id="InPrivateModeAvailability">
+        <dropdownList refId="InPrivateModeAvailability" defaultItem="1">InPrivate mode availability</dropdownList>
+      </presentation>
+      <presentation id="TrackingPrevention">
+        <dropdownList refId="TrackingPrevention" defaultItem="2">Tracking prevention level</dropdownList>
+      </presentation>
+      <presentation id="ExtensionInstallForcelist">
+        <listBox refId="ExtensionInstallForcelistDesc">Force-installed extension entries (one per line)</listBox>
+      </presentation>
+      <presentation id="ExtensionInstallBlocklist">
+        <listBox refId="ExtensionInstallBlocklistDesc">Blocked extension IDs or * (one per line)</listBox>
+      </presentation>
+      <presentation id="URLBlocklist">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="URLAllowlist">
+        <listBox refId="URLAllowlistDesc">Allowed URL patterns (one per line)</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

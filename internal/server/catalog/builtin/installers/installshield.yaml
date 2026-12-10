@@ -1,0 +1,32 @@
+# Base profile for InstallShield (.exe) setups (Basic MSI, InstallScript MSI, and pure InstallScript).
+# /s suppresses the bootstrapper UI; /v forwards msiexec flags to embedded MSI setups;
+# /f1 and /f2 support legacy InstallScript response (.iss) and log files.
+slug: installshield
+kind: installer
+name: InstallShield Setup
+category: Base Installer
+description: Base profile for InstallShield (.exe) enterprise setups supporting /s silent mode, /v MSI pass-through, and /f1 response files.
+installer_type: exe
+silent_args:
+  - /s
+success_exit_codes: [0, 3010, 1641]
+timeout_seconds: 900
+parameters:
+  - key: MSI_ARGS
+    label: Embedded MSI Arguments (/v)
+    description: Arguments forwarded to msiexec via /v (leave empty for pure InstallScript setups that use /f1)
+    default: "/qn /norestart"
+    arg_format: "/v{{value}}"
+    omit_if_empty: true
+  - key: RESPONSE_FILE
+    label: InstallScript Response File (/f1)
+    description: Optional path to a recorded setup.iss answer file for legacy InstallScript installers
+    default: ""
+    arg_format: "/f1{{value}}"
+    omit_if_empty: true
+  - key: LOG_FILE
+    label: Log File Path (/f2)
+    description: Optional InstallShield execution log path (e.g. C:\Windows\Temp\installshield.log)
+    default: ""
+    arg_format: "/f2{{value}}"
+    omit_if_empty: true
