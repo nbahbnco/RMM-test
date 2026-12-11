@@ -8,9 +8,7 @@
     phase-2 continuation (scheduled task 'RMMProvisionPhase2', ONSTART, SYSTEM,
     highest) and exits with code 3010. The task re-runs this same script with
     -Phase2 after the next boot and removes itself on success (a failed phase 2
-    is retried at the next startup). Some builds never place a default
-    sshd_config at all -- that is NOT a reboot case: the script writes a
-    minimal RMM CI default instead and finishes in one pass.
+    is retried at the next startup).
   Steps:
     1. Installs the built-in OpenSSH Server feature at system level.
     2. Installs PowerShell 7 (pwsh) from the official GitHub releases (portable
@@ -35,68 +33,37 @@
        credential).
     4. Binds the RMM CI controller SSH public key -- embedded below (public
        material only; the private key never ships with this script/ISO) -- into
-       C:\ProgramData\ssh\administrators_authorized_keys with the strict ACLs
-       Windows OpenSSH requires (SYSTEM + Administrators + key owner only).
+       C:\ProgramData\ssh\administrators_authorized_keys as BOM-less UTF-8 with
+       the strict ACLs Windows OpenSSH requires (owner = Administrators; DACL =
+       SYSTEM + Administrators ONLY, no inheritance, no individual user ACEs).
     5. Configures sshd: pubkey auth on, password auth off, port, firewall,
        service restart. The default shell (pwsh, 5.1 fallback) is set through
-       HKLM\SOFTWARE\OpenSSH\DefaultShell -- NOT through sshd_config, where an
-       unrecognized keyword would make sshd refuse to start. The previous
-       sshd_config is backed up (*.rmm-bak) before the rewrite; if sshd fails
-       to start with the new config, diagnostics are collected (sshd -t,
-       port listeners, host keys), the backup is restored and sshd is retried,
-       so a bad rewrite can never lock SSH out. Managed directives are always
-       written in the GLOBAL context -- never inside a Match block (a Match
-       section runs to EOF, and the canonical 'Match Group administrators'
-       block is what makes administrators_authorized_keys effective for admin
-       users).
+       HKLM\SOFTWARE\OpenSSH\DefaultShell -- NOT through sshd_config. The
+       previous sshd_config is backed up (*.rmm-bak) before the rewrite; when
+       host keys exist, the candidate config is pre-validated with sshd -t -f.
+       If sshd fails to start with the new config, diagnostics are collected,
+       the backup is restored and sshd is retried. Managed directives are always
+       written in the GLOBAL context, and the administrators Match block uses
+       the SID-resolved localized Administrators group name.
   Idempotent: safe to re-run. Requires an elevated PowerShell session.
-  NOTE: the sshd restart at the end can drop the very SSH session that is
-  running this script; if that happens, reconnect and re-run (idempotent).
   Exit codes: 0 = provisioned; 3010 = staged for phase 2, reboot pending.
-  Phase 2 runs as SYSTEM with no console: everything is transcribed to
-  %ProgramData%\RMM\enable-rmm-ssh-phase2.log (ACL-protected; it contains the
-  one-time generated password -- treat it as sensitive and delete after use).
-  Controller side: private key = ~/.ssh/rmm_ci_ed25519 (ed25519,
-  fingerprint SHA256:Q+ANLXOrqWZf2mDimJDMRzbMlFQ0eAnP6DqN9toIeOg).
-  Connect with:  ssh -i ~/.ssh/rmm_ci_ed25519 RMMCICD@<host>
-.EXAMPLE
-  .\enable-rmm-ssh.ps1                       # built-in Administrator, renamed to RMMCICD (default)
-.EXAMPLE
-  .\enable-rmm-ssh.ps1 -CreateUser           # dedicated RMMCICD account instead
-.EXAMPLE
-  .\enable-rmm-ssh.ps1 -AutoReboot
-.EXAMPLE
-  .\enable-rmm-ssh.ps1 -PwshVersion 7.4.6 -PublicKeyFile C:\ci\other-controller.pub
 #>
 [CmdletBinding()]
 param(
-  # Stable SSH account name: default mode RENAMES the built-in Administrator
-  # (SID -500) to it; with -CreateUser it is the dedicated account to
-  # create/use instead.
   [string]$UserName      = 'RMMCICD',
-  # Embedded RMM CI controller PUBLIC key (ed25519, comment rmm-ci-controller).
-  # Override with -PublicKey / -PublicKeyFile to trust a different controller.
   [string]$PublicKey     = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJXTDIgxk0TMf5smbzs8nYsvK9YJfeztHvKku6PQBYMh rmm-ci-controller',
   [string]$PublicKeyFile = '',
   [SecureString]$SetPassword,
   [int]$Port             = 22,
-  # Empty = latest release via the GitHub API; otherwise pin e.g. '7.4.6'.
   [string]$PwshVersion   = '',
-  # Set when re-running as the staged post-reboot continuation (SYSTEM task).
   [switch]$Phase2,
-  # Reboot immediately instead of waiting when provisioning gets staged.
   [switch]$AutoReboot,
-  # Create/use a dedicated local account (-UserName, default RMMCICD) instead
-  # of the built-in Administrator (the default). The dedicated-account path
-  # also sets LocalAccountTokenFilterPolicy=1 so its SSH sessions are elevated.
   [switch]$CreateUser
 )
 
 $ErrorActionPreference = 'Stop'
-$ProgressPreference    = 'SilentlyContinue'   # Invoke-WebRequest is unusably slow with the progress UI
+$ProgressPreference    = 'SilentlyContinue'
 
-# Pinned fallback used only when the GitHub API is unreachable (rate limit /
-# offline). Keep the SHA256 in sync with the pinned version's win-x64 ZIP.
 $PinnedPwshVersion = '7.7.1'
 $PinnedPwshSha256  = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
 
@@ -104,14 +71,33 @@ $Phase2TaskName    = 'RMMProvisionPhase2'
 $Phase2LogDir      = Join-Path $env:ProgramData 'RMM'
 $Phase2LogPath     = Join-Path $Phase2LogDir 'enable-rmm-ssh-phase2.log'
 $transcriptStarted = $false
+$utf8NoBom         = New-Object System.Text.UTF8Encoding $false
 
 function Write-Step($m) { Write-Host ("[rmm-ssh] " + $m) }
 
+function Write-Utf8NoBomLines([string]$Path, [string[]]$Lines) {
+  [System.IO.File]::WriteAllLines($Path, [string[]]$Lines, $utf8NoBom)
+}
+
+function New-RandomPassword([int]$Length = 20) {
+  # Guarantee upper, lower, digit, and symbol so Windows complexity policies always pass.
+  $upper  = [char[]](65..90)
+  $lower  = [char[]](97..122)
+  $digits = [char[]](48..57)
+  $syms   = [char[]]'!@#%^&*_-+='
+  $all    = $upper + $lower + $digits + $syms
+  $chars  = @(
+    ($upper  | Get-Random),
+    ($lower  | Get-Random),
+    ($digits | Get-Random),
+    ($syms   | Get-Random)
+  ) + (1..($Length - 4) | ForEach-Object { $all | Get-Random })
+  return -join ($chars | Get-Random -Count $chars.Count)
+}
+
 if ($PSVersionTable.PSVersion.Major -lt 5) { throw 'PowerShell 5.1 or later required.' }
 
-# --- Phase 2 mode: transcript everything (a SYSTEM task has no visible
-# --- console, and the log will contain the one-time generated password, so
-# --- the log directory is ACL-protected to SYSTEM + Administrators).
+# --- Phase 2 mode: transcript everything into an ACL-protected directory -----
 if ($Phase2) {
   if (-not (Test-Path $Phase2LogDir)) {
     New-Item -ItemType Directory -Path $Phase2LogDir -Force | Out-Null
@@ -132,10 +118,12 @@ if ($Phase2) {
 # --- Phase-2 staging helpers -------------------------------------------------
 function Stage-Phase2([string]$Reason) {
   Write-Step "Staging phase 2 (reason: $Reason)"
-  $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase2 -UserName '$UserName' -Port $Port"
+  # Use double quotes (NOT single quotes): powershell.exe -File passes single quotes literally.
+  $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Phase2 -UserName `"$UserName`" -Port $Port"
   if ($CreateUser)    { $arg += ' -CreateUser' }
-  if ($PwshVersion)   { $arg += " -PwshVersion '$PwshVersion'" }
-  if ($PublicKeyFile) { $arg += " -PublicKeyFile '$PublicKeyFile'" }
+  if ($PwshVersion)   { $arg += " -PwshVersion `"$PwshVersion`"" }
+  if ($PublicKeyFile) { $arg += " -PublicKeyFile `"$PublicKeyFile`"" }
+  elseif ($PSBoundParameters.ContainsKey('PublicKey')) { $arg += " -PublicKey `"$PublicKey`"" }
   $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory (Split-Path $PSCommandPath)
   $trigger   = New-ScheduledTaskTrigger -AtStartup
   $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
@@ -154,16 +142,29 @@ function Exit-Staged([string]$Reason) {
   exit 3010
 }
 
+function Invoke-SshdConfigTest([string]$ConfigPath = '') {
+  # Temporarily relax ErrorActionPreference so PS 5.1 does not throw on sshd.exe stderr.
+  $exe = Join-Path $env:windir 'System32\OpenSSH\sshd.exe'
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $output = if ($ConfigPath) { & $exe -t -f $ConfigPath 2>&1 } else { & $exe -t 2>&1 }
+    $rc = $LASTEXITCODE
+    return [pscustomobject]@{
+      ExitCode = $rc
+      Output   = (($output | Out-String).Trim() -replace '\s+', ' ')
+    }
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+}
+
 function Collect-SshdFailureDiagnostics {
-  # Best-effort evidence for a failed sshd start: config test output (if the
-  # build supports -t), anything already listening on the target port, and
-  # whether host keys exist. Never throws -- diagnostics must not mask the
-  # real failure.
   $parts = @()
   try {
-    $sshdT = & (Join-Path $env:windir 'System32\OpenSSH\sshd.exe') -t 2>&1 | Out-String
-    $parts += ('sshd -t: ' + ($sshdT.Trim() -replace '\s+', ' '))
-  } catch { $parts += 'sshd -t: unavailable' }
+    $res = Invoke-SshdConfigTest
+    $parts += ("sshd -t (rc=$($res.ExitCode)): " + $(if ($res.Output) { $res.Output } else { 'ok' }))
+  } catch { $parts += "sshd -t: unavailable ($($_.Exception.Message))" }
   try {
     $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
     if ($listeners.Count) {
@@ -182,30 +183,31 @@ function Collect-SshdFailureDiagnostics {
   return ($parts -join ' | ')
 }
 
-# --- 0. Preconditions -----------------------------------------------------
+# --- 0. Preconditions --------------------------------------------------------
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw 'Run this script from an elevated (Administrator) PowerShell session.'
 }
 
-$sshdDir    = Join-Path $env:ProgramData 'ssh'
-$sshdConfig = Join-Path $sshdDir 'sshd_config'
-$adminKeys  = Join-Path $sshdDir 'administrators_authorized_keys'
-$sshdExe    = Join-Path $env:windir 'System32\OpenSSH\sshd.exe'
+$sshdDir           = Join-Path $env:ProgramData 'ssh'
+$sshdConfig        = Join-Path $sshdDir 'sshd_config'
+$adminKeys         = Join-Path $sshdDir 'administrators_authorized_keys'
+$sshdExe           = Join-Path $env:windir 'System32\OpenSSH\sshd.exe'
+$sshdDefaultConfig = Join-Path $env:windir 'System32\OpenSSH\sshd_config_default'
 
-# --- 1. Resolve the public key (file wins over the embedded project key) ---
+# --- 1. Resolve the public key (file wins over the embedded project key) -----
 if ($PublicKeyFile) {
   if (-not (Test-Path $PublicKeyFile)) { throw "PublicKeyFile not found: $PublicKeyFile" }
   $keyText = (Get-Content -Path $PublicKeyFile -Raw).Trim()
 } else {
   $keyText = $PublicKey.Trim()
 }
-if ($keyText -notmatch '^(ssh-(rsa|dss|ed25519)|ecdsa-sha2-nistp(256|384|521))\s+[A-Za-z0-9+/=]+') {
+if ($keyText -notmatch '^(ssh-(rsa|dss|ed25519)|ecdsa-sha2-nistp(256|384|521)|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)\s+[A-Za-z0-9+/=]+') {
   throw 'The resolved key does not look like a valid SSH public key (<type> <base64> [comment]).'
 }
 $keyType = ($keyText -split '\s+')[0]
 
-# --- 2. Install the OpenSSH Server feature (system level) ------------------
+# --- 2. Install the OpenSSH Server feature (system level) --------------------
 $feature = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' |
   Where-Object { $_.Name -eq 'OpenSSH.Server~~~~0.0.1.0' }
 if ($null -eq $feature) { throw 'OpenSSH Server capability not found (requires Windows 10 1809+ / Server 2019+).' }
@@ -218,29 +220,34 @@ if ($feature.State -ne 'Installed') {
   Write-Step 'OpenSSH Server already installed'
 }
 
-if (-not (Test-Path $sshdConfig)) {
-  if (-not (Test-Path $sshdExe)) {
-    # Binaries themselves have not landed yet -- a reboot is the only fix.
-    Exit-Staged "the OpenSSH payload has not materialized (sshd.exe missing at $sshdExe)"
-  }
-  # Some builds simply never place a default sshd_config. That is not a reboot
-  # case: write a minimal placeholder; step 6 appends the RMM CI directives and
-  # the mandatory administrators Match block.
-  Write-Step "sshd_config was not placed by the feature -- writing the RMM CI default to $sshdConfig"
-  if (-not (Test-Path $sshdDir)) { New-Item -ItemType Directory -Path $sshdDir -Force | Out-Null }
-  Set-Content -Path $sshdConfig -Value @(
-    '# Written by enable-rmm-ssh.ps1: the OpenSSH Server capability did not place',
-    '# a default sshd_config on this build. The RMM CI directives and the',
-    '# administrators Match block are appended by step 6 of this script.'
-  )
+if (-not (Test-Path $sshdExe)) {
+  Exit-Staged "the OpenSSH payload has not materialized (sshd.exe missing at $sshdExe)"
+}
+if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) {
+  Exit-Staged 'the sshd service is not registered yet (payload pending reboot?)'
 }
 
-# --- 3. PowerShell 7 (pwsh) -------------------------------------------------
+if (-not (Test-Path $sshdConfig)) {
+  if (-not (Test-Path $sshdDir)) { New-Item -ItemType Directory -Path $sshdDir -Force | Out-Null }
+  if (Test-Path $sshdDefaultConfig) {
+    Write-Step "Seeding $sshdConfig from $sshdDefaultConfig"
+    Copy-Item -Path $sshdDefaultConfig -Destination $sshdConfig -Force
+  } else {
+    Write-Step "sshd_config_default not found -- writing minimal RMM CI base config to $sshdConfig"
+    Write-Utf8NoBomLines -Path $sshdConfig -Lines @(
+      '# Written by enable-rmm-ssh.ps1',
+      'AuthorizedKeysFile .ssh/authorized_keys'
+    )
+  }
+}
+
+# --- 3. PowerShell 7 (pwsh) --------------------------------------------------
 $pwshDir = Join-Path $env:ProgramFiles 'PowerShell\7'
 $pwshExe = $null
 $pwshCmd = Get-Command pwsh.exe -ErrorAction SilentlyContinue
 if ($pwshCmd) {
   $pwshExe = $pwshCmd.Source
+  $pwshDir = Split-Path -Parent $pwshExe
   Write-Step "pwsh already available: $pwshExe"
 } elseif (Test-Path (Join-Path $pwshDir 'pwsh.exe')) {
   $pwshExe = Join-Path $pwshDir 'pwsh.exe'
@@ -267,7 +274,7 @@ if ($pwshCmd) {
         $ver = $PinnedPwshVersion
       }
     }
-    if ($ver -eq $PinnedPwshVersion) { $sha = $PinnedPwshSha256 }
+    if ($ver -eq $PinnedPwshVersion -and $zipArch -eq 'win-x64') { $sha = $PinnedPwshSha256 }
 
     $zipName = "PowerShell-$ver-$zipArch.zip"
     $zipPath = Join-Path $env:TEMP $zipName
@@ -311,26 +318,38 @@ if ($pwshCmd) {
   }
 }
 
-# Machine PATH, so plain 'pwsh' resolves for other tooling too
+# Machine PATH (preserve unexpanded REG_EXPAND_SZ entries such as %SystemRoot%)
 if ($pwshExe) {
-  $envPathKey  = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
-  $machinePath = (Get-ItemProperty -Path $envPathKey -Name Path).Path
-  if (($machinePath -split ';') -notcontains $pwshDir) {
-    Write-Step "Adding $pwshDir to the machine PATH"
-    Set-ItemProperty -Path $envPathKey -Name Path -Value ($machinePath + ';' + $pwshDir)
+  $envSubKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+  $regKey    = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($envSubKey, $true)
+  try {
+    $rawPath = [string]$regKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($rawPath -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $pwshDir) {
+      Write-Step "Adding $pwshDir to the machine PATH"
+      $newPath = ($entries + $pwshDir) -join ';'
+      $regKey.SetValue('Path', $newPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally {
+    $regKey.Close()
   }
 }
 
-# --- 4. Account + group -------------------------------------------------------
-$adminsGroup = (Get-LocalGroup | Where-Object { $_.SID -eq 'S-1-5-32-544' }).Name
+# --- 4. Account + group ------------------------------------------------------
+$adminsGroup = (Get-LocalGroup | Where-Object { $_.SID.Value -eq 'S-1-5-32-544' } | Select-Object -First 1).Name
 if (-not $adminsGroup) { throw 'Could not resolve the Administrators group (S-1-5-32-544).' }
 
+# Prepare password upfront so New-LocalUser never prompts interactively.
+$generatedPlain = $null
+if ($SetPassword) {
+  $securePassword = $SetPassword
+} else {
+  $generatedPlain = New-RandomPassword -Length 20
+  $securePassword = ConvertTo-SecureString $generatedPlain -AsPlainText -Force
+}
+
+$passwordAlreadyApplied = $false
 if (-not $CreateUser) {
-  # DEFAULT: built-in Administrator -- detect by SID suffix (-500) so the
-  # localized account name ('Administrador' / 'Administrator' / ...) does not
-  # matter. Exempt from UAC remote token filtering, so no registry change is
-  # needed. Then rename it to -UserName (default RMMCICD) so every machine
-  # exposes the same stable ssh interface regardless of Windows language.
   $builtin = Get-LocalUser | Where-Object { $_.SID.Value.EndsWith('-500') } | Select-Object -First 1
   if (-not $builtin) { throw 'Built-in Administrator account (SID suffix -500) not found on this machine.' }
   if (-not $builtin.Enabled) {
@@ -353,146 +372,177 @@ if (-not $CreateUser) {
   $existing = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
   if (-not $existing) {
     Write-Step "Creating local user '$UserName'"
-    New-LocalUser -Name $UserName -AccountNeverExpires:$true -Description 'RMM CI/CD provisioning account (SSH-only)' | Out-Null
+    New-LocalUser -Name $UserName -Password $securePassword -AccountNeverExpires:$true -PasswordNeverExpires:$true -Description 'RMM CI/CD provisioning account (SSH-only)' | Out-Null
+    $passwordAlreadyApplied = $true
   } else {
     Write-Step "User '$UserName' already exists"
+    if (-not $existing.Enabled) { Enable-LocalUser -Name $UserName }
   }
 
   Write-Step "Adding '$UserName' to '$adminsGroup'"
   Add-LocalGroupMember -Group $adminsGroup -Member $UserName -ErrorAction SilentlyContinue
 
-  # SSH logons are NETWORK logons: UAC remote token filtering would hand a
-  # plain Administrators member a NON-elevated token, and the CI smoke
-  # harness requires elevation. The built-in Administrator (RID 500) is
-  # exempt from filtering; other local admins need this policy value.
   Write-Step 'Setting LocalAccountTokenFilterPolicy=1 so SSH sessions of this account are elevated'
   $uacPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
   if (-not (Test-Path $uacPath)) { New-Item -Path $uacPath -Force | Out-Null }
   Set-ItemProperty -Path $uacPath -Name 'LocalAccountTokenFilterPolicy' -Value 1 -Type DWord
 }
 
-# The account is SSH-only: sshd rejects blank-password accounts even for key
-# auth, so ALWAYS (re)set a strong random password, print it ONCE and store
-# nothing -- the SSH key is the only login path the CI uses. Re-runs rotate
-# it (harmless). In a staged phase 2 there is no console: the password lands
-# in the transcript log instead.
-if ($SetPassword) {
-  Write-Step 'Setting / resetting the password from -SetPassword'
-  Set-LocalUser -Name $UserName -Password $SetPassword -PasswordNeverExpires:$true
-} else {
-  Write-Step 'Generating a one-time random password (stored nowhere)'
-  $plain  = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ })
-  $secure = ConvertTo-SecureString $plain -AsPlainText -Force
-  Set-LocalUser -Name $UserName -Password $secure -PasswordNeverExpires:$true
-  Write-Warning ("Password for {0} (shown once{1}): {2}" -f $UserName, $(if ($transcriptStarted) { ", recorded in $Phase2LogPath -- delete the log after use" } else { ', not stored' }), $plain)
+if (-not $passwordAlreadyApplied) {
+  if ($SetPassword) {
+    Write-Step 'Setting / resetting the password from -SetPassword'
+  } else {
+    Write-Step 'Applying generated one-time random password (stored nowhere)'
+  }
+  Set-LocalUser -Name $UserName -Password $securePassword -PasswordNeverExpires:$true
+}
+if ($generatedPlain) {
+  Write-Warning ("Password for {0} (shown once{1}): {2}" -f $UserName, $(if ($transcriptStarted) { ", recorded in $Phase2LogPath -- delete the log after use" } else { ', not stored' }), $generatedPlain)
 }
 
-# --- 5. Bind the public key ---------------------------------------------------
+# --- 5. Bind the public key --------------------------------------------------
 Write-Step "Binding public key ($keyType) into $adminKeys"
 if (-not (Test-Path $sshdDir)) { New-Item -ItemType Directory -Path $sshdDir -Force | Out-Null }
-if (-not (Test-Path $adminKeys)) { New-Item -ItemType File -Path $adminKeys -Force | Out-Null }
 
-# administrators_authorized_keys: only SYSTEM, Administrators and the
-# account's own user may read it -- Windows sshd ignores it otherwise.
+$currentKeys = @()
+if (Test-Path $adminKeys) {
+  $currentKeys = @(Get-Content -Path $adminKeys | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+if ($currentKeys -notcontains $keyText) {
+  $currentKeys += $keyText
+  Write-Utf8NoBomLines -Path $adminKeys -Lines $currentKeys
+} else {
+  # Re-write cleanly as UTF-8 without BOM in case an older file had a BOM.
+  Write-Utf8NoBomLines -Path $adminKeys -Lines $currentKeys
+  Write-Step 'Key already present -- normalized encoding'
+}
+
+# Win32-OpenSSH requires administrators_authorized_keys to be owned by
+# Administrators or SYSTEM, with inheritance disabled and ONLY SYSTEM +
+# Administrators in the DACL (NEVER an individual user ACE).
 $acl = New-Object System.Security.AccessControl.FileSecurity
-$acl.SetAccessRuleProtection($true, $false)
 $sidSystem         = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-18'
 $sidAdministrators = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-544'
-$ownerSid          = (New-Object System.Security.Principal.NTAccount($UserName)).Translate([System.Security.Principal.SecurityIdentifier])
-foreach ($sid in @($sidSystem, $sidAdministrators, $ownerSid)) {
+$acl.SetOwner($sidAdministrators)
+$acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in @($sidSystem, $sidAdministrators)) {
   $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'Allow')))
 }
-Set-Acl -Path $adminKeys -AclObject $acl
+Set-Acl -LiteralPath $adminKeys -AclObject $acl
 
-$current = Get-Content -Path $adminKeys | Where-Object { $_.Trim() }
-if ($current -notcontains $keyText) {
-  Add-Content -Path $adminKeys -Value $keyText
-} else {
-  Write-Step 'Key already present -- skipped'
-}
-
-# --- 6. Configure sshd ----------------------------------------------------------
+# --- 6. Configure sshd -------------------------------------------------------
 $shellExe = if ($pwshExe) { $pwshExe } else { 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' }
 Write-Step "Configuring sshd_config (auth, port; default shell via registry: $shellExe)"
 
-# Managed directives must live in the GLOBAL context: a Match section runs to
-# EOF (or the next Match), so blindly appending after the stock config would
-# silently scope them to its 'Match Group administrators' block. Split the
-# file at the first Match line, rewrite the global head, keep any OTHER Match
-# sections, and always end with the canonical administrators block (that block
-# is what makes administrators_authorized_keys effective for admin users).
 $lines = @(Get-Content -Path $sshdConfig)
 $firstMatch = -1
 for ($i = 0; $i -lt $lines.Count; $i++) {
   if ($lines[$i] -match '^\s*Match\b') { $firstMatch = $i; break }
 }
-if ($firstMatch -lt 0)     { $head = $lines;                         $tail = @() }
-elseif ($firstMatch -eq 0) { $head = @();                            $tail = $lines }
-else                       { $head = $lines[0..($firstMatch - 1)];   $tail = $lines[$firstMatch..($lines.Count - 1)] }
+if ($firstMatch -lt 0)     { $head = $lines;                       $tail = @() }
+elseif ($firstMatch -eq 0) { $head = @();                          $tail = $lines }
+else                       { $head = $lines[0..($firstMatch - 1)]; $tail = $lines[$firstMatch..($lines.Count - 1)] }
 
-$head = @($head | Where-Object { $_ -notmatch '^\s*(DefaultShell|Subsystem|PubkeyAuthentication|PasswordAuthentication|Port)\b' })
+# Only strip managed directives (narrow Subsystem to sftp so other subsystems like powershell stay intact).
+$head = @($head | Where-Object {
+  $_ -notmatch '^\s*(DefaultShell|PubkeyAuthentication|PasswordAuthentication|Port)\b' -and
+  $_ -notmatch '^\s*Subsystem\s+sftp\b'
+})
 
-# Drop an existing 'Match Group administrators' section from the tail (the
-# canonical one is re-added below); every other Match section is preserved.
+# Trim trailing blank lines on $head so re-runs do not accumulate whitespace.
+while ($head.Count -gt 0 -and $head[$head.Count - 1] -notmatch '\S') {
+  $head = if ($head.Count -eq 1) { @() } else { $head[0..($head.Count - 2)] }
+}
+
+# Drop any existing Match Group block for administrators (English or localized).
+# In sshd_config, every line after Match belongs to that block until the next Match or EOF.
+$adminMatchPattern = '^\s*Match\s+Group\s+"?(administrators|' + [regex]::Escape($adminsGroup) + ')"?(\s|$)'
 $tailOut    = @()
 $skipAdmins = $false
 foreach ($ln in $tail) {
   if ($ln -match '^\s*Match\b') {
-    $skipAdmins = ($ln -match '^\s*Match\s+Group\s+administrators\b')
+    $skipAdmins = ($ln -match $adminMatchPattern)
     if (-not $skipAdmins) { $tailOut += $ln }
     continue
   }
-  if ($skipAdmins -and ($ln -match '^\s' -or $ln -notmatch '\S')) { continue }
-  $skipAdmins = $false
+  if ($skipAdmins) { continue }
   $tailOut += $ln
 }
 
-# Back up the config this script is about to replace: if sshd rejects the
-# rewrite, step 7 restores this and retries -- a bad rewrite can never lock
-# SSH out.
-Copy-Item -Path $sshdConfig -Destination "$sshdConfig.rmm-bak" -Force
+# Use the SID-resolved localized group name (lowercase 'administrators' on English builds).
+$matchGroupName = if ($adminsGroup -ieq 'Administrators') {
+  'administrators'
+} elseif ($adminsGroup -match '\s') {
+  '"' + $adminsGroup + '"'
+} else {
+  $adminsGroup
+}
 
 $newCfg = @()
 $newCfg += $head
-$newCfg += ''
-# NOTE: deliberately NO DefaultShell directive here -- Win32-OpenSSH reads the
-# default shell from HKLM\SOFTWARE\OpenSSH\DefaultShell (set below); an
-# unrecognized sshd_config keyword makes sshd refuse to start.
+if ($newCfg.Count -gt 0) { $newCfg += '' }
 $newCfg += 'Subsystem sftp sftp-server.exe'
 $newCfg += 'PubkeyAuthentication yes'
 $newCfg += 'PasswordAuthentication no'
 $newCfg += "Port $Port"
 $newCfg += ''
-$newCfg += 'Match Group administrators'
+$newCfg += "Match Group $matchGroupName"
 $newCfg += '    AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys'
-$newCfg += $tailOut
-Set-Content -Path $sshdConfig -Value $newCfg
+if ($tailOut.Count -gt 0) {
+  $newCfg += ''
+  $newCfg += $tailOut
+}
+
+# Pre-validate candidate config before replacing sshd_config (only when host keys already exist;
+# otherwise sshd -t fails with "no hostkeys available" before first service start).
+$existingHostKeys = @(Get-ChildItem -Path (Join-Path $sshdDir 'ssh_host_*_key') -ErrorAction SilentlyContinue)
+$tmpCfg = "$sshdConfig.rmm-tmp"
+Write-Utf8NoBomLines -Path $tmpCfg -Lines $newCfg
+if ($existingHostKeys.Count -gt 0) {
+  $testRes = Invoke-SshdConfigTest -ConfigPath $tmpCfg
+  if ($testRes.ExitCode -ne 0) {
+    Remove-Item -Path $tmpCfg -Force -ErrorAction SilentlyContinue
+    throw "Generated sshd_config failed validation (sshd -t rc=$($testRes.ExitCode)): $($testRes.Output)"
+  }
+  Write-Step 'Candidate sshd_config passed sshd -t validation'
+}
+
+Copy-Item -Path $sshdConfig -Destination "$sshdConfig.rmm-bak" -Force
+Move-Item -Path $tmpCfg -Destination $sshdConfig -Force
 
 $regPath = 'HKLM:\SOFTWARE\OpenSSH'
 if (-not (Test-Path $regPath)) { New-Item -Path $regPath -Force | Out-Null }
-Set-ItemProperty -Path $regPath -Name 'DefaultShell' -Value $shellExe
+New-ItemProperty -Path $regPath -Name 'DefaultShell' -Value $shellExe -PropertyType String -Force | Out-Null
 
-# --- 7. Service + firewall -------------------------------------------------------
-if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) {
-  Exit-Staged 'the sshd service is not registered yet (payload pending reboot?)'
-}
+# --- 7. Service + firewall ---------------------------------------------------
 Write-Step 'Ensuring sshd is set to Automatic'
 Set-Service -Name sshd -StartupType Automatic
 
 Write-Step "Ensuring firewall rule allows TCP/$Port inbound"
-$fw = Get-NetFirewallRule -DisplayName 'OpenSSH Server (sshd)' -ErrorAction SilentlyContinue
+$fw = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
 if (-not $fw) {
-  New-NetFirewallRule -DisplayName 'OpenSSH Server (sshd)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow | Out-Null
-} elseif (($fw | Get-NetFirewallPortFilter).LocalPort -notcontains [string]$Port) {
-  Set-NetFirewallRule -DisplayName 'OpenSSH Server (sshd)' -LocalPort $Port
+  $fw = Get-NetFirewallRule -DisplayName 'OpenSSH Server (sshd)' -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+if (-not $fw) {
+  New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any | Out-Null
+} else {
+  Set-NetFirewallRule -Name $fw.Name -Enabled True -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any
 }
 
-Write-Step 'Restarting sshd so the new config applies (this session may drop -- reconnect and re-run if so)'
+Write-Step 'Starting / restarting sshd so the new config applies (this session may drop -- reconnect and re-run if so)'
 $prevRunning = (Get-Service -Name sshd).Status -eq 'Running'
 try {
   if ($prevRunning) { Restart-Service -Name sshd -Force } else { Start-Service -Name sshd }
-  # A config sshd rejects makes it exit right after start: confirm it STAYED up.
+  # On first start, sshd also generates host keys; wait up to 15s for stability and host keys.
+  $deadline = (Get-Date).AddSeconds(15)
   Start-Sleep -Seconds 2
+  while ((Get-Date) -lt $deadline) {
+    $svc = Get-Service -Name sshd
+    if ($svc.Status -ne 'Running') { throw "sshd did not stay Running after start (status: $($svc.Status))" }
+    $hk = @(Get-ChildItem -Path (Join-Path $sshdDir 'ssh_host_*_key') -ErrorAction SilentlyContinue)
+    if ($hk.Count -gt 0) { break }
+    Start-Sleep -Seconds 1
+  }
   if ((Get-Service -Name sshd).Status -ne 'Running') { throw 'sshd did not stay Running after start' }
 } catch {
   $diag = Collect-SshdFailureDiagnostics
@@ -512,7 +562,7 @@ try {
   throw "sshd failed to start and could not be recovered from the backup. Diagnostics: $diag"
 }
 
-# --- 8. Summary --------------------------------------------------------------------
+# --- 8. Summary --------------------------------------------------------------
 $shellLine = 'Windows PowerShell 5.1 (fallback)'
 if ($pwshExe) {
   $v = ''
