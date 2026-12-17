@@ -3,15 +3,11 @@
 package sysinfo
 
 import (
-	"bytes"
-	"context"
 	"fmt"
-	"os"
-	"os/exec"
 	"strings"
-	"time"
 	"unsafe"
 
+	"github.com/ivan/rmm/internal/agent/rustdesk"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -118,17 +114,5 @@ func queryWTSString(sessionID uint32, infoClass uint32) string {
 }
 
 func readRustDeskID() string {
-	const rdExe = `C:\Program Files\RustDesk\rustdesk.exe`
-	if _, err := os.Stat(rdExe); err != nil {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, rdExe, "--get-id")
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(out.String())
+	return rustdesk.ReadPeerID()
 }

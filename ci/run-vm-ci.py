@@ -64,7 +64,7 @@ TIERS: dict[str, list[str]] = {
     ],
 }
 
-DEFAULT_APPS = "7zip,notepadplusplus,rustdesk"
+DEFAULT_APPS = "7zip,notepadplusplus"
 
 
 def log(msg: str) -> None:
@@ -181,13 +181,31 @@ def run_stage0(skip_build: bool, skip_security: bool, run_unit_tests: bool) -> N
         # Mirror embedded Windows agent to bin/rmm-agent.exe too
         run_cmd(["make", "build-agent-windows"])
     if run_unit_tests:
-        run_cmd(["go", "test", "./internal/server/api/...", "./pkg/...", "./internal/server/auth/...", "./internal/server/admx/...", "./internal/server/ad/...", "./internal/server/bitlocker/...", "./internal/server/localusers/...", "./internal/server/agentbin/..."])
+        run_cmd(["go", "test", "./internal/server/api/...", "./internal/server/rustdesk/...", "./internal/agent/rustdesk/...", "./pkg/...", "./internal/server/auth/...", "./internal/server/admx/...", "./internal/server/ad/...", "./internal/server/bitlocker/...", "./internal/server/localusers/...", "./internal/server/agentbin/..."])
 
 
 def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str], str, str, str]:
     log("=== Stage 1: Starting Isolated Local CI Stack (project: rmmci) ===")
-    run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "down", "-v"], check=False, capture=True)
-    run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "up", "-d", "--wait"])
+    host_lan_ip = detect_host_lan_ip()
+    rd_dir = (run_dir / "rustdesk-server").resolve()
+    rd_dir.mkdir(parents=True, exist_ok=True)
+    compose_env = os.environ.copy()
+    compose_env["RMM_CI_PUBLIC_HOST"] = host_lan_ip
+    compose_env["RMM_CI_RUSTDESK_DIR"] = str(rd_dir)
+
+    run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "down", "-v"], check=False, capture=True, env=compose_env)
+    run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "up", "-d", "--wait"], env=compose_env)
+
+    rd_pub_file = rd_dir / "id_ed25519.pub"
+    rd_deadline = time.time() + 20
+    while time.time() < rd_deadline:
+        if rd_pub_file.exists() and rd_pub_file.read_text(encoding="utf-8").strip():
+            break
+        time.sleep(0.5)
+    if rd_pub_file.exists():
+        log(f"Self-hosted RustDesk hbbs keypair ready: {rd_pub_file.read_text(encoding='utf-8').strip()[:18]}...")
+    else:
+        log("WARNING: RustDesk hbbs id_ed25519.pub not yet visible; rmm-server will reload dynamically once created.")
 
     srv_log_path = run_dir / "rmm-server.log"
     srv_log = open(srv_log_path, "w", encoding="utf-8")
@@ -195,9 +213,9 @@ def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str
     env.update({
         "RMM_PG_DSN": CI_PG_DSN,
         "RMM_VALKEY_ADDR": CI_VALKEY_ADDR,
-        "RMM_PUBLIC_HOST": SLIRP_HOST_IP,
-        "RMM_EXTRA_SANS": "10.0.2.2,127.0.0.1,localhost",
-        "RMM_S3_ENDPOINT": f"http://{SLIRP_HOST_IP}:{CI_S3_PORT}",
+        "RMM_PUBLIC_HOST": host_lan_ip,
+        "RMM_EXTRA_SANS": f"{host_lan_ip},10.0.2.2,127.0.0.1,localhost",
+        "RMM_S3_ENDPOINT": f"http://{host_lan_ip}:{CI_S3_PORT}",
         "RMM_S3_ACCESS_KEY": CI_S3_ACCESS_KEY,
         "RMM_S3_SECRET_KEY": CI_S3_SECRET_KEY,
         "RMM_S3_BUCKET": CI_S3_BUCKET,
@@ -205,16 +223,10 @@ def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str
         "RMM_ADMIN_LISTEN": f"127.0.0.1:{CI_ADMIN_PORT}",
         "RMM_ADMIN_EMAIL": "ci-admin@rmm.local",
         "RMM_ADMIN_PASSWORD": admin_pass,
+        "RMM_RUSTDESK_HOST": host_lan_ip,
+        "RMM_RUSTDESK_KEY_FILE": str(rd_pub_file),
     })
-
-    # Note: host rmm-server connects to SeaweedFS via 127.0.0.1, while presigned URLs need 10.0.2.2.
-    # On Linux, 10.0.2.2 is only routable inside QEMU SLIRP, NOT from the Linux host itself!
-    # Detect host primary LAN IP so BOTH Linux host AND SLIRP Windows guests reach the same IP!
-    host_lan_ip = detect_host_lan_ip()
-    env["RMM_PUBLIC_HOST"] = host_lan_ip
-    env["RMM_S3_ENDPOINT"] = f"http://{host_lan_ip}:{CI_S3_PORT}"
-    env["RMM_EXTRA_SANS"] = f"{host_lan_ip},10.0.2.2,127.0.0.1,localhost"
-    log(f"Using shared host/guest endpoint IP: {host_lan_ip} (agent :{CI_AGENT_PORT}, S3 :{CI_S3_PORT})")
+    log(f"Using shared host/guest endpoint IP: {host_lan_ip} (agent :{CI_AGENT_PORT}, S3 :{CI_S3_PORT}, RustDesk hbbs :21116)")
 
     proc = subprocess.Popen(
         [str(ROOT / "bin/rmm-server")],
@@ -306,18 +318,25 @@ def detect_host_lan_ip() -> str:
     return "127.0.0.1"
 
 
-def start_bootstrap_http_server(agent_exe: Path) -> http.server.ThreadingHTTPServer:
-    """Serve only the freshly compiled rmm-agent.exe over plain HTTP for PowerShell 5.1 bootstrap."""
-    data = agent_exe.read_bytes()
+def start_bootstrap_http_server(agent_exe: Path, agent_msi: Path | None = None) -> http.server.ThreadingHTTPServer:
+    """Serve freshly compiled rmm-agent.exe (and optional WiX MSI) over plain HTTP for PowerShell 5.1 bootstrap."""
+    exe_data = agent_exe.read_bytes()
+    msi_data = agent_msi.read_bytes() if (agent_msi and agent_msi.exists()) else None
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/rmm-agent.exe":
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
-                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Length", str(len(exe_data)))
                 self.end_headers()
-                self.wfile.write(data)
+                self.wfile.write(exe_data)
+            elif self.path == "/rmm-agent-windows-amd64.msi" and msi_data is not None:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(msi_data)))
+                self.end_headers()
+                self.wfile.write(msi_data)
             else:
                 self.send_error(404)
 
@@ -360,6 +379,7 @@ def test_single_vm(
     app_slugs: list[str],
     verify_rustdesk: bool,
     reuse_running: bool,
+    use_msi: bool,
     run_dir: Path,
 ) -> dict:
     slug = vm.lower().replace(" ", "-")
@@ -400,21 +420,49 @@ def test_single_vm(
         qga_write_file(vm, r"C:\Windows\Temp\rmm-ci-token.txt", enroll_token.encode("utf-8"))
 
         server_url = f"https://{host_ip}:{CI_AGENT_PORT}"
-        bootstrap_dl = f"http://{host_ip}:{CI_BOOTSTRAP_HTTP_PORT}/rmm-agent.exe"
-        bootstrap_ps = (
-            "$ErrorActionPreference = 'Stop'\n"
-            "$ProgressPreference = 'SilentlyContinue'\n"
-            "Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force\n"
-            f"$dl = '{bootstrap_dl}'\n"
-            "$exe = 'C:\\Windows\\Temp\\rmm-agent.exe'\n"
-            "Invoke-WebRequest -Uri $dl -OutFile $exe -UseBasicParsing\n"
-            "$tokFile = 'C:\\Windows\\Temp\\rmm-ci-token.txt'\n"
-            "$env:RMM_CI_ENROLL_TOKEN = (Get-Content -Path $tokFile -Raw).Trim()\n"
-            "Remove-Item -Path $tokFile -Force -ErrorAction SilentlyContinue\n"
-            f"& 'C:\\Windows\\Temp\\agent-smoke.ps1' -ServerUrl '{server_url}' -AgentExe $exe -StateDir 'C:\\RMMAgentCI' -KeepInstalled\n"
-        )
-        log(f"[{vm}] Downloading agent binary & enrolling against {server_url}...")
-        rc, out = vmexec_ps(vm, bootstrap_ps, timeout_s=180)
+        if use_msi:
+            msi_dl = f"http://{host_ip}:{CI_BOOTSTRAP_HTTP_PORT}/rmm-agent-windows-amd64.msi"
+            bootstrap_ps = (
+                "$ErrorActionPreference = 'Stop'\n"
+                "$ProgressPreference = 'SilentlyContinue'\n"
+                f"$dl = '{msi_dl}'\n"
+                "$msi = 'C:\\Windows\\Temp\\rmm-agent-windows-amd64.msi'\n"
+                "$msiLog = 'C:\\Windows\\Temp\\rmm-agent-msi.log'\n"
+                "Invoke-WebRequest -Uri $dl -OutFile $msi -UseBasicParsing\n"
+                "$tokFile = 'C:\\Windows\\Temp\\rmm-ci-token.txt'\n"
+                "$tok = (Get-Content -Path $tokFile -Raw).Trim()\n"
+                "Remove-Item -Path $tokFile -Force -ErrorAction SilentlyContinue\n"
+                f"$args = @('/i', $msi, '/qn', '/norestart', '/l*v', $msiLog, \"SERVER={server_url}\", \"TOKEN=$tok\", 'STATE_DIR=C:\\RMMAgentCI', 'WITH_RUSTDESK=1')\n"
+                "$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -Wait -PassThru\n"
+                "Write-Output ('MSI_INSTALL_EXIT=' + $p.ExitCode)\n"
+                "if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {\n"
+                "  if (Test-Path $msiLog) { Get-Content $msiLog -Tail 80 }\n"
+                "  exit $p.ExitCode\n"
+                "}\n"
+                "$svc = Get-Service RMMAgent -ErrorAction SilentlyContinue\n"
+                "$st = Get-Content 'C:\\RMMAgentCI\\state.json' -Raw | ConvertFrom-Json\n"
+                "$tpm = $false; try { $tpm = [bool](Get-Tpm).TpmPresent } catch {}\n"
+                "$res = [ordered]@{ host=$env:COMPUTERNAME; installer='wix-msi'; service=$(if($svc){[string]$svc.Status}else{'missing'}); agent_id=$st.agent_id; org_id=$st.org_id; tpm_present=$tpm; exe_installed=(Test-Path 'C:\\Program Files\\RMMAgent\\rmm-agent.exe'); rd_msi_staged=(Test-Path 'C:\\Program Files\\RMMAgent\\rustdesk-bundle.msi') }\n"
+                "Write-Output ('RMM_CI_RESULT=' + ($res | ConvertTo-Json -Compress))\n"
+                "if (-not $svc -or $svc.Status -ne 'Running') { exit 2 }\n"
+            )
+            log(f"[{vm}] Downloading WiX MSI and running silent msiexec /i against {server_url}...")
+        else:
+            bootstrap_dl = f"http://{host_ip}:{CI_BOOTSTRAP_HTTP_PORT}/rmm-agent.exe"
+            bootstrap_ps = (
+                "$ErrorActionPreference = 'Stop'\n"
+                "$ProgressPreference = 'SilentlyContinue'\n"
+                "Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force\n"
+                f"$dl = '{bootstrap_dl}'\n"
+                "$exe = 'C:\\Windows\\Temp\\rmm-agent.exe'\n"
+                "Invoke-WebRequest -Uri $dl -OutFile $exe -UseBasicParsing\n"
+                "$tokFile = 'C:\\Windows\\Temp\\rmm-ci-token.txt'\n"
+                "$env:RMM_CI_ENROLL_TOKEN = (Get-Content -Path $tokFile -Raw).Trim()\n"
+                "Remove-Item -Path $tokFile -Force -ErrorAction SilentlyContinue\n"
+                f"& 'C:\\Windows\\Temp\\agent-smoke.ps1' -ServerUrl '{server_url}' -AgentExe $exe -StateDir 'C:\\RMMAgentCI' -KeepInstalled\n"
+            )
+            log(f"[{vm}] Downloading agent binary, enrolling, and installing service + bundled RustDesk against {server_url}...")
+        rc, out = vmexec_ps(vm, bootstrap_ps, timeout_s=240)
         (vm_dir / "bootstrap.log").write_text(out, encoding="utf-8")
 
         agent_id = ""
@@ -466,7 +514,26 @@ def test_single_vm(
             result["checks"] = rep.get("checks", [])
 
         if smoke_proc.returncode == 0:
-            result["status"] = "pass"
+            if use_msi:
+                log(f"[{vm}] Verifying clean WiX MSI uninstall (msiexec /x)...")
+                uninst_ps = (
+                    "$msi = 'C:\\Windows\\Temp\\rmm-agent-windows-amd64.msi'\n"
+                    "$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', $msi, '/qn', '/norestart') -Wait -PassThru\n"
+                    "$svc = Get-Service RMMAgent -ErrorAction SilentlyContinue\n"
+                    "$exe = Test-Path 'C:\\Program Files\\RMMAgent\\rmm-agent.exe'\n"
+                    "Write-Output ('MSI_UNINSTALL_EXIT=' + $p.ExitCode + ';SVC_GONE=' + (-not [bool]$svc) + ';EXE_GONE=' + (-not $exe))\n"
+                    "if ($p.ExitCode -ne 0 -or $svc -or $exe) { exit 1 }\n"
+                )
+                urc, uout = vmexec_ps(vm, uninst_ps, timeout_s=90)
+                (vm_dir / "msi-uninstall.log").write_text(uout, encoding="utf-8")
+                if urc != 0:
+                    result["status"] = "fail"
+                    result["error"] = f"MSI uninstall check failed (rc={urc}): {uout.strip()}"
+                else:
+                    log(f"[{vm}] PASS  msi.uninstall - {uout.strip().splitlines()[-1]}")
+                    result["status"] = "pass"
+            else:
+                result["status"] = "pass"
         else:
             # Collect agent log forensics before tearing down VM
             _, alog = vmexec_ps(
@@ -506,6 +573,7 @@ def main() -> int:
     ap.add_argument("--apps", default=DEFAULT_APPS, help=f"Comma-separated built-in app slugs to deploy (default: {DEFAULT_APPS})")
     ap.add_argument("--no-rustdesk-verify", action="store_true", help="Skip RustDesk service + JIT OTP verification")
     ap.add_argument("--reuse-running", action="store_true", help="Reuse already-running ephemeral VMs instead of power-cycling them")
+    ap.add_argument("--use-msi", action="store_true", help="Install agent via WiX MSI (msiexec /i) instead of raw rmm-agent.exe")
     ap.add_argument("--skip-build", action="store_true", help="Skip building web/ and Go binaries")
     ap.add_argument("--skip-security", action="store_true", help="Skip Stage 0 local security scan")
     ap.add_argument("--unit-tests", action="store_true", help="Run Go unit tests in Stage 0")
@@ -513,7 +581,7 @@ def main() -> int:
 
     vms = [v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier]
     app_slugs = [s.strip() for s in args.apps.split(",") if s.strip()]
-    verify_rustdesk = (not args.no_rustdesk_verify) and ("rustdesk" in [s.lower() for s in app_slugs])
+    verify_rustdesk = not args.no_rustdesk_verify
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_dir = ROOT / "ci/artifacts" / run_id
@@ -536,7 +604,12 @@ def main() -> int:
             agent_exe = ROOT / "bin/rmm-agent.exe"
         if not agent_exe.exists():
             raise RuntimeError("Windows agent binary not found; run without --skip-build")
-        boot_http = start_bootstrap_http_server(agent_exe)
+        agent_msi = ROOT / "bin/rmm-agent-windows-amd64.msi"
+        if not agent_msi.exists():
+            agent_msi = ROOT / "internal/server/agentbin/assets/rmm-agent-windows-amd64.msi"
+        if args.use_msi and not agent_msi.exists():
+            raise RuntimeError("WiX MSI not found; run scripts/build-msi.sh first")
+        boot_http = start_bootstrap_http_server(agent_exe, agent_msi if agent_msi.exists() else None)
 
         admin_pass = secrets.token_urlsafe(18)
         srv_proc, host_ip, session_tok, enroll_token = start_ci_stack(run_dir, admin_pass)
@@ -557,6 +630,7 @@ def main() -> int:
                 app_slugs=app_slugs,
                 verify_rustdesk=verify_rustdesk,
                 reuse_running=args.reuse_running,
+                use_msi=args.use_msi,
                 run_dir=run_dir,
             )
             results.append(r)

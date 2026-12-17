@@ -12,6 +12,7 @@ import (
 
 	"github.com/ivan/rmm/internal/agent/client"
 	"github.com/ivan/rmm/internal/agent/config"
+	"github.com/ivan/rmm/internal/agent/rustdesk"
 	"github.com/ivan/rmm/internal/agent/service"
 	"github.com/ivan/rmm/internal/agent/updater"
 )
@@ -36,6 +37,7 @@ func main() {
 		token := fs.String("token", "", "Bootstrap enrollment token (rmm_tok_...)")
 		caFile := fs.String("ca", "", "Optional path to Root CA PEM file")
 		dir := fs.String("dir", "", "Agent state directory (default C:\\ProgramData\\RMMAgent)")
+		noRustDesk := fs.Bool("no-rustdesk", false, "Disable automatic bundled RustDesk installation on service startup")
 		_ = fs.Parse(args)
 
 		if *serverURL == "" || *token == "" {
@@ -48,8 +50,21 @@ func main() {
 			fmt.Fprintf(os.Stderr, "enrollment failed: %v\n", err)
 			os.Exit(1)
 		}
+		if *noRustDesk {
+			st.RustDeskDisabled = true
+			if certPEM, err1 := os.ReadFile(paths.CertFile); err1 == nil {
+				if keyPEM, err2 := os.ReadFile(paths.KeyFile); err2 == nil {
+					if caPEM, err3 := os.ReadFile(paths.CAFile); err3 == nil {
+						_ = config.SaveState(paths, st, certPEM, keyPEM, caPEM)
+					}
+				}
+			}
+		}
 		fmt.Printf("Enrolled successfully!\n  Agent ID: %s\n  Org ID:   %s\n  WS URL:   %s\n  State:    %s\n",
 			st.AgentID, st.OrgID, st.AgentWSURL, paths.StateFile)
+		if st.RustDeskHost != "" || st.RustDeskInstallerURL != "" {
+			fmt.Printf("  RustDesk: host=%s installer=%s\n", st.RustDeskHost, st.RustDeskInstallerURL)
+		}
 
 	case "run":
 		runAgent(args)
@@ -57,12 +72,51 @@ func main() {
 	case "install":
 		fs := flag.NewFlagSet("install", flag.ExitOnError)
 		dir := fs.String("dir", "", "Optional custom state directory")
+		withRustDesk := fs.Bool("with-rustdesk", true, "Automatically install and configure bundled RustDesk if enrolled")
+		requireRustDesk := fs.Bool("require-rustdesk", false, "Fail installation if bundled RustDesk setup fails")
 		_ = fs.Parse(args)
 		if err := service.Install(*dir); err != nil {
 			fmt.Fprintf(os.Stderr, "install failed: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println("Windows Service 'RMMAgent' installed successfully.")
+		if *withRustDesk {
+			paths := config.ResolvePaths(*dir)
+			if st, err := config.LoadState(paths); err == nil && (st.RustDeskInstallerURL != "" || st.RustDeskConfig != "") {
+				res, err := rustdesk.EnsureInstalledAndConfigured(context.Background(), st, paths, func(format string, a ...any) {
+					fmt.Printf("[rustdesk] "+format+"\n", a...)
+				})
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "warning: bundled RustDesk setup failed: %v\n", err)
+					if *requireRustDesk {
+						os.Exit(1)
+					}
+				} else if res != nil {
+					fmt.Printf("RustDesk ready: exe=%s service=%s sidecar=%v configured=%v peer_id=%s\n",
+						res.ExePath, res.ServiceName, res.Sidecar, res.Configured, res.PeerID)
+				}
+			}
+		}
+
+	case "install-rustdesk":
+		fs := flag.NewFlagSet("install-rustdesk", flag.ExitOnError)
+		dir := fs.String("dir", "", "Agent state directory")
+		_ = fs.Parse(args)
+		paths := config.ResolvePaths(*dir)
+		st, err := config.LoadState(paths)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "load enrolled state failed (%s): %v\n", paths.StateFile, err)
+			os.Exit(1)
+		}
+		res, err := rustdesk.EnsureInstalledAndConfigured(context.Background(), st, paths, func(format string, a ...any) {
+			fmt.Printf("[rustdesk] "+format+"\n", a...)
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "install-rustdesk failed: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("RustDesk ready: exe=%s service=%s sidecar=%v configured=%v peer_id=%s\n",
+			res.ExePath, res.ServiceName, res.Sidecar, res.Configured, res.PeerID)
 
 	case "uninstall":
 		if err := service.Uninstall(); err != nil {
@@ -163,7 +217,8 @@ func printUsage() {
 Commands:
   enroll      Enroll endpoint with bootstrap token and obtain mTLS identity
   run         Run agent in foreground (or invoked by Windows SCM)
-  install     Install RMMAgent as an auto-start LocalSystem Windows Service
+  install           Install RMMAgent as an auto-start LocalSystem Windows Service (and bundled RustDesk)
+  install-rustdesk  Download, install, and configure bundled RustDesk from the enrolled control plane
   start       Start the RMMAgent Windows Service
   stop        Stop the RMMAgent Windows Service
   uninstall   Stop and remove the RMMAgent Windows Service`)

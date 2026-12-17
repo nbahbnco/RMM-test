@@ -21,6 +21,7 @@ import (
 	"github.com/ivan/rmm/internal/server/catalog"
 	"github.com/ivan/rmm/internal/server/db"
 	"github.com/ivan/rmm/internal/server/hub"
+	"github.com/ivan/rmm/internal/server/rustdesk"
 	"github.com/ivan/rmm/internal/server/storage"
 	"github.com/ivan/rmm/internal/server/valkey"
 	"github.com/ivan/rmm/pkg/pki"
@@ -39,7 +40,13 @@ type Server struct {
 	oidc       *auth.OIDCClient
 	defaultOrg string
 	agentWSURL string
+	rustdesk   *rustdesk.Manager
 	logger     *slog.Logger
+}
+
+// SetRustDesk attaches the self-hosted RustDesk relay & bundled installer manager.
+func (s *Server) SetRustDesk(m *rustdesk.Manager) {
+	s.rustdesk = m
 }
 
 func New(
@@ -70,6 +77,8 @@ func (s *Server) AgentMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/ca.pem", s.handleGetCA)
 	mux.HandleFunc("GET /api/v1/agent-binary/{os}/{arch}", s.handleDownloadBuiltinAgentBinary)
+	mux.HandleFunc("GET /api/v1/agent-installer/windows/amd64", s.handleDownloadAgentMSI)
+	mux.HandleFunc("GET /api/v1/rustdesk/installer/windows/amd64", s.handleDownloadRustDeskInstaller)
 	mux.HandleFunc("POST /api/v1/enroll", s.handleEnroll)
 	mux.HandleFunc("GET /agent/ws", s.hub.ServeAgentWS)
 	return mux
@@ -127,6 +136,9 @@ func (s *Server) AdminMux() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/agent-releases/builtin", s.handleGetBuiltinAgentReleases)
 	mux.HandleFunc("GET /api/v1/agent-binary/{os}/{arch}", s.handleDownloadBuiltinAgentBinary)
+	mux.HandleFunc("GET /api/v1/agent-installer/windows/amd64", s.handleDownloadAgentMSI)
+	mux.HandleFunc("GET /api/v1/rustdesk/config", s.handleGetRustDeskConfig)
+	mux.HandleFunc("GET /api/v1/rustdesk/installer/windows/amd64", s.handleDownloadRustDeskInstaller)
 	mux.HandleFunc("GET /api/v1/agent-updates/deployments", s.handleListAgentUpdateDeployments)
 	mux.HandleFunc("POST /api/v1/agent-updates/deploy", s.handleDeployAgentUpdate)
 	mux.HandleFunc("POST /api/v1/agent-updates/deployments/{id}/retry", s.handleRetryAgentUpdateDeployment)
@@ -336,14 +348,27 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	})
 	s.logger.Info("enrolled new endpoint", "agent_id", agentID, "org_id", orgID, "hostname", req.Hostname, "os", req.OSVersion)
 
-	writeJSON(w, http.StatusOK, protocol.EnrollResponse{
+	resp := protocol.EnrollResponse{
 		AgentID:             agentID,
 		OrgID:               orgID,
 		ClientCertPEM:       string(certPEM),
 		CACertPEM:           string(s.pki.CACertPEM),
 		ScriptSignPubKeyHex: s.pki.ScriptPubKeyHex,
 		AgentWSURL:          s.agentWSURL,
-	})
+	}
+	if s.rustdesk != nil {
+		rdCfg := s.rustdesk.Config()
+		if rdCfg.Enabled {
+			resp.RustDeskHost = rdCfg.Host
+			resp.RustDeskRelay = rdCfg.Relay
+			resp.RustDeskKey = rdCfg.Key
+			resp.RustDeskConfig = rdCfg.ConfigString
+		}
+		if rdCfg.InstallerAvailable {
+			resp.RustDeskInstallerURL = rdCfg.InstallerURL
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleListTokens(w http.ResponseWriter, r *http.Request) {
@@ -1158,6 +1183,32 @@ func (s *Server) handleStreamJob(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) handleGetRustDeskConfig(w http.ResponseWriter, r *http.Request) {
+	if s.rustdesk == nil {
+		writeJSON(w, http.StatusOK, rustdesk.Config{})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.rustdesk.Config())
+}
+
+func (s *Server) handleDownloadRustDeskInstaller(w http.ResponseWriter, r *http.Request) {
+	inst, ok := agentbin.GetRustDeskInstaller()
+	if !ok {
+		writeErr(w, http.StatusNotFound, "bundled RustDesk Windows installer is not staged in this server build")
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, inst.Filename))
+	w.Header().Set("X-RustDesk-SHA256", inst.SHA256)
+	w.Header().Set("X-RustDesk-Sidecar", strconv.FormatBool(inst.Sidecar))
+	w.Header().Set("Content-Length", strconv.FormatInt(inst.SizeBytes, 10))
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(inst.Data)
+}
+
 func (s *Server) handleRustDeskJIT(w http.ResponseWriter, r *http.Request) {
 	ag, err := s.store.GetAgent(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -1168,21 +1219,47 @@ func (s *Server) handleRustDeskJIT(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(otpBytes)
 	otp := hex.EncodeToString(otpBytes)
 
+	var rdCfg rustdesk.Config
+	if s.rustdesk != nil {
+		rdCfg = s.rustdesk.Config()
+	}
+
 	psBody := `
-$rd = "C:\Program Files\RustDesk\rustdesk.exe"
-if (-not (Test-Path $rd)) { Write-Error "RustDesk is not installed on this endpoint"; exit 1 }
-Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue
+$candidates = @(
+  @{ Exe = "C:\Program Files\RMMRustDesk\rmm-rustdesk.exe"; Svc = "RMMRustDesk" },
+  @{ Exe = "C:\Program Files\RMMRustDesk\RMMRustDesk.exe";  Svc = "RMMRustDesk" },
+  @{ Exe = "C:\Program Files\RustDesk\rustdesk.exe";        Svc = "RustDesk" }
+)
+$chosen = $null
+foreach ($c in $candidates) {
+  if (Test-Path $c.Exe) { $chosen = $c; break }
+}
+if (-not $chosen) { Write-Error "RustDesk is not installed on this endpoint"; exit 1 }
+$rd = $chosen.Exe
+$svcName = $chosen.Svc
+if ($env:RMM_RD_CFG) {
+  & $rd --config $env:RMM_RD_CFG | Out-Null
+}
+Start-Service -Name $svcName -ErrorAction SilentlyContinue
 & $rd --password $env:RMM_RD_OTP | Out-Null
 $peerId = (& $rd --get-id 2>$null | Out-String).Trim()
 if (-not $peerId) { Write-Error "RustDesk did not return a Peer ID (desktop session required)"; exit 1 }
+Write-Output "RUSTDESK_SVC=$svcName"
 Write-Output "RUSTDESK_ID=$peerId"
 `
+	liveEnv := map[string]string{"RMM_RD_OTP": otp}
+	safeEnv := map[string]string{"RMM_RD_OTP": "***REDACTED***"}
+	if rdCfg.ConfigString != "" {
+		liveEnv["RMM_RD_CFG"] = rdCfg.ConfigString
+		safeEnv["RMM_RD_CFG"] = rdCfg.ConfigString
+	}
+
 	sp := protocol.ScriptJobPayload{
 		Name:           "RustDesk JIT Ephemeral Session",
 		Shell:          "powershell",
 		RunAs:          "system",
 		Body:           psBody,
-		Env:            map[string]string{"RMM_RD_OTP": otp},
+		Env:            liveEnv,
 		TimeoutSeconds: 30,
 		SignatureHex:   pki.SignScript(s.pki.ScriptPrivKey, "powershell", psBody),
 	}
@@ -1193,31 +1270,47 @@ Write-Output "RUSTDESK_ID=$peerId"
 		IssuedAt: time.Now().UTC(),
 		Script:   &sp,
 	}
-	raw, _ := json.Marshal(disp)
+	liveRaw, _ := json.Marshal(disp)
+
+	safeDisp := disp
+	safeScript := sp
+	safeScript.Env = safeEnv
+	safeDisp.Script = &safeScript
+	safeRaw, _ := json.Marshal(safeDisp)
+
 	j := db.Job{
 		ID:      jobID,
 		OrgID:   ag.OrgID,
 		AgentID: ag.ID,
 		Kind:    string(protocol.JobKindScript),
 		Summary: "RustDesk JIT Password Rotation",
-		Payload: raw,
+		Payload: safeRaw,
 	}
 	if err := s.store.CreateJob(r.Context(), &j); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	_, _ = s.hub.DispatchJob(r.Context(), &j)
-	s.store.WriteAudit(r.Context(), ag.OrgID, s.actorFromReq(r), "agent.rustdesk_jit", "agent", ag.ID, map[string]any{"job_id": jobID})
+	dispatchJob := j
+	dispatchJob.Payload = liveRaw
+	_, _ = s.hub.DispatchJob(r.Context(), &dispatchJob)
+	s.store.WriteAudit(r.Context(), ag.OrgID, s.actorFromReq(r), "agent.rustdesk_jit", "agent", ag.ID, map[string]any{
+		"job_id":        jobID,
+		"relay_enabled": rdCfg.Enabled,
+		"relay_host":    rdCfg.Host,
+	})
 
-	uri := ""
-	if ag.RustDeskID != "" {
-		uri = "rustdesk://" + ag.RustDeskID
-	}
+	launchURI := rustdesk.BuildDirectLaunchURI(ag.RustDeskID, rdCfg.Host, rdCfg.Key, otp)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"job_id":        jobID,
 		"ephemeral_otp": otp,
 		"rustdesk_id":   ag.RustDeskID,
-		"launch_uri":    uri,
+		"launch_uri":    launchURI,
+		"server_host":   rdCfg.Host,
+		"server_relay":  rdCfg.Relay,
+		"server_key":    rdCfg.Key,
+		"config_string": rdCfg.ConfigString,
+		"config_uri":    rdCfg.ConfigURI,
+		"cli_command":   rustdesk.BuildCLICommand(ag.RustDeskID, otp),
 	})
 }
 

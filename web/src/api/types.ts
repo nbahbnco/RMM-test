@@ -180,7 +180,9 @@ export interface BuiltinAgentRelease {
 
 export interface BuiltinAgentMeta {
   server_version: string;
+  enroll_url?: string;
   releases: BuiltinAgentRelease[];
+  msi?: BuiltinAgentRelease;
 }
 
 export interface ProcessInfo {
@@ -215,6 +217,26 @@ export interface RustDeskJITResponse {
   ephemeral_otp: string;
   rustdesk_id: string;
   launch_uri?: string;
+  server_host?: string;
+  server_relay?: string;
+  server_key?: string;
+  config_string?: string;
+  config_uri?: string;
+  cli_command?: string;
+}
+
+export interface RustDeskRelayConfig {
+  enabled: boolean;
+  host?: string;
+  relay?: string;
+  key?: string;
+  config_string?: string;
+  config_uri?: string;
+  installer_available?: boolean;
+  installer_filename?: string;
+  installer_sha256?: string;
+  installer_sidecar?: boolean;
+  installer_url?: string;
 }
 
 export interface DispatchScriptResponse {

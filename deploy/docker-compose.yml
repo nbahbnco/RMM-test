@@ -61,6 +61,34 @@ services:
       retries: 15
       start_period: 5s
 
+  rustdesk-hbbs:
+    # RustDesk OSS ID/Rendezvous Server 1.1.16 (pinned digest, mandatory keypair -k _)
+    image: rustdesk/rustdesk-server@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
+    container_name: rmm-rustdesk-hbbs
+    restart: unless-stopped
+    command: ["hbbs", "-r", "${RMM_RUSTDESK_HOST:-${RMM_PUBLIC_HOST:-192.168.100.187}}:21117", "-k", "_"]
+    ports:
+      - "0.0.0.0:21115:21115"
+      - "0.0.0.0:21116:21116"
+      - "0.0.0.0:21116:21116/udp"
+      - "0.0.0.0:21118:21118"
+    volumes:
+      - rmm_rustdesk:/root
+    depends_on:
+      - rustdesk-hbbr
+
+  rustdesk-hbbr:
+    # RustDesk OSS Relay Server 1.1.16 (pinned digest, mandatory keypair -k _)
+    image: rustdesk/rustdesk-server@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
+    container_name: rmm-rustdesk-hbbr
+    restart: unless-stopped
+    command: ["hbbr", "-k", "_"]
+    ports:
+      - "0.0.0.0:21117:21117"
+      - "0.0.0.0:21119:21119"
+    volumes:
+      - rmm_rustdesk:/root
+
   rmm-server:
     build:
       context: ..
@@ -77,16 +105,24 @@ services:
       seaweedfs:
         condition: service_healthy
         restart: true
+      rustdesk-hbbs:
+        condition: service_started
+      rustdesk-hbbr:
+        condition: service_started
     environment:
       RMM_PG_DSN: "postgres://rmm:rmm_dev_password@postgres:5432/rmm?sslmode=disable"
       RMM_VALKEY_ADDR: "valkey:6379"
-      RMM_PUBLIC_HOST: "${RMM_PUBLIC_HOST:-192.168.100.100}"
-      RMM_S3_ENDPOINT: "http://${RMM_PUBLIC_HOST:-192.168.100.100}:18333"
+      RMM_PUBLIC_HOST: "${RMM_PUBLIC_HOST:-192.168.100.187}"
+      RMM_S3_ENDPOINT: "http://${RMM_PUBLIC_HOST:-192.168.100.187}:18333"
       RMM_S3_ACCESS_KEY: "rmm-access-key"
       RMM_S3_SECRET_KEY: "rmm-secret-key-change-in-prod"
       RMM_S3_BUCKET: "rmm-artifacts"
       RMM_AGENT_LISTEN: "0.0.0.0:8443"
       RMM_ADMIN_LISTEN: "0.0.0.0:8090"
+      RMM_RUSTDESK_HOST: "${RMM_RUSTDESK_HOST:-${RMM_PUBLIC_HOST:-192.168.100.187}}"
+      RMM_RUSTDESK_KEY_FILE: "/etc/rustdesk-server/id_ed25519.pub"
+    volumes:
+      - rmm_rustdesk:/etc/rustdesk-server:ro
     ports:
       - "0.0.0.0:8443:8443"
       - "0.0.0.0:8090:8090"
@@ -101,3 +137,4 @@ volumes:
   rmm_pgdata:
   rmm_valkey:
   rmm_seaweed:
+  rmm_rustdesk:

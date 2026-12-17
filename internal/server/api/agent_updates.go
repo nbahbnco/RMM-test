@@ -122,12 +122,44 @@ func (s *Server) handleGetBuiltinAgentReleases(w http.ResponseWriter, r *http.Re
 		releases = append(releases, view)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"server_version": agentbin.Version,
 		"enroll_url":     s.enrollBaseURL(),
 		"available":      len(releases) > 0,
 		"releases":       releases,
-	})
+	}
+	if msi, ok := agentbin.GetAgentMSI(); ok {
+		resp["msi"] = BuiltinAgentReleaseView{
+			Version:     msi.Version,
+			OS:          msi.OS,
+			Arch:        msi.Arch,
+			Filename:    msi.Filename,
+			SHA256:      msi.SHA256,
+			SizeBytes:   msi.SizeBytes,
+			Source:      msi.Source,
+			DownloadURL: agentbin.AgentMSIDownloadPath(),
+			Ready:       true,
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleDownloadAgentMSI(w http.ResponseWriter, r *http.Request) {
+	msi, ok := agentbin.GetAgentMSI()
+	if !ok {
+		writeErr(w, http.StatusNotFound, "WiX Windows agent MSI is not staged in this server build (run scripts/build-msi.sh)")
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", msi.Filename))
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", msi.SizeBytes))
+	w.Header().Set("X-RMM-Agent-Version", msi.Version)
+	w.Header().Set("X-RMM-Agent-SHA256", msi.SHA256)
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(msi.Data)
 }
 
 func (s *Server) handleDownloadBuiltinAgentBinary(w http.ResponseWriter, r *http.Request) {

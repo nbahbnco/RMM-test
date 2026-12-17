@@ -49,14 +49,20 @@ type EnrollRequest struct {
 	RustDeskID string `json:"rustdesk_id,omitempty"`
 }
 
-// EnrollResponse returns the issued mTLS client certificate, CA chain, and pinned Ed25519 script verification key.
+// EnrollResponse returns the issued mTLS client certificate, CA chain, pinned Ed25519 script verification key,
+// and optional self-hosted RustDesk relay configuration + bundled installer path.
 type EnrollResponse struct {
-	AgentID             string `json:"agent_id"`
-	OrgID               string `json:"org_id"`
-	ClientCertPEM       string `json:"client_cert_pem"`
-	CACertPEM           string `json:"ca_cert_pem"`
-	ScriptSignPubKeyHex string `json:"script_sign_pub_key_hex"`
-	AgentWSURL          string `json:"agent_ws_url"`
+	AgentID              string `json:"agent_id"`
+	OrgID                string `json:"org_id"`
+	ClientCertPEM        string `json:"client_cert_pem"`
+	CACertPEM            string `json:"ca_cert_pem"`
+	ScriptSignPubKeyHex  string `json:"script_sign_pub_key_hex"`
+	AgentWSURL           string `json:"agent_ws_url"`
+	RustDeskHost         string `json:"rustdesk_host,omitempty"`
+	RustDeskRelay        string `json:"rustdesk_relay,omitempty"`
+	RustDeskKey          string `json:"rustdesk_key,omitempty"`
+	RustDeskConfig       string `json:"rustdesk_config,omitempty"`
+	RustDeskInstallerURL string `json:"rustdesk_installer_url,omitempty"`
 }
 
 // HelloPayload is sent immediately when an agent establishes its mTLS WebSocket session.

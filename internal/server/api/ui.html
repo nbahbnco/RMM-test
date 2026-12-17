@@ -3098,11 +3098,12 @@ Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, LastBoot
               <div>
                 <strong style="font-size:13px;">RustDesk On-Demand Session Ready</strong>
                 <div class="muted" style="font-size:12px;margin-top:2px;">
-                  Peer ID: <code id="liveRDPeerID">-</code> · One-Time Password: <code id="liveRDOTP" class="text-success" style="font-weight:700;">-</code> · Job: <code id="liveRDJobID">-</code>
+                  Peer ID: <code id="liveRDPeerID">-</code> · One-Time Password: <code id="liveRDOTP" class="text-success" style="font-weight:700;">-</code> · Job: <code id="liveRDJobID">-</code><span id="liveRDRelayWrap" style="display:none;"> · Relay: <code id="liveRDRelay">-</code></span>
                 </div>
               </div>
-              <div style="display:flex;gap:8px;align-items:center;">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="secondary tiny" onclick="copyLiveRDOTP()">Copy OTP</button>
+                <a id="liveRDConfigLink" href="#" class="btn-link" style="display:none;padding:6px 10px;border-radius:var(--radius-btn);border:1px solid var(--border);text-decoration:none;font-size:12px;">Configure Client</a>
                 <a id="liveRDLaunchLink" href="#" class="btn-link" style="padding:6px 12px;border-radius:var(--radius-btn);background:var(--accent);color:var(--accent-fg);text-decoration:none;font-size:12px;font-weight:600;">Open rustdesk://</a>
                 <button type="button" class="secondary tiny" onclick="document.getElementById('liveRustDeskPanel').style.display='none'">Dismiss</button>
               </div>
@@ -9880,6 +9881,20 @@ Get-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Pol
         document.getElementById('liveRDPeerID').textContent = data.rustdesk_id || '(check job output)';
         document.getElementById('liveRDOTP').textContent = liveLastRDOTP;
         document.getElementById('liveRDJobID').textContent = (data.job_id || '').slice(0, 8);
+        const relayWrap = document.getElementById('liveRDRelayWrap');
+        if (data.server_host) {
+          document.getElementById('liveRDRelay').textContent = data.server_host;
+          relayWrap.style.display = '';
+        } else {
+          relayWrap.style.display = 'none';
+        }
+        const cfgLink = document.getElementById('liveRDConfigLink');
+        if (data.config_uri) {
+          cfgLink.href = data.config_uri;
+          cfgLink.style.display = '';
+        } else {
+          cfgLink.style.display = 'none';
+        }
         const link = document.getElementById('liveRDLaunchLink');
         if (data.launch_uri) {
           link.href = data.launch_uri;

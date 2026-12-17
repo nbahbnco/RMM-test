@@ -24,6 +24,7 @@ import (
 	"github.com/ivan/rmm/internal/agent/executor"
 	"github.com/ivan/rmm/internal/agent/installer"
 	"github.com/ivan/rmm/internal/agent/inventory"
+	"github.com/ivan/rmm/internal/agent/rustdesk"
 	"github.com/ivan/rmm/internal/agent/sysinfo"
 	"github.com/ivan/rmm/internal/agent/terminal"
 	"github.com/ivan/rmm/internal/agent/updater"
@@ -115,10 +116,16 @@ func Enroll(ctx context.Context, serverURL, token, caPath string, paths config.P
 	}
 
 	st := &config.State{
-		AgentID:             er.AgentID,
-		OrgID:               er.OrgID,
-		AgentWSURL:          er.AgentWSURL,
-		ScriptSignPubKeyHex: er.ScriptSignPubKeyHex,
+		AgentID:              er.AgentID,
+		OrgID:                er.OrgID,
+		ServerURL:            serverURL,
+		AgentWSURL:           er.AgentWSURL,
+		ScriptSignPubKeyHex:  er.ScriptSignPubKeyHex,
+		RustDeskHost:         er.RustDeskHost,
+		RustDeskRelay:        er.RustDeskRelay,
+		RustDeskKey:          er.RustDeskKey,
+		RustDeskConfig:       er.RustDeskConfig,
+		RustDeskInstallerURL: er.RustDeskInstallerURL,
 	}
 	if err := config.SaveState(paths, st, []byte(er.ClientCertPEM), keyPEM, []byte(er.CACertPEM)); err != nil {
 		return nil, fmt.Errorf("save enrolled credentials: %w", err)
@@ -147,6 +154,8 @@ type Agent struct {
 	lastInvState sync.Mutex
 
 	regMu sync.Mutex
+
+	rdEnsureOnce sync.Once
 }
 
 func NewAgent(paths config.Paths, logger *slog.Logger) (*Agent, error) {
@@ -256,6 +265,30 @@ func (a *Agent) connectAndServe(ctx context.Context) error {
 	_ = updater.RecordHealthy(a.paths.Dir, config.AgentVersion)
 	go func() { _ = updater.EnsureWatchdog("", a.paths.Dir) }()
 	a.logger.Info("connected to RMM control plane over mTLS", "agent_id", a.state.AgentID, "url", a.state.AgentWSURL)
+
+	// Ensure bundled RustDesk is installed and configured (handles post-MSI startup cleanly
+	// after Windows Installer releases its _MSIExecute mutex).
+	a.rdEnsureOnce.Do(func() {
+		if a.state.RustDeskDisabled || (a.state.RustDeskInstallerURL == "" && a.state.RustDeskConfig == "") {
+			return
+		}
+		go func() {
+			rdCtx, cancel := context.WithTimeout(ctx, 6*time.Minute)
+			defer cancel()
+			res, err := rustdesk.EnsureInstalledAndConfigured(rdCtx, a.state, a.paths, func(format string, args ...any) {
+				a.logger.Info(fmt.Sprintf("[rustdesk] "+format, args...))
+			})
+			if err != nil {
+				a.logger.Warn("background bundled RustDesk setup failed", "err", err)
+				return
+			}
+			if res != nil && res.PeerID != "" {
+				a.logger.Info("bundled RustDesk ready", "exe", res.ExePath, "service", res.ServiceName, "sidecar", res.Sidecar, "peer_id", res.PeerID)
+				uptime := uint64(time.Since(a.startedAt).Seconds())
+				_ = sendMsg(protocol.MsgAgentHeartbeat, sysinfo.CollectHeartbeat(uptime))
+			}
+		}()
+	})
 
 	sessCtx, cancelSess := context.WithCancel(ctx)
 	defer cancelSess()

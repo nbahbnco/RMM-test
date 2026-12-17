@@ -44,7 +44,7 @@ func isPublicAdminRoute(r *http.Request) bool {
 	if r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/auth/oidc/") {
 		return true
 	}
-	if r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/agent-binary/") {
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (strings.HasPrefix(p, "/api/v1/agent-binary/") || strings.HasPrefix(p, "/api/v1/agent-installer/") || strings.HasPrefix(p, "/api/v1/rustdesk/installer/")) {
 		return true
 	}
 	return false

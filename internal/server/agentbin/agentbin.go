@@ -147,3 +147,93 @@ func defaultSearchDirs() []string {
 func DownloadPath(osName, arch string) string {
 	return fmt.Sprintf("/api/v1/agent-binary/%s/%s", strings.ToLower(osName), strings.ToLower(arch))
 }
+
+// RustDeskInstaller describes a bundled RustDesk Windows MSI (either the isolated
+// RMM sidecar fork rmm-rustdesk-windows-amd64.msi or a bundled upstream MSI).
+type RustDeskInstaller struct {
+	Filename  string `json:"filename"`
+	SHA256    string `json:"sha256"`
+	SizeBytes int64  `json:"size_bytes"`
+	Source    string `json:"source"`  // "embedded" or "filesystem"
+	Sidecar   bool   `json:"sidecar"` // true when built from the isolated RMMRustDesk fork
+	Data      []byte `json:"-"`
+}
+
+var rustdeskInstallerSpecs = []struct {
+	assetName string
+	sidecar   bool
+}{
+	{assetName: "rmm-rustdesk-windows-amd64.msi", sidecar: true},
+	{assetName: "rustdesk-windows-amd64.msi", sidecar: false},
+}
+
+// GetRustDeskInstaller returns the bundled Windows RustDesk MSI if embedded or staged on disk,
+// preferring the isolated RMMRustDesk sidecar fork over a vanilla MSI.
+func GetRustDeskInstaller() (*RustDeskInstaller, bool) {
+	return getRustDeskInstallerFromDirs(defaultSearchDirs())
+}
+
+func getRustDeskInstallerFromDirs(searchDirs []string) (*RustDeskInstaller, bool) {
+	for _, spec := range rustdeskInstallerSpecs {
+		if data, err := embeddedAssets.ReadFile("assets/" + spec.assetName); err == nil && len(data) > 0 {
+			sum := sha256.Sum256(data)
+			return &RustDeskInstaller{
+				Filename:  spec.assetName,
+				SHA256:    hex.EncodeToString(sum[:]),
+				SizeBytes: int64(len(data)),
+				Source:    "embedded",
+				Sidecar:   spec.sidecar,
+				Data:      data,
+			}, true
+		}
+	}
+	for _, spec := range rustdeskInstallerSpecs {
+		for _, dir := range searchDirs {
+			if strings.TrimSpace(dir) == "" {
+				continue
+			}
+			p := filepath.Join(dir, spec.assetName)
+			info, err := os.Stat(p)
+			if err != nil || info.IsDir() || info.Size() == 0 {
+				continue
+			}
+			data, err := os.ReadFile(p)
+			if err != nil || len(data) == 0 {
+				continue
+			}
+			sum := sha256.Sum256(data)
+			return &RustDeskInstaller{
+				Filename:  spec.assetName,
+				SHA256:    hex.EncodeToString(sum[:]),
+				SizeBytes: int64(len(data)),
+				Source:    "filesystem",
+				Sidecar:   spec.sidecar,
+				Data:      data,
+			}, true
+		}
+	}
+	return nil, false
+}
+
+// RustDeskInstallerDownloadPath returns the canonical HTTP download path for the bundled RustDesk MSI.
+func RustDeskInstallerDownloadPath() string {
+	return "/api/v1/rustdesk/installer/windows/amd64"
+}
+
+// GetAgentMSI returns the compiled WiX Windows x64 MSI installer (rmm-agent-windows-amd64.msi)
+// if embedded in assets/ or staged on disk.
+func GetAgentMSI() (*Binary, bool) {
+	spec := targetSpec{
+		osName:       "windows",
+		arch:         "amd64",
+		assetName:    "rmm-agent-windows-amd64.msi",
+		downloadName: "rmm-agent-windows-amd64.msi",
+		fallbackName: "rmm-agent.msi",
+	}
+	return loadTarget(spec, defaultSearchDirs())
+}
+
+// AgentMSIDownloadPath returns the canonical HTTP download path for the WiX Windows agent MSI.
+func AgentMSIDownloadPath() string {
+	return "/api/v1/agent-installer/windows/amd64"
+}

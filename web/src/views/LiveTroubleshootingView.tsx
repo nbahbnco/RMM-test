@@ -507,11 +507,33 @@ export function LiveTroubleshootingView() {
             <InlineNotification
               kind="info"
               lowContrast
-              title={`RustDesk Ready · Peer ID: ${rdPanel.rustdesk_id || '(fetching…)'}`}
-              subtitle={`One-Time Password: ${rdPanel.ephemeral_otp}`}
+              title={`RustDesk Ready · Peer ID: ${rdPanel.rustdesk_id || '(fetching…)'}${rdPanel.server_host ? ` · Relay: ${rdPanel.server_host}` : ''}`}
+              subtitle={`One-Time Password: ${rdPanel.ephemeral_otp}${rdPanel.server_key ? ` · Key: ${rdPanel.server_key.slice(0, 18)}…` : ''}`}
               onClose={() => setRdPanel(null)}
             />
-            <div className="rmm-row" style={{ marginTop: '0.5rem' }}>
+            <div className="rmm-row" style={{ marginTop: '0.5rem', flexWrap: 'wrap' }}>
+              {rdPanel.rustdesk_id && (
+                <Button
+                  as="a"
+                  href={rdPanel.launch_uri || `rustdesk://${encodeURIComponent(rdPanel.rustdesk_id)}`}
+                  kind="primary"
+                  size="sm"
+                  renderIcon={Launch}
+                >
+                  {rdPanel.server_host ? 'Launch Direct (Host + Key + OTP)' : 'Open rustdesk://'}
+                </Button>
+              )}
+              {rdPanel.config_uri && (
+                <Button
+                  as="a"
+                  href={rdPanel.config_uri}
+                  kind="tertiary"
+                  size="sm"
+                  renderIcon={Launch}
+                >
+                  Configure Local Client
+                </Button>
+              )}
               <Button
                 kind="secondary"
                 size="sm"
@@ -523,15 +545,30 @@ export function LiveTroubleshootingView() {
               >
                 Copy OTP
               </Button>
-              {rdPanel.rustdesk_id && (
+              {rdPanel.server_key && (
                 <Button
-                  as="a"
-                  href={rdPanel.launch_uri || `rustdesk://${encodeURIComponent(rdPanel.rustdesk_id)}`}
-                  kind="primary"
+                  kind="ghost"
                   size="sm"
-                  renderIcon={Launch}
+                  renderIcon={Copy}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(rdPanel.server_key || '');
+                    notify('success', 'Relay public key copied');
+                  }}
                 >
-                  Open rustdesk://
+                  Copy Relay Key
+                </Button>
+              )}
+              {rdPanel.cli_command && (
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  renderIcon={Copy}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(rdPanel.cli_command || '');
+                    notify('success', 'RustDesk CLI command copied');
+                  }}
+                >
+                  Copy CLI Command
                 </Button>
               )}
             </div>

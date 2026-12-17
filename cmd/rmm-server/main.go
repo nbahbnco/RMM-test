@@ -16,6 +16,7 @@ import (
 	"github.com/ivan/rmm/internal/server/auth"
 	"github.com/ivan/rmm/internal/server/db"
 	"github.com/ivan/rmm/internal/server/hub"
+	"github.com/ivan/rmm/internal/server/rustdesk"
 	"github.com/ivan/rmm/internal/server/storage"
 	"github.com/ivan/rmm/internal/server/valkey"
 )
@@ -107,6 +108,20 @@ func main() {
 	agentHub := hub.New(store, vk, s3Store, pkiBundle, logger)
 	agentHub.StartReconciler(ctx)
 	apiSrv := api.New(store, vk, s3Store, agentHub, pkiBundle, org.ID, agentWSURL, logger)
+	rdHost := envOr("RMM_RUSTDESK_HOST", publicHost)
+	rdRelay := envOr("RMM_RUSTDESK_RELAY", rdHost)
+	rdKey := strings.TrimSpace(os.Getenv("RMM_RUSTDESK_KEY"))
+	rdKeyFile := envOr("RMM_RUSTDESK_KEY_FILE", "/etc/rustdesk-server/id_ed25519.pub")
+	rdMgr := rustdesk.NewManager(rdHost, rdRelay, rdKey, rdKeyFile)
+	apiSrv.SetRustDesk(rdMgr)
+	if rdCfg := rdMgr.Config(); rdCfg.Enabled {
+		logger.Info("self-hosted RustDesk relay configured",
+			"host", rdCfg.Host,
+			"relay", rdCfg.Relay,
+			"installer_available", rdCfg.InstallerAvailable,
+			"installer_sidecar", rdCfg.InstallerSidecar,
+		)
+	}
 	if err := apiSrv.SyncBuiltinAgentReleases(ctx); err != nil {
 		logger.Warn("failed to sync one or more built-in agent releases", "err", err)
 	}

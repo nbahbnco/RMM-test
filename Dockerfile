@@ -25,16 +25,31 @@ RUN go mod download
 COPY . .
 COPY --from=web-builder /src/internal/server/api/webdist ./internal/server/api/webdist
 
-# 1. Build matching bundled agent binaries into internal/server/agentbin/assets
+# 1. Stage bundled RustDesk MSI (keep custom sidecar fork if copied into build context)
+ARG BUNDLE_RUSTDESK=1
+ARG RUSTDESK_VERSION=1.5.3
+ARG RUSTDESK_SHA256=27f6bfb48a93d524860dd7f4a79e349be14b6dc71295746cf132a060ba4869c8
 RUN mkdir -p internal/server/agentbin/assets && \
-    GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+    if [ "${BUNDLE_RUSTDESK}" = "1" ] && \
+       [ ! -s internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi ] && \
+       [ ! -s internal/server/agentbin/assets/rustdesk-windows-amd64.msi ]; then \
+      apk add --no-cache curl && \
+      curl -fsSL "https://github.com/rustdesk/rustdesk/releases/download/${RUSTDESK_VERSION}/rustdesk-${RUSTDESK_VERSION}-x86_64.msi" \
+        -o internal/server/agentbin/assets/rustdesk-windows-amd64.msi && \
+      if [ -n "${RUSTDESK_SHA256}" ]; then \
+        echo "${RUSTDESK_SHA256}  internal/server/agentbin/assets/rustdesk-windows-amd64.msi" | sha256sum -c -; \
+      fi; \
+    fi
+
+# 2. Build matching bundled agent binaries into internal/server/agentbin/assets
+RUN GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
       -o internal/server/agentbin/assets/rmm-agent-windows-amd64.exe \
       ./cmd/rmm-agent && \
     GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
       -o internal/server/agentbin/assets/rmm-agent-linux-amd64 \
       ./cmd/rmm-agent
 
-# 2. Build rmm-server with the compiled web SPA and agent binaries embedded
+# 3. Build rmm-server with the compiled web SPA, RustDesk MSI, and agent binaries embedded
 RUN go build -trimpath -ldflags="-s -w" \
       -o /out/rmm-server \
       ./cmd/rmm-server
