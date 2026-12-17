@@ -3,7 +3,7 @@
 # ports offset from the main lab stack so nothing of yours is touched.
 services:
   pg:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     container_name: rmmshot-pg
     environment:
       POSTGRES_USER: rmm
@@ -20,7 +20,7 @@ services:
       retries: 30
 
   vk:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
     container_name: rmmshot-vk
     command: ["valkey-server", "--appendonly", "no"]
     ports:
@@ -32,7 +32,8 @@ services:
       retries: 30
 
   swfs:
-    image: chrislusf/seaweedfs:latest
+    # SeaweedFS 4.55 (pinned digest)
+    image: chrislusf/seaweedfs@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     container_name: rmmshot-swfs
     command:
       - "server"

@@ -1,4 +1,4 @@
-.PHONY: build build-web build-server build-agent-windows build-agent-linux test up down logs
+.PHONY: build build-web build-server build-agent-windows build-agent-linux test audit sbom ci-local ci-local-full up down logs
 
 build: build-server build-agent-linux build-agent-windows
 
@@ -18,6 +18,19 @@ build-agent-windows:
 # concurrent packages can deadlock each other's transactions.
 test:
 	go test -race -p 1 ./...
+
+audit:
+	./ci/security-scan.sh
+
+sbom:
+	./ci/security-scan.sh --sbom
+
+# Local-only VM lab CI (runs against ephemeral qemu:///session Windows VMs via vmexec)
+ci-local:
+	python3 ci/run-vm-ci.py --tier fast
+
+ci-local-full:
+	python3 ci/run-vm-ci.py --tier full
 
 up: build-server
 	docker compose -f deploy/docker-compose.yml up -d

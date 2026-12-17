@@ -1,0 +1,53 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard"
+  ],
+  "timezone": "Europe/Madrid",
+  "schedule": [
+    "before 07:00 on monday"
+  ],
+  "minimumReleaseAge": "5 days",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "minimumReleaseAge": "0 days",
+    "labels": ["security"]
+  },
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Group aws-sdk-go-v2 modules into a single weekly PR",
+      "matchManagers": ["gomod"],
+      "matchPackagePrefixes": ["github.com/aws/aws-sdk-go-v2", "github.com/aws/smithy-go"],
+      "groupName": "go-aws-sdk-v2"
+    },
+    {
+      "description": "Group non-major Go dependency updates",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "go-deps"
+    },
+    {
+      "description": "Keep IBM Carbon and IBM Plex packages aligned together",
+      "matchManagers": ["npm"],
+      "matchPackagePrefixes": ["@carbon/", "@ibm/plex"],
+      "groupName": "ibm-carbon-ui"
+    },
+    {
+      "description": "Group frontend non-major updates",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "excludePackagePrefixes": ["@carbon/", "@ibm/plex"],
+      "groupName": "web-frontend-deps"
+    },
+    {
+      "description": "Pin and group container image digest updates",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "pinDigests": true,
+      "groupName": "container-images"
+    }
+  ]
+}

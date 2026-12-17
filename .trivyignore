@@ -1,0 +1,4 @@
+# Trivy vulnerability waiver list.
+# Policy (docs/design/dependency-security-lifecycle.md):
+# Every waiver MUST include a reason comment and an expiry date <= 30 days:
+#   CVE-YYYY-NNNNN exp:YYYY-MM-DD  # justification

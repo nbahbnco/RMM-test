@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "rmm-ci",
+      "credentials": [
+        {
+          "accessKey": "rmm-ci-access-key",
+          "secretKey": "rmm-ci-secret-key"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "List",
+        "Tagging",
+        "Write"
+      ]
+    }
+  ]
+}

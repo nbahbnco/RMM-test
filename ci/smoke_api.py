@@ -64,6 +64,8 @@ def main():
     ap.add_argument("--expect-tpm", action="store_true")
     ap.add_argument("--domain-joined", action="store_true")
     ap.add_argument("--keep-laps-user", action="store_true")
+    ap.add_argument("--deploy-apps", default="", help="Comma-separated built-in template slugs to deploy (e.g. 7zip,notepadplusplus,rustdesk)")
+    ap.add_argument("--verify-rustdesk", action="store_true", help="Verify RustDesk service, Peer ID reporting, and JIT OTP rotation")
     ap.add_argument("--report", default="")
     a = ap.parse_args()
 
@@ -188,6 +190,121 @@ def main():
             record("ad.directory_sync", "fail", f"HTTP {c}: {r}")
     else:
         record("ad.directory_sync", "skip", "target is not domain-joined (needs a Domain Controller)")
+
+    # 6. Stateful application deployments from built-in YAML catalog templates
+    app_slugs = [s.strip() for s in (a.deploy_apps or "").split(",") if s.strip()]
+    if app_slugs:
+        c_pkgs, existing_pkgs = api.call("GET", "/api/v1/packages")
+        pkgs_by_slug = {}
+        if c_pkgs == 200 and isinstance(existing_pkgs, list):
+            for p in existing_pkgs:
+                sl = (p.get("template_slug") or "").strip().lower()
+                if sl and sl not in pkgs_by_slug:
+                    pkgs_by_slug[sl] = p
+
+        for slug in app_slugs:
+            pkg = pkgs_by_slug.get(slug.lower())
+            if not pkg:
+                c_inst, inst_res = api.call(
+                    "POST",
+                    f"/api/v1/templates/{slug}/instantiate",
+                    {"version_mode": "latest"},
+                    timeout=240,
+                )
+                if c_inst in (200, 201) and isinstance(inst_res, dict) and inst_res.get("id"):
+                    pkg = inst_res
+                    pkgs_by_slug[slug.lower()] = pkg
+                else:
+                    record(f"app.deploy.{slug}", "fail", f"instantiate HTTP {c_inst}: {inst_res}")
+                    continue
+
+            c_dep, dep_res = api.call("POST", "/api/v1/deployments", {
+                "agent_ids": [aid],
+                "package_id": pkg["id"],
+                "force_install": False,
+                "max_attempts": 3,
+            })
+            deps = (dep_res.get("deployments") if isinstance(dep_res, dict) else None) or []
+            if c_dep not in (200, 201) or not deps:
+                record(f"app.deploy.{slug}", "fail", f"assign HTTP {c_dep}: {dep_res}")
+                continue
+
+            dep_id = deps[0]["id"]
+            def dep_done():
+                c2, d = api.call("GET", f"/api/v1/deployments/{dep_id}")
+                if c2 == 200 and d.get("status") in ("installed", "failed"):
+                    return d
+                return None
+
+            final_dep = poll(dep_done, 300, interval=3)
+            ok = bool(final_dep) and final_dep.get("status") == "installed"
+            detail = (
+                f"v{(final_dep or {}).get('installed_version') or pkg.get('version')} "
+                f"attempts={(final_dep or {}).get('attempts')}"
+                if ok
+                else f"status={(final_dep or {}).get('status') or 'timeout'} err={(final_dep or {}).get('last_error')}"
+            )
+            record(f"app.deploy.{slug}", "pass" if ok else "fail", detail)
+
+    # 7. RustDesk functional & JIT OTP verification
+    if a.verify_rustdesk:
+        # 7a. Verify binary, service, and Peer ID directly on endpoint
+        rd_check_ps = (
+            "$rd = 'C:\\Program Files\\RustDesk\\rustdesk.exe'\n"
+            "if (-not (Test-Path $rd)) { Write-Error 'rustdesk.exe missing'; exit 1 }\n"
+            "$svc = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue\n"
+            "if (-not $svc) { Write-Error 'RustDesk service missing'; exit 2 }\n"
+            "if ($svc.Status -ne 'Running') { Start-Service -Name 'RustDesk'; Start-Sleep -Seconds 3; $svc.Refresh() }\n"
+            "$peer = ''\n"
+            "for ($i=0; $i -lt 10; $i++) {\n"
+            "  $peer = (& $rd --get-id 2>$null | Out-String).Trim()\n"
+            "  if ($peer -match '^[0-9]{6,}$') { break }\n"
+            "  Start-Sleep -Seconds 2\n"
+            "}\n"
+            "Write-Output ('RD_SVC=' + $svc.Status + ';RD_ID=' + $peer)\n"
+            "if ($svc.Status -ne 'Running' -or -not ($peer -match '^[0-9]{6,}$')) { exit 3 }\n"
+        )
+        c_s, r_s = api.call("POST", "/api/v1/jobs/script", {
+            "agent_ids": [aid],
+            "name": "ci-rustdesk-verify",
+            "shell": "powershell",
+            "run_as": "system",
+            "body": rd_check_ps,
+            "timeout_seconds": 60,
+        })
+        s_jobs = (r_s.get("jobs") if isinstance(r_s, dict) else None) or []
+        if c_s not in (200, 201, 202) or not s_jobs:
+            record("rustdesk.service_and_id", "fail", f"dispatch HTTP {c_s}: {r_s}")
+        else:
+            sj = wait_job(s_jobs[0]["id"], 90)
+            out_s = (sj or {}).get("stdout") or ""
+            ok_s = bool(sj) and sj.get("status") == "succeeded" and "RD_SVC=Running" in out_s and "RD_ID=" in out_s
+            record("rustdesk.service_and_id", "pass" if ok_s else "fail",
+                   out_s.strip() or (sj or {}).get("stderr") or (sj or {}).get("error_message"))
+
+        # 7b. Trigger RustDesk Zero-Standing-Password JIT OTP rotation API
+        c_jit, jit = api.call("POST", f"/api/v1/agents/{aid}/rustdesk-jit", {})
+        if c_jit != 200 or not isinstance(jit, dict) or not jit.get("job_id") or len(jit.get("ephemeral_otp") or "") < 16:
+            record("rustdesk.jit_otp", "fail", f"HTTP {c_jit}: {jit}")
+        else:
+            jj = wait_job(jit["job_id"], 60)
+            jout = (jj or {}).get("stdout") or ""
+            peer_ok = "RUSTDESK_ID=" in jout and len(jout.split("RUSTDESK_ID=", 1)[1].strip()) >= 6
+            ok_j = bool(jj) and jj.get("status") == "succeeded" and peer_ok
+            record("rustdesk.jit_otp", "pass" if ok_j else "fail",
+                   f"otp_len={len(jit.get('ephemeral_otp') or '')} {jout.strip()}" if ok_j
+                   else f"status={(jj or {}).get('status')} out={jout.strip()} err={(jj or {}).get('stderr') or (jj or {}).get('error_message')}")
+
+        # 7c. Confirm agent heartbeat populates rustdesk_id on control plane
+        def has_rd_id():
+            c2, a2 = api.call("GET", f"/api/v1/agents/{aid}")
+            if c2 == 200 and (a2.get("rustdesk_id") or "").strip():
+                return a2.get("rustdesk_id").strip()
+            return None
+
+        rd_reported = poll(has_rd_id, 40, interval=3)
+        record("rustdesk.agent_heartbeat_id", "pass" if rd_reported else "fail",
+               f"rustdesk_id={rd_reported}" if rd_reported else "agent did not report rustdesk_id within 40s")
 
     return finish(a, checks)
 

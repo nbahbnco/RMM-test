@@ -55,3 +55,6 @@ __pycache__/
 
 # Real CI target inventory (copy from ci/targets.example.json — contains real hosts + SSH user)
 ci/targets.json
+
+# Local VM CI/CD reports, logs & SBOMs
+ci/artifacts/
