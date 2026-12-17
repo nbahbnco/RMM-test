@@ -1,0 +1,151 @@
+#!/bin/sh
+# vmexec - run commands inside VMs via the qemu guest agent (libvirt session).
+# Replaces the verbose guest-exec/guest-exec-status dance with one short command.
+#
+# Usage:
+#   vmexec --list
+#   vmexec --ping <vm>[,<vm2>...]
+#   vmexec <vm>[,<vm2>...] [-p] [--timeout SECS] <command...>
+#
+#   <vm>       exact domain name (contains spaces - quote the whole list)
+#   -p         run via PowerShell instead of cmd.exe
+#   --timeout  max seconds to wait for the command (default 60)
+#   <command>  passed to "cmd.exe /c" or "powershell -Command" as one string
+#
+# Output: for each VM a "== <vm> (exit N)" line, then its stdout (+ [stderr]).
+# Exit status: 0 if all VM commands exited 0, else 1.
+# NOTE: needs access to the libvirt daemon socket -> run unsandboxed.
+
+set -u
+CONN=qemu:///session
+
+die() { echo "vmexec: $*" >&2; exit 2; }
+
+if [ $# -ge 1 ] && [ "$1" = "--list" ]; then
+    virsh -c "$CONN" list --name | sed '/^$/d'
+    exit 0
+fi
+[ $# -ge 1 ] || die "usage: vmexec <vm[,vm...]> [-p] [--timeout SECS] <command...> | --list | --ping <vm[,vm...]>"
+
+mode=exec
+if [ "$1" = "--ping" ]; then mode=ping; shift; fi
+[ $# -ge 1 ] || die "missing VM list"
+vm_list=$1
+shift
+
+if [ "$mode" = "ping" ]; then
+    saved_ifs=$IFS
+    IFS=','
+    # shellcheck disable=SC2086
+    set -- $vm_list
+    IFS=$saved_ifs
+    fails=0
+    for dom in "$@"; do
+        [ -n "$dom" ] || continue
+        if virsh -c "$CONN" qemu-agent-command "$dom" '{"execute":"guest-ping"}' 2>/dev/null | grep -q '"return"'; then
+            echo "$dom: ok"
+        else
+            echo "$dom: NOT CONNECTED"
+            fails=1
+        fi
+    done
+    [ $fails -ne 0 ] && exit 1
+    exit 0
+fi
+
+# parse options and command from the remaining args (before VM-splitting clobbers them)
+shell=cmd
+timeout_s=60
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p) shell=powershell; shift ;;
+        --timeout) [ $# -ge 2 ] || die "--timeout needs a value"; timeout_s=$2; shift 2 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+[ $# -ge 1 ] || die "no command given (usage: vmexec <vm[,vm...]> [-p] [--timeout N] <command...>)"
+cmdline="$*"
+
+# split the comma-separated VM list into positional params (spaces inside names are kept)
+saved_ifs=$IFS
+IFS=','
+# shellcheck disable=SC2086
+set -- $vm_list
+IFS=$saved_ifs
+
+fails=0
+for dom in "$@"; do
+    [ -n "$dom" ] || continue
+
+    # build the guest-exec request JSON safely (command may contain any quotes)
+    req=$(VM_SHELL=$shell VM_CMD=$cmdline python3 -c '
+import os, json
+cmd = os.environ["VM_CMD"]
+if os.environ["VM_SHELL"] == "powershell":
+    argv = ["-NoProfile", "-NonInteractive", "-Command", cmd]
+    path = "powershell.exe"
+else:
+    argv = ["/c", cmd]
+    path = "cmd.exe"
+print(json.dumps({"execute": "guest-exec",
+                  "arguments": {"path": path, "arg": argv, "capture-output": True}}))
+') || { echo "== $dom (json error)"; fails=1; continue; }
+
+    resp=$(virsh -c "$CONN" qemu-agent-command "$dom" "$req" 2>&1)
+    pid=$(printf '%s' "$resp" | python3 -c '
+import sys, json
+try: print(json.load(sys.stdin)["return"]["pid"])
+except Exception: print("")
+')
+    if [ -z "$pid" ]; then
+        echo "== $dom (agent error)"
+        printf '%s' "$resp" | head -c 200; echo
+        fails=1
+        continue
+    fi
+
+    # poll until the command exits
+    st=""
+    tries=0
+    maxtries=$((timeout_s * 2))
+    while :; do
+        st=$(virsh -c "$CONN" qemu-agent-command "$dom" \
+            "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 2>&1)
+        if printf '%s' "$st" | python3 -c '
+import sys, json
+try: sys.exit(0 if json.load(sys.stdin)["return"].get("exited") else 1)
+except Exception: sys.exit(1)
+'; then
+            break
+        fi
+        tries=$((tries + 1))
+        [ $tries -ge $maxtries ] && break
+        sleep 0.5
+    done
+
+    out=$(printf '%s' "$st" | python3 -c '
+import sys, json, base64
+try:
+    d = json.load(sys.stdin)["return"]
+except Exception:
+    print("could not parse guest-exec-status")
+    sys.exit(3)
+if not d.get("exited"):
+    print("TIMEOUT: command still running after deadline")
+    sys.exit(4)
+sys.stdout.write(base64.b64decode(d.get("out-data", "")).decode("utf-8", "replace"))
+err = base64.b64decode(d.get("err-data", "")).decode("utf-8", "replace")
+if err.strip():
+    sys.stdout.write("\n[stderr]\n" + err)
+rc = d.get("exitcode")
+sys.exit(rc if isinstance(rc, int) else 1)
+')
+    rc=$?
+    echo "== $dom (exit $rc)"
+    [ -n "$out" ] && printf '%s\n' "$out"
+    [ $rc -ne 0 ] && fails=1
+done
+
+[ $fails -ne 0 ] && exit 1
+exit 0
