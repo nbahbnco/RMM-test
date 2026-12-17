@@ -35,7 +35,7 @@ func extractSessionToken(r *http.Request) string {
 
 func isPublicAdminRoute(r *http.Request) bool {
 	p := r.URL.Path
-	if r.Method == http.MethodGet && (p == "/" || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status") {
+	if r.Method == http.MethodGet && (p == "/" || p == "/legacy" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status") {
 		return true
 	}
 	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout") {

@@ -1,8 +1,11 @@
-.PHONY: build build-server build-agent-windows build-agent-linux test up down logs
+.PHONY: build build-web build-server build-agent-windows build-agent-linux test up down logs
 
 build: build-server build-agent-linux build-agent-windows
 
-build-server:
+build-web:
+	npm --prefix web run build
+
+build-server: build-web
 	CGO_ENABLED=0 go build -o bin/rmm-server ./cmd/rmm-server
 
 build-agent-linux:

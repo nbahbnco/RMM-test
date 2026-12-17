@@ -78,10 +78,10 @@ func (s *Server) AgentMux() http.Handler {
 // AdminMux returns the router mounted on the Technician API / Console listener (:8090).
 func (s *Server) AdminMux() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write(uiHTML)
-	})
+	mux.HandleFunc("GET /{$}", s.serveWebIndex)
+	mux.HandleFunc("GET /legacy", s.serveLegacyConsole)
+	mux.HandleFunc("GET /favicon.svg", s.serveWebAsset)
+	mux.HandleFunc("GET /assets/", s.serveWebAsset)
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/ca.pem", s.handleGetCA)
 

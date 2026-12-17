@@ -21,10 +21,12 @@ internal/server/agentbin/assets/rmm-agent-*
 # File-sync conflict leftovers (Syncthing/Resilio/etc.)
 *.sync-conflict-*
 
-# Frontend / Node (future web console)
+# Frontend / Node (Carbon React web console)
 node_modules/
 .next/
 out/
+internal/server/api/webdist/*
+!internal/server/api/webdist/.gitkeep
 
 # Environment & local secrets
 .env

@@ -195,6 +195,7 @@ stubs so the Windows-first product still cross-compiles from Linux.
 
 | Doc | Status | One-liner |
 |---|---|---|
+| [branding-carbon.md](design/branding-carbon.md) | accepted (Phase 1 active) | IBM Carbon Design System v11 branding spec (`g10` Light + `g100` Dark), UI Shell & component tokens, interface framework evaluation (`@carbon/react` + Vite + `@xterm/xterm` recommendation), and phased migration plan |
 | [translations.md](design/translations.md) | proposal | Console i18n architecture: embedded JSON catalogs, pre-login locale chain, `t()`/`applyI18n` runtime, per-view migration phases (en+es first), enum-label canonicalization pattern, CI string-coverage tooling |
 
 ## Cross-cutting mental models

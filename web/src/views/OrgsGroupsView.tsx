@@ -1,0 +1,455 @@
+import { useState } from 'react';
+import {
+  Button,
+  ComposedModal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  NumberInput,
+  Select,
+  SelectItem,
+  Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Tabs,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableToolbar,
+  TableToolbarContent,
+  Tag,
+  TextInput,
+} from '@carbon/react';
+import { Add, Copy, TrashCan } from '@carbon/icons-react';
+import { apiJSON, formatRelativeTime } from '../api/client';
+import { useConsole } from '../context/ConsoleContext';
+
+export function OrgsGroupsView() {
+  const { orgs, groups, orgGroups, tokens, refreshAll, notify } = useConsole();
+
+  const [orgModal, setOrgModal] = useState(false);
+  const [orgName, setOrgName] = useState('');
+  const [orgEmail, setOrgEmail] = useState('');
+  const [orgDesc, setOrgDesc] = useState('');
+
+  const [groupModal, setGroupModal] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupDesc, setGroupDesc] = useState('');
+
+  const [tokenModal, setTokenModal] = useState(false);
+  const [tokOrgId, setTokOrgId] = useState('');
+  const [tokLabel, setTokLabel] = useState('');
+  const [tokMaxUses, setTokMaxUses] = useState(0);
+
+  const [busy, setBusy] = useState(false);
+
+  const handleCreateOrg = async () => {
+    if (!orgName.trim()) return;
+    setBusy(true);
+    try {
+      await apiJSON('/api/v1/organizations', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: orgName.trim(),
+          contact_email: orgEmail.trim(),
+          description: orgDesc.trim(),
+        }),
+      });
+      setOrgName('');
+      setOrgEmail('');
+      setOrgDesc('');
+      setOrgModal(false);
+      notify('success', 'Organization created');
+      await refreshAll();
+    } catch (ex) {
+      notify('error', 'Failed to create organization', ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteOrg = async (id: string, name: string) => {
+    if (!window.confirm(`Delete organization "${name}"?`)) return;
+    try {
+      await apiJSON(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      notify('success', 'Organization deleted', name);
+      await refreshAll();
+    } catch (ex) {
+      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleCreateGroup = async () => {
+    if (!groupName.trim()) return;
+    setBusy(true);
+    try {
+      await apiJSON('/api/v1/groups', {
+        method: 'POST',
+        body: JSON.stringify({ name: groupName.trim(), description: groupDesc.trim() }),
+      });
+      setGroupName('');
+      setGroupDesc('');
+      setGroupModal(false);
+      notify('success', 'Global group created');
+      await refreshAll();
+    } catch (ex) {
+      notify('error', 'Failed to create group', ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateToken = async () => {
+    setBusy(true);
+    try {
+      await apiJSON('/api/v1/tokens', {
+        method: 'POST',
+        body: JSON.stringify({
+          org_id: tokOrgId || orgs[0]?.id || '',
+          label: tokLabel.trim() || 'Enrollment Token',
+          max_uses: tokMaxUses,
+        }),
+      });
+      setTokLabel('');
+      setTokMaxUses(0);
+      setTokenModal(false);
+      notify('success', 'Enrollment token issued');
+      await refreshAll();
+    } catch (ex) {
+      notify('error', 'Token creation failed', ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRevokeToken = async (id: string) => {
+    try {
+      await apiJSON(`/api/v1/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      notify('info', 'Token revoked');
+      await refreshAll();
+    } catch (ex) {
+      notify('error', 'Revoke failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const copyToken = async (tok: string) => {
+    try {
+      await navigator.clipboard.writeText(tok);
+      notify('success', 'Token copied to clipboard');
+    } catch {
+      notify('info', 'Enrollment Token', tok);
+    }
+  };
+
+  return (
+    <div>
+      <div className="rmm-page-header">
+        <div>
+          <h1 className="rmm-page-title">Organizations &amp; Groups</h1>
+          <p className="rmm-page-subtitle">
+            Multi-tenant businesses, global computer types, org-scoped groups, and bootstrap enrollment tokens
+          </p>
+        </div>
+      </div>
+
+      <Tabs>
+        <TabList aria-label="Tenancy sections">
+          <Tab>Organizations ({orgs.length})</Tab>
+          <Tab>Global Computer Groups ({groups.length})</Tab>
+          <Tab>Organization Groups ({orgGroups.length})</Tab>
+          <Tab>Enrollment Tokens ({tokens.length})</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel>
+            <TableContainer title="Organizations">
+              <TableToolbar>
+                <TableToolbarContent>
+                  <Button renderIcon={Add} onClick={() => setOrgModal(true)}>
+                    New Organization
+                  </Button>
+                </TableToolbarContent>
+              </TableToolbar>
+              <Table size="md">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Name</TableHeader>
+                    <TableHeader>Slug</TableHeader>
+                    <TableHeader>Contact</TableHeader>
+                    <TableHeader>Description</TableHeader>
+                    <TableHeader>Created</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {orgs.map((o) => (
+                    <TableRow key={o.id}>
+                      <TableCell style={{ fontWeight: 600 }}>{o.name}</TableCell>
+                      <TableCell className="rmm-mono">{o.slug}</TableCell>
+                      <TableCell>{o.contact_email || '-'}</TableCell>
+                      <TableCell>{o.description || '-'}</TableCell>
+                      <TableCell className="rmm-tabular">{formatRelativeTime(o.created_at)}</TableCell>
+                      <TableCell>
+                        <Button
+                          kind="danger--ghost"
+                          size="sm"
+                          hasIconOnly
+                          renderIcon={TrashCan}
+                          iconDescription="Delete organization"
+                          onClick={() => void handleDeleteOrg(o.id, o.name)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
+            <TableContainer title="Global Computer Groups">
+              <TableToolbar>
+                <TableToolbarContent>
+                  <Button renderIcon={Add} onClick={() => setGroupModal(true)}>
+                    New Global Group
+                  </Button>
+                </TableToolbarContent>
+              </TableToolbar>
+              <Table size="md">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Name</TableHeader>
+                    <TableHeader>Slug</TableHeader>
+                    <TableHeader>Description</TableHeader>
+                    <TableHeader>Endpoints</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {groups.map((g) => (
+                    <TableRow key={g.id}>
+                      <TableCell style={{ fontWeight: 600 }}>{g.name}</TableCell>
+                      <TableCell className="rmm-mono">{g.slug}</TableCell>
+                      <TableCell>{g.description || '-'}</TableCell>
+                      <TableCell className="rmm-tabular">
+                        <Tag size="sm" type="blue">
+                          {g.agent_count}
+                        </Tag>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
+            <TableContainer title="Organization-Scoped Groups">
+              <Table size="md">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Organization</TableHeader>
+                    <TableHeader>Group Name</TableHeader>
+                    <TableHeader>Slug</TableHeader>
+                    <TableHeader>Endpoints</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {orgGroups.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4}>No organization-scoped groups created yet.</TableCell>
+                    </TableRow>
+                  ) : (
+                    orgGroups.map((og) => (
+                      <TableRow key={og.id}>
+                        <TableCell>{og.org_name || og.org_id}</TableCell>
+                        <TableCell style={{ fontWeight: 600 }}>{og.name}</TableCell>
+                        <TableCell className="rmm-mono">{og.slug}</TableCell>
+                        <TableCell className="rmm-tabular">{og.agent_count}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
+            <TableContainer title="Bootstrap Enrollment Tokens">
+              <TableToolbar>
+                <TableToolbarContent>
+                  <Button
+                    renderIcon={Add}
+                    onClick={() => {
+                      setTokOrgId(orgs[0]?.id || '');
+                      setTokenModal(true);
+                    }}
+                  >
+                    Create Token
+                  </Button>
+                </TableToolbarContent>
+              </TableToolbar>
+              <Table size="md">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Label</TableHeader>
+                    <TableHeader>Organization</TableHeader>
+                    <TableHeader>Token</TableHeader>
+                    <TableHeader>Usage</TableHeader>
+                    <TableHeader>Status</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {tokens.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell style={{ fontWeight: 600 }}>{t.label}</TableCell>
+                      <TableCell>{t.org_name || t.org_id.slice(0, 8)}</TableCell>
+                      <TableCell className="rmm-mono">{t.token}</TableCell>
+                      <TableCell className="rmm-tabular">
+                        {t.used_count} / {t.max_uses > 0 ? t.max_uses : '∞'}
+                      </TableCell>
+                      <TableCell>
+                        <Tag size="sm" type={t.revoked ? 'red' : 'green'}>
+                          {t.revoked ? 'Revoked' : 'Active'}
+                        </Tag>
+                      </TableCell>
+                      <TableCell>
+                        <div style={{ display: 'flex', gap: '0.25rem' }}>
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            hasIconOnly
+                            renderIcon={Copy}
+                            iconDescription="Copy token"
+                            onClick={() => void copyToken(t.token)}
+                          />
+                          {!t.revoked && (
+                            <Button
+                              kind="danger--ghost"
+                              size="sm"
+                              hasIconOnly
+                              renderIcon={TrashCan}
+                              iconDescription="Revoke token"
+                              onClick={() => void handleRevokeToken(t.id)}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
+
+      <ComposedModal open={orgModal} onClose={() => setOrgModal(false)} size="sm">
+        <ModalHeader label="Tenancy" title="Create Organization" />
+        <ModalBody>
+          <Stack gap={4}>
+            <TextInput
+              id="new-org-name"
+              labelText="Organization Name"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+            />
+            <TextInput
+              id="new-org-email"
+              labelText="Contact Email"
+              value={orgEmail}
+              onChange={(e) => setOrgEmail(e.target.value)}
+            />
+            <TextInput
+              id="new-org-desc"
+              labelText="Description"
+              value={orgDesc}
+              onChange={(e) => setOrgDesc(e.target.value)}
+            />
+          </Stack>
+        </ModalBody>
+        <ModalFooter>
+          <Button kind="secondary" onClick={() => setOrgModal(false)}>
+            Cancel
+          </Button>
+          <Button kind="primary" disabled={busy} onClick={() => void handleCreateOrg()}>
+            Create
+          </Button>
+        </ModalFooter>
+      </ComposedModal>
+
+      <ComposedModal open={groupModal} onClose={() => setGroupModal(false)} size="sm">
+        <ModalHeader label="Fleet Classification" title="Create Global Computer Group" />
+        <ModalBody>
+          <Stack gap={4}>
+            <TextInput
+              id="new-grp-name"
+              labelText="Group Name"
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+            />
+            <TextInput
+              id="new-grp-desc"
+              labelText="Description"
+              value={groupDesc}
+              onChange={(e) => setGroupDesc(e.target.value)}
+            />
+          </Stack>
+        </ModalBody>
+        <ModalFooter>
+          <Button kind="secondary" onClick={() => setGroupModal(false)}>
+            Cancel
+          </Button>
+          <Button kind="primary" disabled={busy} onClick={() => void handleCreateGroup()}>
+            Create
+          </Button>
+        </ModalFooter>
+      </ComposedModal>
+
+      <ComposedModal open={tokenModal} onClose={() => setTokenModal(false)} size="sm">
+        <ModalHeader label="Agent Provisioning" title="Issue Enrollment Token" />
+        <ModalBody>
+          <Stack gap={4}>
+            <Select
+              id="new-tok-org"
+              labelText="Organization"
+              value={tokOrgId}
+              onChange={(e) => setTokOrgId(e.target.value)}
+            >
+              {orgs.map((o) => (
+                <SelectItem key={o.id} value={o.id} text={o.name} />
+              ))}
+            </Select>
+            <TextInput
+              id="new-tok-label"
+              labelText="Label"
+              placeholder="e.g. Branch Workstations"
+              value={tokLabel}
+              onChange={(e) => setTokLabel(e.target.value)}
+            />
+            <NumberInput
+              id="new-tok-uses"
+              label="Max Uses (0 = unlimited)"
+              min={0}
+              value={tokMaxUses}
+              onChange={(_, { value }) => setTokMaxUses(Number(value) || 0)}
+            />
+          </Stack>
+        </ModalBody>
+        <ModalFooter>
+          <Button kind="secondary" onClick={() => setTokenModal(false)}>
+            Cancel
+          </Button>
+          <Button kind="primary" disabled={busy} onClick={() => void handleCreateToken()}>
+            Issue Token
+          </Button>
+        </ModalFooter>
+      </ComposedModal>
+    </div>
+  );
+}

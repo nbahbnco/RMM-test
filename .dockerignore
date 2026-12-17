@@ -3,4 +3,7 @@
 bin
 skills
 rmm-agent.exe
+web/node_modules
+internal/server/api/webdist/*
+!internal/server/api/webdist/.gitkeep
 internal/server/agentbin/assets/rmm-agent-*

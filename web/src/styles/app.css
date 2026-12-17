@@ -1,0 +1,315 @@
+/* ==========================================================================
+   RMM Console — IBM Carbon Design System v11 Application Styles
+   ========================================================================== */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--cds-background);
+  color: var(--cds-text-primary);
+}
+
+code,
+pre,
+.rmm-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rmm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Main workspace inside Carbon UI Shell */
+.rmm-content {
+  margin-top: 3rem;
+  margin-left: 16rem;
+  min-height: calc(100vh - 3rem);
+  padding: 1.5rem 2rem 4.5rem;
+  background-color: var(--cds-background);
+  color: var(--cds-text-primary);
+}
+
+.rmm-content--flush {
+  padding: 0 0 2.5rem 0;
+}
+
+@media (max-width: 1055px) {
+  .rmm-content {
+    margin-left: 0;
+    padding: 1rem 1rem 4.5rem;
+  }
+  .rmm-content--flush {
+    padding: 0 0 2.5rem 0;
+  }
+}
+
+/* Carbon SideNav Section Label */
+.rmm-nav-section {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8d8d8d;
+  padding: 0.875rem 1rem 0.375rem;
+  user-select: none;
+}
+
+.rmm-nav-item-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.5rem;
+}
+
+.rmm-nav-count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.45rem;
+  border-radius: 9999px;
+  background: #393939;
+  color: #f4f4f4;
+  line-height: 1.4;
+}
+
+.rmm-nav-count--online {
+  background: #044317;
+  color: #a7f0ba;
+}
+
+.rmm-nav-count--accent {
+  background: #002d9c;
+  color: #a6c8ff;
+}
+
+/* Header Utility Strip */
+.rmm-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.75rem;
+  height: 3rem;
+  font-size: 0.75rem;
+  color: #f4f4f4;
+  border-left: 1px solid #393939;
+  white-space: nowrap;
+}
+
+.rmm-header-pill--active {
+  background: #002d9c;
+  color: #ffffff;
+}
+
+.rmm-header-pill-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 3rem;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+  font-family: inherit;
+}
+
+.rmm-header-pill-btn:hover {
+  background: #353535;
+}
+
+/* Page Header */
+.rmm-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+}
+
+.rmm-page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--cds-text-primary);
+}
+
+.rmm-page-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--cds-text-secondary);
+}
+
+/* KPI Tile Grid */
+.rmm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.rmm-kpi-tile {
+  border-top: 2px solid var(--cds-border-strong-01);
+}
+
+.rmm-kpi-tile--accent {
+  border-top-color: var(--cds-interactive);
+}
+
+.rmm-kpi-tile--success {
+  border-top-color: var(--cds-support-success);
+}
+
+.rmm-kpi-label {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.rmm-kpi-value {
+  font-size: 2rem;
+  font-weight: 300;
+  line-height: 1.2;
+  margin-top: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cds-text-primary);
+}
+
+.rmm-kpi-sub {
+  font-size: 0.75rem;
+  color: var(--cds-text-helper);
+  margin-top: 0.25rem;
+}
+
+/* Layout Grids */
+.rmm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.rmm-grid-split {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .rmm-grid-2,
+  .rmm-grid-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rmm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rmm-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rmm-section-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--cds-text-primary);
+}
+
+/* ConPTY xterm.js Container */
+.rmm-xterm-shell {
+  background: #161616;
+  border: 1px solid #393939;
+  padding: 0.5rem;
+  height: 460px;
+  max-height: 60vh;
+  overflow: hidden;
+}
+
+.rmm-xterm-shell .xterm {
+  height: 100%;
+}
+
+/* Persistent Carbon Slide-Up Live Job Output Drawer */
+.rmm-drawer {
+  position: fixed;
+  left: 16rem;
+  right: 0;
+  bottom: 0;
+  z-index: 7000;
+  background: #161616;
+  color: #f4f4f4;
+  border-top: 1px solid #393939;
+}
+
+@media (max-width: 1055px) {
+  .rmm-drawer {
+    left: 0;
+  }
+}
+
+.rmm-drawer-bar {
+  height: 2.5rem;
+  padding: 0 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  background: #161616;
+  user-select: none;
+}
+
+.rmm-drawer-bar:hover {
+  background: #262626;
+}
+
+.rmm-drawer-body {
+  border-top: 1px solid #393939;
+  padding: 0.75rem 1rem 1rem;
+  background: #0f0f0f;
+}
+
+.rmm-drawer-pre {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #f4f4f4;
+}
+
+/* Legacy Carbon Bridge iframe */
+.rmm-legacy-frame {
+  width: 100%;
+  height: calc(100vh - 3rem - 2.5rem);
+  border: none;
+  display: block;
+  background: var(--cds-background);
+}
+
+/* Inline code pill */
+.rmm-code-inline {
+  background: var(--cds-layer-accent-01);
+  color: var(--cds-text-primary);
+  padding: 0.1rem 0.35rem;
+  font-size: 0.75rem;
+}
