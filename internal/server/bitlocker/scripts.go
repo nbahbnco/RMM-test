@@ -133,7 +133,7 @@ try {
       encryption_method     = [string]$v.EncryptionMethod
       encryption_percentage = [double]$v.EncryptionPercentage
       lock_status           = [string]$v.LockStatus
-      key_protectors        = @($prots)
+      key_protectors        = $prots.ToArray()
     })
   }
 } catch {
@@ -150,7 +150,7 @@ $payload = [ordered]@{
   tpm_activated              = $tpmActivated
   ad_backup_policy_compliant = $adPolicyOk
   fve_policy                 = $fve
-  volumes                    = @($volsOut)
+  volumes                    = $volsOut.ToArray()
 }
 `
 
@@ -284,7 +284,7 @@ if ($backupAD -and $isDomain) {
 `+psScanSnippet+`
 $payload['action_note'] = ($notes -join '; ')
 $payload['backed_up_to_ad'] = $backedUp
-$payload['backed_up_protector_ids'] = @($backedUpIds)
+$payload['backed_up_protector_ids'] = $backedUpIds.ToArray()
 Write-Output ("`+ScanMarker+`" + ($payload | ConvertTo-Json -Depth 6 -Compress))
 `, psQuote(mp), psQuote(method), applyPolicy, usedOnly, reqAD, backupAD), nil
 }
@@ -316,7 +316,7 @@ foreach ($kp in $rpProts) {
 `+psScanSnippet+`
 $payload['action_note'] = "Backed up $($ids.Count) BitLocker recovery password(s) to AD DS on $mp"
 $payload['backed_up_to_ad'] = ($ids.Count -gt 0)
-$payload['backed_up_protector_ids'] = @($ids)
+$payload['backed_up_protector_ids'] = $ids.ToArray()
 Write-Output ("`+ScanMarker+`" + ($payload | ConvertTo-Json -Depth 6 -Compress))
 `, psQuote(mp)), nil
 }
@@ -359,7 +359,7 @@ foreach ($oldId in $oldIds) {
 `+psScanSnippet+`
 $payload['action_note'] = "Rotated BitLocker RecoveryPassword on $mp (removed $($oldIds.Count) old protector(s))"
 $payload['backed_up_to_ad'] = ($backedUpIds.Count -gt 0)
-$payload['backed_up_protector_ids'] = @($backedUpIds)
+$payload['backed_up_protector_ids'] = $backedUpIds.ToArray()
 Write-Output ("`+ScanMarker+`" + ($payload | ConvertTo-Json -Depth 6 -Compress))
 `, psQuote(mp), bFlag), nil
 }

@@ -243,7 +243,7 @@ foreach ($g in $localGroups) {
     name        = [string]$g.Name
     description = [string]$g.Description
     sid         = [string]$g.SID.Value
-    members     = @($members)
+    members     = $members.ToArray()
   })
 }
 
@@ -254,7 +254,7 @@ foreach ($u in $localUsers) {
   $isBuiltin = ($sidStr -match '-(500|501|503|504)$')
   $key = ([string]$u.Name).ToLowerInvariant()
   $uGroups = @()
-  if ($userGroupMap.ContainsKey($key)) { $uGroups = @($userGroupMap[$key]) }
+  if ($userGroupMap.ContainsKey($key)) { $uGroups = $userGroupMap[$key].ToArray() }
   $pwdLastSet = ''
   if ($u.PasswordLastSet) { $pwdLastSet = $u.PasswordLastSet.ToUniversalTime().ToString('o') }
   $lastLogon = ''
@@ -283,8 +283,8 @@ foreach ($u in $localUsers) {
 $payload = [ordered]@{
   computer_name = $comp
   domain_joined = $domainJoined
-  users         = @($usersOut)
-  groups        = @($groupsOut)
+  users         = $usersOut.ToArray()
+  groups        = $groupsOut.ToArray()
 }
 Write-Output ("` + ScanMarker + `" + ($payload | ConvertTo-Json -Depth 6 -Compress))
 `
@@ -513,7 +513,7 @@ if (-not $u) {
   if (-not $createIfMissing) {
     throw "Managed Local LAPS account '$targetName' does not exist and create_if_missing is disabled"
   }
-  $u = New-LocalUser -Name $targetName -Password $secPw -FullName 'RMM Managed Local LAPS Admin' -Description 'Managed by RMM Local LAPS — password rotated automatically' -PasswordNeverExpires:$true -ErrorAction Stop
+  $u = New-LocalUser -Name $targetName -Password $secPw -FullName 'RMM Managed Local LAPS Admin' -Description 'Managed by RMM Local LAPS (auto-rotated)' -PasswordNeverExpires:$true -ErrorAction Stop
   $created = $true
 } else {
   Set-LocalUser -Name $u.Name -Password $secPw -PasswordNeverExpires:$true -ErrorAction Stop

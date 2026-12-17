@@ -1173,7 +1173,8 @@ $rd = "C:\Program Files\RustDesk\rustdesk.exe"
 if (-not (Test-Path $rd)) { Write-Error "RustDesk is not installed on this endpoint"; exit 1 }
 Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue
 & $rd --password $env:RMM_RD_OTP | Out-Null
-$peerId = (& $rd --get-id | Write-Output).Trim()
+$peerId = (& $rd --get-id 2>$null | Out-String).Trim()
+if (-not $peerId) { Write-Error "RustDesk did not return a Peer ID (desktop session required)"; exit 1 }
 Write-Output "RUSTDESK_ID=$peerId"
 `
 	sp := protocol.ScriptJobPayload{

@@ -211,9 +211,10 @@ export interface FileEntry {
 }
 
 export interface RustDeskJITResponse {
-  peer_id: string;
-  otp: string;
   job_id: string;
+  ephemeral_otp: string;
+  rustdesk_id: string;
+  launch_uri?: string;
 }
 
 export interface DispatchScriptResponse {

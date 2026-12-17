@@ -415,7 +415,7 @@ export function LiveTroubleshootingView() {
         { method: 'POST' },
       );
       setRdPanel(res);
-      notify('success', 'RustDesk JIT OTP rotated', `Peer ID ${res.peer_id}`);
+      notify('success', 'RustDesk JIT OTP rotated', res.rustdesk_id ? `Peer ID ${res.rustdesk_id}` : `Job ${res.job_id.slice(0, 8)}`);
     } catch (ex) {
       notify('error', 'RustDesk JIT failed', ex instanceof Error ? ex.message : String(ex));
     } finally {
@@ -507,8 +507,8 @@ export function LiveTroubleshootingView() {
             <InlineNotification
               kind="info"
               lowContrast
-              title={`RustDesk Ready · Peer ID: ${rdPanel.peer_id}`}
-              subtitle={`One-Time Password: ${rdPanel.otp}`}
+              title={`RustDesk Ready · Peer ID: ${rdPanel.rustdesk_id || '(fetching…)'}`}
+              subtitle={`One-Time Password: ${rdPanel.ephemeral_otp}`}
               onClose={() => setRdPanel(null)}
             />
             <div className="rmm-row" style={{ marginTop: '0.5rem' }}>
@@ -517,21 +517,23 @@ export function LiveTroubleshootingView() {
                 size="sm"
                 renderIcon={Copy}
                 onClick={() => {
-                  void navigator.clipboard.writeText(rdPanel.otp);
+                  void navigator.clipboard.writeText(rdPanel.ephemeral_otp);
                   notify('success', 'RustDesk OTP copied');
                 }}
               >
                 Copy OTP
               </Button>
-              <Button
-                as="a"
-                href={`rustdesk://${encodeURIComponent(rdPanel.peer_id)}`}
-                kind="primary"
-                size="sm"
-                renderIcon={Launch}
-              >
-                Open rustdesk://
-              </Button>
+              {rdPanel.rustdesk_id && (
+                <Button
+                  as="a"
+                  href={rdPanel.launch_uri || `rustdesk://${encodeURIComponent(rdPanel.rustdesk_id)}`}
+                  kind="primary"
+                  size="sm"
+                  renderIcon={Launch}
+                >
+                  Open rustdesk://
+                </Button>
+              )}
             </div>
           </div>
         )}
