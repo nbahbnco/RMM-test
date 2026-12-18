@@ -354,6 +354,33 @@ export function SettingsView() {
               </div>
             </div>
 
+            {rdConfig?.api && (
+              <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
+                <div style={{ flex: 1 }}>
+                  <TextInput
+                    id="settings-rd-api"
+                    labelText="API Server URL (Audit, Auto-Scrub & Read-Only Address Book)"
+                    readOnly
+                    value={rdConfig.api}
+                    className="rmm-mono"
+                  />
+                </div>
+                <Button
+                  kind="secondary"
+                  size="md"
+                  renderIcon={Copy}
+                  onClick={() => {
+                    if (rdConfig.api) {
+                      void navigator.clipboard.writeText(rdConfig.api);
+                      notify('success', 'RustDesk API server URL copied');
+                    }
+                  }}
+                >
+                  Copy URL
+                </Button>
+              </div>
+            )}
+
             <div className="rmm-row" style={{ flexWrap: 'wrap' }}>
               {rdConfig?.config_uri && (
                 <Button as="a" href={rdConfig.config_uri} kind="primary" size="sm" renderIcon={Launch}>

@@ -51,6 +51,7 @@ func TestManagerLoadsKeyFromFileDynamically(t *testing.T) {
 	dir := t.TempDir()
 	keyPath := filepath.Join(dir, "id_ed25519.pub")
 	mgr := NewManager("192.168.100.187", "", "", keyPath)
+	mgr.SetAPIURL("http://192.168.100.187:8090/")
 
 	if cfg := mgr.Config(); cfg.Enabled {
 		t.Fatalf("expected disabled before key file exists")
@@ -61,6 +62,20 @@ func TestManagerLoadsKeyFromFileDynamically(t *testing.T) {
 	cfg := mgr.Config()
 	if !cfg.Enabled || cfg.Key != "TestEd25519PublicKey=" || cfg.ConfigString == "" {
 		t.Fatalf("expected enabled config after key file appears: %+v", cfg)
+	}
+	if cfg.API != "http://192.168.100.187:8090" {
+		t.Fatalf("expected trimmed API URL, got %q", cfg.API)
+	}
+	raw, err := DecodeConfigString(cfg.ConfigString)
+	if err != nil {
+		t.Fatalf("decode config string: %v", err)
+	}
+	var decoded map[string]string
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal config string: %v", err)
+	}
+	if decoded["api"] != "http://192.168.100.187:8090" {
+		t.Fatalf("expected embedded api URL in --config string, got %+v", decoded)
 	}
 	if !strings.HasPrefix(cfg.ConfigURI, "rustdesk://config/") {
 		t.Fatalf("unexpected ConfigURI: %s", cfg.ConfigURI)

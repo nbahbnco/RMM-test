@@ -120,6 +120,7 @@ services:
       RMM_AGENT_LISTEN: "0.0.0.0:8443"
       RMM_ADMIN_LISTEN: "0.0.0.0:8090"
       RMM_RUSTDESK_HOST: "${RMM_RUSTDESK_HOST:-${RMM_PUBLIC_HOST:-192.168.100.187}}"
+      RMM_RUSTDESK_API_URL: "${RMM_RUSTDESK_API_URL:-http://${RMM_PUBLIC_HOST:-192.168.100.187}:8090}"
       RMM_RUSTDESK_KEY_FILE: "/etc/rustdesk-server/id_ed25519.pub"
     volumes:
       - rmm_rustdesk:/etc/rustdesk-server:ro

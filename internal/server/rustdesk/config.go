@@ -10,13 +10,14 @@ import (
 	"github.com/ivan/rmm/internal/server/agentbin"
 )
 
-// Config describes the active self-hosted RustDesk relay (hbbs/hbbr) configuration
-// and bundled Windows installer availability.
+// Config describes the active self-hosted RustDesk relay (hbbs/hbbr) configuration,
+// optional API server URL, and bundled Windows installer availability.
 type Config struct {
 	Enabled            bool   `json:"enabled"`
 	Host               string `json:"host,omitempty"`
 	Relay              string `json:"relay,omitempty"`
 	Key                string `json:"key,omitempty"`
+	API                string `json:"api,omitempty"`
 	ConfigString       string `json:"config_string,omitempty"`
 	ConfigURI          string `json:"config_uri,omitempty"`
 	InstallerAvailable bool   `json:"installer_available"`
@@ -27,7 +28,7 @@ type Config struct {
 	InstallerURL       string `json:"installer_url,omitempty"`
 }
 
-// Manager resolves self-hosted RustDesk relay parameters (host, relay, public key)
+// Manager resolves self-hosted RustDesk relay parameters (host, relay, public key, API URL)
 // and locates the bundled Windows installer (preferring an isolated sidecar fork
 // over a vanilla bundled MSI).
 type Manager struct {
@@ -35,6 +36,16 @@ type Manager struct {
 	relay     string
 	staticKey string
 	keyFile   string
+	apiURL    string
+}
+
+// SetAPIURL configures the RustDesk HTTP API base URL embedded in generated --config strings
+// (used by clients for connection/file audit reporting and the read-only RBAC address book).
+func (m *Manager) SetAPIURL(apiURL string) {
+	if m == nil {
+		return
+	}
+	m.apiURL = strings.TrimRight(strings.TrimSpace(apiURL), "/")
 }
 
 // NewManager creates a Manager configured from environment / startup values.
@@ -81,9 +92,10 @@ func (m *Manager) Config() Config {
 		cfg.Host = m.host
 		cfg.Relay = m.relay
 		cfg.Key = key
+		cfg.API = m.apiURL
 		if m.host != "" && key != "" {
 			cfg.Enabled = true
-			cfg.ConfigString = EncodeConfigString(m.host, m.relay, key)
+			cfg.ConfigString = EncodeConfigStringWithAPI(m.host, m.relay, key, m.apiURL)
 			cfg.ConfigURI = BuildConfigURI(cfg.ConfigString)
 		}
 	}
@@ -101,9 +113,15 @@ func (m *Manager) Config() Config {
 // EncodeConfigString produces RustDesk's official --config string:
 // compact JSON {"host":...,"relay":...,"api":"","key":...} -> unpadded base64 -> reversed.
 func EncodeConfigString(host, relay, key string) string {
+	return EncodeConfigStringWithAPI(host, relay, key, "")
+}
+
+// EncodeConfigStringWithAPI produces RustDesk's official --config string with an optional API server URL.
+func EncodeConfigStringWithAPI(host, relay, key, apiURL string) string {
 	host = strings.TrimSpace(host)
 	relay = strings.TrimSpace(relay)
 	key = strings.TrimSpace(key)
+	apiURL = strings.TrimRight(strings.TrimSpace(apiURL), "/")
 	if relay == "" {
 		relay = host
 	}
@@ -119,7 +137,7 @@ func EncodeConfigString(host, relay, key string) string {
 		Host:  host,
 		Relay: relay,
 		Key:   key,
-		API:   "",
+		API:   apiURL,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {

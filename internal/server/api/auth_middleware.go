@@ -35,10 +35,10 @@ func extractSessionToken(r *http.Request) string {
 
 func isPublicAdminRoute(r *http.Request) bool {
 	p := r.URL.Path
-	if r.Method == http.MethodGet && (p == "/" || p == "/legacy" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status" || p == "/api/v1/ui/prefs") {
+	if r.Method == http.MethodGet && (p == "/" || p == "/legacy" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status" || p == "/api/v1/ui/prefs" || p == "/api/login-options") {
 		return true
 	}
-	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout" || p == "/api/v1/ui/prefs") {
+	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout" || p == "/api/v1/ui/prefs" || p == "/api/audit/conn" || p == "/api/audit/file" || p == "/api/login" || p == "/api/logout") {
 		return true
 	}
 	if r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/auth/oidc/") {
@@ -121,7 +121,8 @@ func (s *Server) withAuthAndRBAC(next http.Handler) http.Handler {
 			return
 		case "viewer":
 			// Viewers are strictly read-only and cannot open interactive shells.
-			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			// Allow RustDesk's POST-based read-only address book queries.
+			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !isRustDeskReadOnlyQuery(r) {
 				writeErr(w, http.StatusForbidden, "viewer role is read-only")
 				return
 			}

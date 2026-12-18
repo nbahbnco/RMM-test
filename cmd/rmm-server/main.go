@@ -108,16 +108,23 @@ func main() {
 	agentHub := hub.New(store, vk, s3Store, pkiBundle, logger)
 	agentHub.StartReconciler(ctx)
 	apiSrv := api.New(store, vk, s3Store, agentHub, pkiBundle, org.ID, agentWSURL, logger)
+	_, adminPort, err := net.SplitHostPort(adminAddr)
+	if err != nil {
+		adminPort = "8090"
+	}
 	rdHost := envOr("RMM_RUSTDESK_HOST", publicHost)
 	rdRelay := envOr("RMM_RUSTDESK_RELAY", rdHost)
 	rdKey := strings.TrimSpace(os.Getenv("RMM_RUSTDESK_KEY"))
 	rdKeyFile := envOr("RMM_RUSTDESK_KEY_FILE", "/etc/rustdesk-server/id_ed25519.pub")
+	rdAPIURL := envOr("RMM_RUSTDESK_API_URL", "http://"+publicHost+":"+adminPort)
 	rdMgr := rustdesk.NewManager(rdHost, rdRelay, rdKey, rdKeyFile)
+	rdMgr.SetAPIURL(rdAPIURL)
 	apiSrv.SetRustDesk(rdMgr)
 	if rdCfg := rdMgr.Config(); rdCfg.Enabled {
 		logger.Info("self-hosted RustDesk relay configured",
 			"host", rdCfg.Host,
 			"relay", rdCfg.Relay,
+			"api", rdCfg.API,
 			"installer_available", rdCfg.InstallerAvailable,
 			"installer_sidecar", rdCfg.InstallerSidecar,
 		)

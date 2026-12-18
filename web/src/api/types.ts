@@ -233,6 +233,7 @@ export interface RustDeskRelayConfig {
   host?: string;
   relay?: string;
   key?: string;
+  api?: string;
   config_string?: string;
   config_uri?: string;
   installer_available?: boolean;

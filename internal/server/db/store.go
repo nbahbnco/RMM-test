@@ -636,6 +636,35 @@ func (s *Store) GetAgent(ctx context.Context, agentID string) (*Agent, error) {
 	return &list[0], nil
 }
 
+// GetAgentByRustDeskID looks up the most recently seen enrolled agent matching a RustDesk Peer ID.
+func (s *Store) GetAgentByRustDeskID(ctx context.Context, rustdeskID string) (*Agent, error) {
+	rustdeskID = strings.TrimSpace(rustdeskID)
+	if rustdeskID == "" {
+		return nil, pgx.ErrNoRows
+	}
+	var a Agent
+	var ram int64
+	err := s.pool.QueryRow(ctx, `
+		SELECT a.id::text, a.org_id::text, COALESCE(o.name, ''), a.hostname, a.os, a.arch, a.os_version, a.agent_version,
+		       a.cpu_count, a.total_ram_mb, a.active_user, a.rustdesk_id, a.cert_fingerprint, a.enrolled_at, a.last_seen_at
+		FROM agents a
+		LEFT JOIN organizations o ON o.id = a.org_id
+		WHERE a.rustdesk_id = $1
+		ORDER BY a.last_seen_at DESC
+		LIMIT 1
+	`, rustdeskID).Scan(&a.ID, &a.OrgID, &a.OrgName, &a.Hostname, &a.OS, &a.Arch, &a.OSVersion, &a.AgentVersion,
+		&a.CPUCount, &ram, &a.ActiveUser, &a.RustDeskID, &a.CertFingerprint, &a.EnrolledAt, &a.LastSeenAt)
+	if err != nil {
+		return nil, err
+	}
+	a.TotalRAMMB = uint64(ram)
+	list := []Agent{a}
+	if err := s.hydrateAgentMemberships(ctx, list); err != nil {
+		return nil, err
+	}
+	return &list[0], nil
+}
+
 func (s *Store) ListAgents(ctx context.Context) ([]Agent, error) {
 	return s.ListAgentsFiltered(ctx, AgentFilter{})
 }
