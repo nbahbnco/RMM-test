@@ -48,7 +48,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: google/osv-scanner-action@v2.8.0
+      # The repo's root action.yml is a stub; the real action lives in a
+      # subdirectory (docker-based).
+      - uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
         with:
           scan-args: |-
             --lockfile=go.mod
