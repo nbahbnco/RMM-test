@@ -37,6 +37,7 @@ import {
 } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { DiskEncryptionBadge } from '../components/DiskEncryptionBadge';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -119,6 +120,7 @@ interface AgentInventoryDetail extends AgentInventorySummary {
     used_percent: number;
     free_percent: number;
     bitlocker_status?: string;
+    bitlocker_protection?: string;
   }[];
   security?: {
     defender_enabled: boolean;
@@ -569,14 +571,31 @@ export function InventoryMonitoringView() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="rmm-row" style={{ gap: '0.25rem' }}>
-                            <Tag size="sm" type={ep.defender_enabled ? 'green' : 'red'}>
-                              {ep.defender_enabled ? 'Defender OK' : 'Defender Off'}
-                            </Tag>
-                            <Tag size="sm" type={ep.bitlocker_encrypted ? 'green' : 'warm-gray'}>
-                              {ep.bitlocker_encrypted ? 'BitLocker' : 'Unencrypted'}
-                            </Tag>
-                            {ep.tpm_ready && <Tag size="sm" type="blue">TPM</Tag>}
+                          <div className="rmm-row" style={{ gap: '0.25rem', flexWrap: 'wrap' }}>
+                            {ep.bitlocker_encrypted && (
+                              <DiskEncryptionBadge label="BitLocker" title="BitLocker / Disk Encryption enabled" />
+                            )}
+                            {ep.has_inventory ? (
+                              <>
+                                {!ep.bitlocker_encrypted && (
+                                  <Tag size="sm" type="warm-gray">Unencrypted</Tag>
+                                )}
+                                {!ep.defender_enabled && (
+                                  <Tag size="sm" type="red">Defender Off</Tag>
+                                )}
+                                {!ep.realtime_protection && (
+                                  <Tag size="sm" type="red">Realtime AV Off</Tag>
+                                )}
+                                {!ep.tpm_ready && (
+                                  <Tag size="sm" type="warm-gray">No TPM</Tag>
+                                )}
+                                {!ep.secure_boot && (
+                                  <Tag size="sm" type="warm-gray">Secure Boot Off</Tag>
+                                )}
+                              </>
+                            ) : (
+                              <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>—</span>
+                            )}
                             {ep.open_alert_count > 0 && (
                               <Tag size="sm" type="red">
                                 {ep.open_alert_count} alert(s)
@@ -1014,13 +1033,40 @@ export function InventoryMonitoringView() {
                   </Tile>
                   <Tile>
                     <h4 className="rmm-section-title">Security Posture</h4>
-                    <div className="rmm-row" style={{ flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-                      <Tag type={detailData.inventory.security?.defender_enabled ? 'green' : 'red'}>Defender</Tag>
-                      <Tag type={detailData.inventory.security?.realtime_protection ? 'green' : 'red'}>Realtime AV</Tag>
-                      <Tag type={detailData.inventory.security?.tpm_ready ? 'green' : 'warm-gray'}>TPM Ready</Tag>
-                      <Tag type={detailData.inventory.security?.secure_boot ? 'green' : 'warm-gray'}>Secure Boot</Tag>
-                      <Tag type={detailData.inventory.security?.uac_enabled ? 'green' : 'red'}>UAC</Tag>
-                    </div>
+                    {(() => {
+                      const sec = detailData.inventory.security;
+                      const warnings: { label: string; kind: 'red' | 'warm-gray' }[] = [];
+                      if (!sec?.defender_enabled) warnings.push({ label: 'Defender Off', kind: 'red' });
+                      if (!sec?.realtime_protection) warnings.push({ label: 'Realtime AV Off', kind: 'red' });
+                      if (!sec?.uac_enabled) warnings.push({ label: 'UAC Disabled', kind: 'red' });
+                      if (!sec?.tpm_ready) warnings.push({ label: 'TPM Not Ready', kind: 'warm-gray' });
+                      if (!sec?.secure_boot) warnings.push({ label: 'Secure Boot Off', kind: 'warm-gray' });
+                      if (!detailData.inventory.bitlocker_encrypted) {
+                        warnings.push({ label: 'Disk Unencrypted', kind: 'warm-gray' });
+                      }
+                      return (
+                        <div style={{ marginBottom: '0.75rem' }}>
+                          <div className="rmm-row" style={{ flexWrap: 'wrap', gap: '0.375rem', marginBottom: warnings.length === 0 ? '0.35rem' : 0 }}>
+                            {detailData.inventory.bitlocker_encrypted && (
+                              <DiskEncryptionBadge
+                                label="BitLocker Enabled"
+                                title={detailData.inventory.bitlocker_os_status || 'BitLocker / Disk Encryption enabled'}
+                              />
+                            )}
+                            {warnings.map((w) => (
+                              <Tag key={w.label} type={w.kind}>
+                                ⚠ {w.label}
+                              </Tag>
+                            ))}
+                          </div>
+                          {warnings.length === 0 && (
+                            <div style={{ fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
+                              No deviations from sane defaults (Defender, Realtime AV, TPM, Secure Boot, UAC).
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div style={{ fontSize: '0.8125rem' }}>
                       <strong>Local Administrators:</strong>{' '}
                       <span className="rmm-mono">{(detailData.inventory.security?.local_admins || []).join(', ') || '-'}</span>
@@ -1046,7 +1092,13 @@ export function InventoryMonitoringView() {
                         <TableCell className="rmm-mono">
                           {d.free_gb.toFixed(1)} GB / {d.total_gb.toFixed(1)} GB ({d.free_percent.toFixed(1)}% free)
                         </TableCell>
-                        <TableCell>{d.bitlocker_status || '-'}</TableCell>
+                        <TableCell>
+                          {/fullyencrypted|encryptioninprogress|on\b/i.test(d.bitlocker_status || '') || /on\b/i.test(d.bitlocker_protection || '') ? (
+                            <DiskEncryptionBadge label={d.bitlocker_status || 'Encrypted'} title={`BitLocker: ${d.bitlocker_status || 'Encrypted'}`} />
+                          ) : (
+                            d.bitlocker_status || '-'
+                          )}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

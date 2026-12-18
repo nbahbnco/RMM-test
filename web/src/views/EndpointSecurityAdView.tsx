@@ -27,6 +27,7 @@ import {
 import { Add, Copy, Download, Locked, Password, Renew, Save, Search } from '@carbon/icons-react';
 import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { DiskEncryptionBadge } from '../components/DiskEncryptionBadge';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -434,8 +435,8 @@ export function EndpointSecurityAdView() {
                   <TableHead>
                     <TableRow>
                       <TableHeader>Hostname</TableHeader>
-                      <TableHeader>TPM</TableHeader>
-                      <TableHeader>Compliance</TableHeader>
+                      <TableHeader>Deviations</TableHeader>
+                      <TableHeader>Encryption</TableHeader>
                       <TableHeader>AD Escrow Keys</TableHeader>
                       <TableHeader>Actions</TableHeader>
                     </TableRow>
@@ -445,12 +446,23 @@ export function EndpointSecurityAdView() {
                       <TableRow key={b.agent_id}>
                         <TableCell><strong>{b.hostname || b.agent_id.slice(0, 8)}</strong></TableCell>
                         <TableCell>
-                          <Tag size="sm" type={b.tpm_ready ? 'green' : b.tpm_present ? 'warm-gray' : 'cool-gray'}>
-                            {b.tpm_ready ? 'TPM Ready' : b.tpm_present ? 'TPM Present' : 'No TPM'}
-                          </Tag>
+                          {!b.tpm_ready ? (
+                            <Tag size="sm" type="warm-gray">
+                              ⚠ {b.tpm_present ? 'TPM Not Ready' : 'No TPM'}
+                            </Tag>
+                          ) : (
+                            <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>—</span>
+                          )}
                         </TableCell>
                         <TableCell>
-                          <Tag size="sm" type={b.os_encrypted ? 'green' : 'warm-gray'}>{b.compliance_state || 'unscanned'}</Tag>
+                          {b.os_encrypted ? (
+                            <DiskEncryptionBadge
+                              label={b.compliance_state || 'Encrypted'}
+                              title={`Disk Encryption active (${b.compliance_state || 'encrypted'})`}
+                            />
+                          ) : (
+                            <Tag size="sm" type="warm-gray">⚠ {b.compliance_state || 'unencrypted'}</Tag>
+                          )}
                         </TableCell>
                         <TableCell className="rmm-mono">{b.ad_escrow_count}</TableCell>
                         <TableCell>
