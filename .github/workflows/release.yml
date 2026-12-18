@@ -173,6 +173,25 @@ jobs:
             echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
           fi
 
+      # Runner->github.com fetches are intermittently flaky; caching the
+      # cargo git/registry and pub caches keeps repeated runs from
+      # re-cloning the whole dependency tree.
+      - name: Cache cargo git/registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\Users\runneradmin\.cargo\git
+            C:\Users\runneradmin\.cargo\registry
+          key: cargo-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-v1
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: C:\Users\runneradmin\AppData\Local\Pub\Cache
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v1
+          restore-keys: pub-${{ runner.os }}-
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

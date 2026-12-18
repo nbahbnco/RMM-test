@@ -131,10 +131,21 @@ echo "[3/5] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
     cargo install cargo-expand --version 1.0.95 --locked
     cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
   fi
-  ( cd flutter && flutter pub get )
-  # Codegen reads cargo metadata, which fetches every git dependency of the
-  # workspace; runner->github.com connectivity is intermittently flaky, so
-  # retry a few times (the cargo git db warms up between attempts).
+  # Runner->github.com fetches are intermittently flaky (300s timeouts on
+  # random deps); retry pub get and codegen a few times — the caches warm up
+  # between attempts.
+  pubget_ok=0
+  for attempt in 1 2 3; do
+    if ( cd flutter && flutter pub get ); then
+      pubget_ok=1
+      break
+    fi
+    echo "[pub] attempt ${attempt} failed; retrying in 20s" >&2
+    sleep 20
+  done
+  [ "$pubget_ok" = "1" ] || { echo "error: flutter pub get failed after 3 attempts" >&2; exit 1; }
+  # flutter_rust_bridge codegen reads cargo metadata, which fetches every
+  # git dependency of the workspace.
   codegen_ok=0
   for attempt in 1 2 3; do
     if flutter_rust_bridge_codegen \
