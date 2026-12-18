@@ -113,8 +113,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Test releases (rc/alpha/beta/dev) build software codecs only -> no
-      # vcpkg native deps and no need for the (slow, ~1 GB) vcpkg cache.
+      # Test releases (rc/alpha/beta/dev) build software codecs only; real
+      # releases build with --hwcodec --vram.
       - name: Decide hardware-codec build
         run: |
           TAG='${{ github.event.inputs.tag }}'
@@ -124,15 +124,16 @@ jobs:
             *)                         echo "RUSTDESK_HWCODEC=1" >> "$GITHUB_ENV" ;;
           esac
 
+      # The vcpkg native-dep builds (opus/libvpx/aom, or FFmpeg on release
+      # tags) are the slowest part; cache the installed tree + downloads.
       - name: Cache vcpkg packages
-        if: env.RUSTDESK_HWCODEC == '1'
         uses: actions/cache@v4
         with:
           path: |
             C:\vcpkg\downloads
             C:\vcpkg\installed
-          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-v1
-          restore-keys: vcpkg-${{ runner.os }}-
+          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-hw${{ env.RUSTDESK_HWCODEC }}-v1
+          restore-keys: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-hw
 
       - name: Install Windows build tools (WiX, nasm, LLVM)
         run: choco install -y --no-progress wixtoolset nasm llvm

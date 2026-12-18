@@ -38,15 +38,23 @@ echo "[3/4] Building Windows release binary and MSI..."
 (
   cd "${WORK_DIR}"
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
-    # build.py (tag 1.5.3) has no --vcpkg flag; install the manifest deps
-    # (ffmpeg w/ amf+nvcodec+qsv, libvpx, opus, libyuv, ...) ourselves first.
-    # The ffmpeg entries in vcpkg.json only apply to a *static* triplet, which
-    # is also what hwcodec/vram link against (x64-windows-static).
+    # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
     VCPKG_DEFAULT_TRIPLET=x64-windows-static vcpkg install
     python3 build.py --flutter --hwcodec --vram
   else
-    # RUSTDESK_HWCODEC=0: software codecs only (test releases). The vcpkg
-    # native deps are only needed by --hwcodec/--vram, so skip them.
+    # RUSTDESK_HWCODEC=0 (test releases): software codecs only. FFmpeg/mfx
+    # are exclusively consumed by --hwcodec, so strip them from the manifest
+    # to skip the multi-hour FFmpeg source build; opus/libvpx/libyuv/aom
+    # are still required by the base build (e.g. magnum-opus).
+    python3 -c '
+import json
+with open("vcpkg.json") as f:
+    m = json.load(f)
+m["dependencies"] = [d for d in m["dependencies"] if d.get("name") not in ("ffmpeg", "mfx-dispatch")]
+with open("vcpkg.json", "w") as f:
+    json.dump(m, f, indent=2)
+'
+    VCPKG_DEFAULT_TRIPLET=x64-windows-static vcpkg install
     python3 build.py --flutter
   fi
 )
