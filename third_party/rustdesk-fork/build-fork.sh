@@ -136,6 +136,20 @@ echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
     --rust-input ./src/flutter_ffi.rs \
     --dart-output ./flutter/lib/generated_bridge.dart \
     --c-output ./flutter/macos/Runner/bridge_generated.h
+  # build.py copies the virtual-display DLL from target/release/deps/, but
+  # modern cargo puts cdylib artifacts only in target/release/. Pre-build the
+  # crate and stage a copy where build.py looks for it (Windows only).
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      if [ -d libs/virtual_display/dylib ] && [ ! -f target/release/deps/dylib_virtual_display.dll ]; then
+        ( cd libs/virtual_display/dylib && cargo build --locked --release )
+        if [ -f target/release/dylib_virtual_display.dll ]; then
+          mkdir -p target/release/deps
+          cp target/release/dylib_virtual_display.dll target/release/deps/
+        fi
+      fi
+      ;;
+  esac
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
     # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
     VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" "${VCPKG_CMD}" install
