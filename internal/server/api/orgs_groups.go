@@ -20,7 +20,13 @@ func (s *Server) handleListOrganizations(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, orgs)
+	filtered := make([]db.Organization, 0, len(orgs))
+	for _, o := range orgs {
+		if reqCanAccessOrg(r, o.ID) {
+			filtered = append(filtered, o)
+		}
+	}
+	writeJSON(w, http.StatusOK, filtered)
 }
 
 func (s *Server) handleGetOrganization(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +37,10 @@ func (s *Server) handleGetOrganization(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !reqCanAccessOrg(r, org.ID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	writeJSON(w, http.StatusOK, org)

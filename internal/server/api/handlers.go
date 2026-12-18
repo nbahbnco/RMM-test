@@ -484,6 +484,13 @@ func (s *Server) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	scoped := make([]db.Agent, 0, len(agents))
+	for _, a := range agents {
+		if reqCanAccessOrg(r, a.OrgID) {
+			scoped = append(scoped, a)
+		}
+	}
+	agents = scoped
 	ids := make([]string, len(agents))
 	for i := range agents {
 		ids[i] = agents[i].ID
@@ -502,6 +509,10 @@ func (s *Server) handleGetAgent(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "agent not found")
 		return
 	}
+	if !reqCanAccessOrg(r, a.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
 	onlineMap, _ := s.vk.OnlineSet(r.Context(), []string{a.ID})
 	a.Online = onlineMap[a.ID] || s.hub.IsConnected(a.ID)
 	writeJSON(w, http.StatusOK, a)
@@ -515,10 +526,13 @@ func (s *Server) handleListScripts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if list == nil {
-		list = []db.Script{}
+	scoped := make([]db.Script, 0, len(list))
+	for _, sc := range list {
+		if sc.OrgID == "" || reqCanAccessOrg(r, sc.OrgID) {
+			scoped = append(scoped, sc)
+		}
 	}
-	writeJSON(w, http.StatusOK, list)
+	writeJSON(w, http.StatusOK, scoped)
 }
 
 func (s *Server) handleCreateScript(w http.ResponseWriter, r *http.Request) {
@@ -1116,16 +1130,23 @@ func (s *Server) handleListJobs(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if jobs == nil {
-		jobs = []db.Job{}
+	scoped := make([]db.Job, 0, len(jobs))
+	for _, j := range jobs {
+		if reqCanAccessOrg(r, j.OrgID) {
+			scoped = append(scoped, j)
+		}
 	}
-	writeJSON(w, http.StatusOK, jobs)
+	writeJSON(w, http.StatusOK, scoped)
 }
 
 func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
 	j, err := s.store.GetJob(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "job not found")
+		return
+	}
+	if !reqCanAccessOrg(r, j.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	writeJSON(w, http.StatusOK, j)
@@ -1135,6 +1156,10 @@ func (s *Server) handleGetFailureLog(w http.ResponseWriter, r *http.Request) {
 	j, err := s.store.GetJob(r.Context(), r.PathValue("id"))
 	if err != nil || j.FailureLogS3Key == "" {
 		writeErr(w, http.StatusNotFound, "no failure log stored for this job")
+		return
+	}
+	if !reqCanAccessOrg(r, j.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	data, err := s.s3.GetObjectBytes(r.Context(), j.FailureLogS3Key, 4<<20)
@@ -1150,6 +1175,10 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 	j, err := s.store.GetJob(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "job not found")
+		return
+	}
+	if !reqCanAccessOrg(r, j.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	if err := s.hub.CancelJob(r.Context(), j.AgentID, j.ID); err != nil {
@@ -1169,6 +1198,10 @@ func (s *Server) handleStreamJob(w http.ResponseWriter, r *http.Request) {
 	j, err := s.store.GetJob(r.Context(), jobID)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "job not found")
+		return
+	}
+	if !reqCanAccessOrg(r, j.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 
@@ -1337,6 +1370,10 @@ func (s *Server) handleRustDeskJITScrub(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusNotFound, "agent not found")
 		return
 	}
+	if !reqCanAccessOrg(r, ag.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
 	if s.rdScrub != nil {
 		s.rdScrub.Cancel(ag.ID)
 	}
@@ -1357,6 +1394,10 @@ func (s *Server) handleRustDeskJIT(w http.ResponseWriter, r *http.Request) {
 	ag, err := s.store.GetAgent(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if !reqCanAccessOrg(r, ag.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 

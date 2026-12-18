@@ -22,6 +22,17 @@ func sessionFromCtx(ctx context.Context) *valkey.SessionRecord {
 	return nil
 }
 
+// reqCanAccessOrg enforces users.allowed_org_ids scoping for authenticated non-admin
+// technicians. Open-mode requests (nil session), admins, and users with an empty
+// allowed_org_ids list retain full multi-org access.
+func reqCanAccessOrg(r *http.Request, orgID string) bool {
+	sess := sessionFromCtx(r.Context())
+	if sess == nil {
+		return true
+	}
+	return agentAllowedForSession(sess, orgID)
+}
+
 func extractSessionToken(r *http.Request) string {
 	if c, err := r.Cookie(sessionCookieName); err == nil && strings.TrimSpace(c.Value) != "" {
 		return strings.TrimSpace(c.Value)

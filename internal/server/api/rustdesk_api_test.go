@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/ivan/rmm/internal/server/auth"
 	"github.com/ivan/rmm/internal/server/db"
+	"github.com/ivan/rmm/internal/server/hub"
 	"github.com/ivan/rmm/internal/server/valkey"
 	"github.com/ivan/rmm/pkg/protocol"
 )
@@ -205,7 +206,8 @@ func TestRustDeskAPIEndToEnd(t *testing.T) {
 	}()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := New(store, vk, nil, nil, pkiBundle, defaultOrg.ID, "wss://127.0.0.1:8443/agent/ws", logger)
+	agentHub := hub.New(store, vk, nil, pkiBundle, logger)
+	srv := New(store, vk, nil, agentHub, pkiBundle, defaultOrg.ID, "wss://127.0.0.1:8443/agent/ws", logger)
 	defer srv.StopBackgroundTimers()
 
 	ts := httptest.NewServer(srv.AdminMux())
@@ -281,6 +283,20 @@ func TestRustDeskAPIEndToEnd(t *testing.T) {
 	code, b = doReq(http.MethodGet, "/api/ab", viewerTok, nil)
 	if code != http.StatusOK || !strings.Contains(string(b), rdPeerA) || strings.Contains(string(b), rdPeerB) {
 		t.Fatalf("viewer legacy /api/ab RBAC mismatch = %d %s", code, b)
+	}
+
+	// 3b. Core /api/v1/* endpoints also enforce allowed_org_ids RBAC
+	if code, b := doReq(http.MethodGet, "/api/v1/organizations", viewerTok, nil); code != http.StatusOK || !strings.Contains(string(b), orgA.ID) || strings.Contains(string(b), orgB.ID) {
+		t.Fatalf("viewer /api/v1/organizations RBAC mismatch = %d %s", code, b)
+	}
+	if code, _ := doReq(http.MethodGet, "/api/v1/organizations/"+orgB.ID, viewerTok, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer GET orgB = %d, want 403", code)
+	}
+	if code, b := doReq(http.MethodGet, "/api/v1/agents", viewerTok, nil); code != http.StatusOK || !strings.Contains(string(b), agAID) || strings.Contains(string(b), agBID) {
+		t.Fatalf("viewer /api/v1/agents RBAC mismatch = %d %s", code, b)
+	}
+	if code, _ := doReq(http.MethodGet, "/api/v1/agents/"+agBID, viewerTok, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer GET agentB = %d, want 403", code)
 	}
 
 	// 4. Admin sees BOTH orgA and orgB peers; write attempts return 403
