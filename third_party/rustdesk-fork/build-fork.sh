@@ -132,10 +132,22 @@ echo "[3/5] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
     cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
   fi
   ( cd flutter && flutter pub get )
-  flutter_rust_bridge_codegen \
-    --rust-input ./src/flutter_ffi.rs \
-    --dart-output ./flutter/lib/generated_bridge.dart \
-    --c-output ./flutter/macos/Runner/bridge_generated.h
+  # Codegen reads cargo metadata, which fetches every git dependency of the
+  # workspace; runner->github.com connectivity is intermittently flaky, so
+  # retry a few times (the cargo git db warms up between attempts).
+  codegen_ok=0
+  for attempt in 1 2 3; do
+    if flutter_rust_bridge_codegen \
+      --rust-input ./src/flutter_ffi.rs \
+      --dart-output ./flutter/lib/generated_bridge.dart \
+      --c-output ./flutter/macos/Runner/bridge_generated.h; then
+      codegen_ok=1
+      break
+    fi
+    echo "[codegen] attempt ${attempt} failed; retrying in 20s" >&2
+    sleep 20
+  done
+  [ "$codegen_ok" = "1" ] || { echo "error: flutter_rust_bridge_codegen failed after 3 attempts" >&2; exit 1; }
   # build.py copies the virtual-display DLL from target/release/deps/, but
   # modern cargo puts cdylib artifacts only in target/release/. Pre-build the
   # crate and stage a copy where build.py looks for it (Windows only).
