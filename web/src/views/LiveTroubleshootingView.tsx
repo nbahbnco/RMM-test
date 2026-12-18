@@ -49,9 +49,11 @@ import { FitAddon } from '@xterm/addon-fit';
 import { apiJSON, formatBytes } from '../api/client';
 import type { FileEntry, ProcessInfo, RustDeskJITResponse, ServiceInfo } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 export function LiveTroubleshootingView() {
   const { agents, liveAgentId, setLiveAgentId, notify } = useConsole();
+  const { t } = useI18n();
 
   const selectedAgent = useMemo(
     () => agents.find((a) => a.id === liveAgentId) || null,
@@ -468,10 +470,8 @@ export function LiveTroubleshootingView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Live Troubleshooting</h1>
-          <p className="rmm-page-subtitle">
-            Interactive VT100/ConPTY terminal (xterm.js), zero-interruption Backstage tools, and RustDesk JIT
-          </p>
+          <h1 className="rmm-page-title">{t('live.title')}</h1>
+          <p className="rmm-page-subtitle">{t('live.subtitle')}</p>
         </div>
       </div>
 
@@ -488,23 +488,23 @@ export function LiveTroubleshootingView() {
           <div className="rmm-row" style={{ flex: 1, minWidth: '280px' }}>
             <Select
               id="live-agent-select"
-              labelText="Target Endpoint"
+              labelText={t('live.target_endpoint')}
               value={liveAgentId}
               onChange={(e) => setLiveAgentId(e.target.value)}
               style={{ minWidth: '280px' }}
             >
-              {agents.length === 0 && <SelectItem value="" text="No endpoints enrolled" />}
+              {agents.length === 0 && <SelectItem value="" text={t('live.no_endpoints')} />}
               {agents.map((a) => (
                 <SelectItem
                   key={a.id}
                   value={a.id}
-                  text={`${a.hostname} (${a.online ? 'Online' : 'Offline'} · ${a.os}/${a.arch})`}
+                  text={`${a.hostname} (${a.online ? t('common.online') : t('common.offline')} · ${a.os}/${a.arch})`}
                 />
               ))}
             </Select>
             {selectedAgent && (
               <Tag size="md" type={selectedAgent.online ? 'green' : 'red'}>
-                {selectedAgent.online ? 'Online' : 'Offline'}
+                {selectedAgent.online ? t('common.online') : t('common.offline')}
               </Tag>
             )}
           </div>
@@ -516,7 +516,7 @@ export function LiveTroubleshootingView() {
             disabled={!selectedAgent?.online || rdBusy}
             onClick={() => void triggerRustDeskJIT()}
           >
-            {rdBusy ? 'Rotating OTP…' : 'RustDesk JIT Session'}
+            {rdBusy ? t('live.rustdesk_rotating') : t('live.rustdesk_jit')}
           </Button>
         </div>
 
@@ -538,7 +538,7 @@ export function LiveTroubleshootingView() {
                   size="sm"
                   renderIcon={Launch}
                 >
-                  {rdPanel.server_host ? 'Launch Direct (Host + Key + OTP)' : 'Open rustdesk://'}
+                  {rdPanel.server_host ? t('live.rustdesk_launch_direct') : t('live.rustdesk_open_uri')}
                 </Button>
               )}
               {rdPanel.config_uri && (
@@ -549,7 +549,7 @@ export function LiveTroubleshootingView() {
                   size="sm"
                   renderIcon={Launch}
                 >
-                  Configure Local Client
+                  {t('live.rustdesk_configure_client')}
                 </Button>
               )}
               <Button
@@ -561,7 +561,7 @@ export function LiveTroubleshootingView() {
                   notify('success', 'RustDesk OTP copied');
                 }}
               >
-                Copy OTP
+                {t('live.rustdesk_copy_otp')}
               </Button>
               {rdPanel.server_key && (
                 <Button
@@ -573,7 +573,7 @@ export function LiveTroubleshootingView() {
                     notify('success', 'Relay public key copied');
                   }}
                 >
-                  Copy Relay Key
+                  {t('live.rustdesk_copy_key')}
                 </Button>
               )}
               {rdPanel.cli_command && (
@@ -586,7 +586,7 @@ export function LiveTroubleshootingView() {
                     notify('success', 'RustDesk CLI command copied');
                   }}
                 >
-                  Copy CLI Command
+                  {t('live.rustdesk_copy_cli')}
                 </Button>
               )}
               <Button
@@ -595,7 +595,7 @@ export function LiveTroubleshootingView() {
                 disabled={rdScrubBusy}
                 onClick={() => void scrubRustDeskOTP()}
               >
-                {rdScrubBusy ? 'Scrubbing…' : 'Scrub OTP Now'}
+                {rdScrubBusy ? t('live.rustdesk_scrubbing') : t('live.rustdesk_scrub')}
               </Button>
             </div>
           </div>

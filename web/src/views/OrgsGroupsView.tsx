@@ -29,9 +29,11 @@ import {
 import { Add, Copy, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 export function OrgsGroupsView() {
   const { orgs, groups, orgGroups, tokens, refreshAll, notify } = useConsole();
+  const { t } = useI18n();
 
   const [orgModal, setOrgModal] = useState(false);
   const [orgName, setOrgName] = useState('');
@@ -151,10 +153,8 @@ export function OrgsGroupsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Organizations &amp; Groups</h1>
-          <p className="rmm-page-subtitle">
-            Multi-tenant businesses, global computer types, org-scoped groups, and bootstrap enrollment tokens
-          </p>
+          <h1 className="rmm-page-title">{t('orgs.title')}</h1>
+          <p className="rmm-page-subtitle">{t('orgs.subtitle')}</p>
         </div>
       </div>
 

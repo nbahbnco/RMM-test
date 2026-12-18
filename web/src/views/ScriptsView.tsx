@@ -22,6 +22,7 @@ import { Play, Save } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import type { DispatchScriptResponse, Script } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 export function ScriptsView() {
   const {
@@ -34,6 +35,7 @@ export function ScriptsView() {
     refreshAll,
     notify,
   } = useConsole();
+  const { t } = useI18n();
 
   const [targetMode, setTargetMode] = useState<'selected' | 'org' | 'group'>('selected');
   const [targetOrgId, setTargetOrgId] = useState('');
@@ -146,10 +148,8 @@ export function ScriptsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Remote Scripting</h1>
-          <p className="rmm-page-subtitle">
-            Ed25519-signed execution across PowerShell 5.1, PowerShell 7, CMD, and Bash with real-time SSE streaming
-          </p>
+          <h1 className="rmm-page-title">{t('scripts.title')}</h1>
+          <p className="rmm-page-subtitle">{t('scripts.subtitle')}</p>
         </div>
       </div>
 

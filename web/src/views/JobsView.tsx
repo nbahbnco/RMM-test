@@ -18,20 +18,25 @@ import { Terminal } from '@carbon/icons-react';
 import { formatRelativeTime } from '../api/client';
 import { statusTagType } from '../components/LiveOutputDrawer';
 import { useConsole } from '../context/ConsoleContext';
-
-const HEADERS = [
-  { key: 'created', header: 'Dispatched' },
-  { key: 'agent', header: 'Endpoint' },
-  { key: 'kind', header: 'Kind' },
-  { key: 'summary', header: 'Summary' },
-  { key: 'status', header: 'Status' },
-  { key: 'exit', header: 'Exit / Duration' },
-  { key: 'actions', header: 'Output' },
-];
+import { useI18n } from '../i18n';
 
 export function JobsView() {
   const { jobs, openJobInDrawer } = useConsole();
+  const { t, tStatus } = useI18n();
   const [search, setSearch] = useState('');
+
+  const headersDef = useMemo(
+    () => [
+      { key: 'created', header: t('jobs.col.created') },
+      { key: 'agent', header: t('jobs.col.endpoint') },
+      { key: 'kind', header: t('jobs.col.kind') },
+      { key: 'summary', header: t('jobs.col.summary') },
+      { key: 'status', header: t('jobs.col.status') },
+      { key: 'exit', header: `${t('jobs.col.exit')} / ${t('jobs.col.duration')}` },
+      { key: 'actions', header: t('common.actions') },
+    ],
+    [t],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -67,14 +72,12 @@ export function JobsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Jobs &amp; Activity</h1>
-          <p className="rmm-page-subtitle">
-            Fleet execution ledger across scripts, deployments, updates, ADMX policies, and scans
-          </p>
+          <h1 className="rmm-page-title">{t('jobs.title')}</h1>
+          <p className="rmm-page-subtitle">{t('jobs.subtitle')}</p>
         </div>
       </div>
 
-      <DataTable rows={rows} headers={HEADERS} isSortable>
+      <DataTable rows={rows} headers={headersDef} isSortable>
         {({
           rows: tableRows,
           headers,
@@ -83,12 +86,12 @@ export function JobsView() {
           getTableProps,
           getTableContainerProps,
         }) => (
-          <TableContainer title={`Recent Jobs (${filtered.length})`} {...getTableContainerProps()}>
+          <TableContainer title={`${t('jobs.title')} (${filtered.length})`} {...getTableContainerProps()}>
             <TableToolbar>
               <TableToolbarContent>
                 <TableToolbarSearch
                   persistent
-                  placeholder="Filter by endpoint, job kind, status, or summary..."
+                  placeholder={t('jobs.search_placeholder')}
                   value={search}
                   onChange={(e) => setSearch(typeof e === 'string' ? e : e.target.value)}
                 />
@@ -111,7 +114,7 @@ export function JobsView() {
               <TableBody>
                 {tableRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={headers.length}>No jobs recorded yet.</TableCell>
+                    <TableCell colSpan={headers.length}>{t('drawer.no_job')}</TableCell>
                   </TableRow>
                 ) : (
                   tableRows.map((row) => {
@@ -133,11 +136,13 @@ export function JobsView() {
                         <TableCell>{j?.summary || '-'}</TableCell>
                         <TableCell>
                           <Tag size="sm" type={statusTagType(j?.status || '')}>
-                            {j?.status}
+                            {tStatus(j?.status || '')}
                           </Tag>
                         </TableCell>
                         <TableCell className="rmm-mono">
-                          {j?.exit_code !== undefined ? `exit ${j.exit_code}` : '-'}
+                          {j?.exit_code !== undefined
+                            ? t('drawer.exit_code', { code: j.exit_code })
+                            : '-'}
                           {j?.duration_ms ? ` · ${(j.duration_ms / 1000).toFixed(1)}s` : ''}
                         </TableCell>
                         <TableCell>
@@ -147,7 +152,7 @@ export function JobsView() {
                             renderIcon={Terminal}
                             onClick={() => j && openJobInDrawer(j)}
                           >
-                            View Output
+                            {t('jobs.action.view_output')}
                           </Button>
                         </TableCell>
                       </TableRow>

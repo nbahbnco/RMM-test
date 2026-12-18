@@ -198,11 +198,15 @@ async function main() {
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
+      '--lang=en-US',
       '--window-size=1440,900',
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profileDir}`,
       'about:blank',
-    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    ], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
+    });
 
     const wsUrl = await waitForCDP(port, 20000);
     cdp = new CDPClient(wsUrl);
@@ -211,6 +215,9 @@ async function main() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
+    await cdp.send('Network.setExtraHTTPHeaders', {
+      headers: { 'Accept-Language': 'en-US,en;q=0.9' },
+    });
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1440,
       height: 900,
@@ -375,6 +382,37 @@ async function main() {
         hasRdUri: Boolean(rdUri),
       };
     })()`);
+
+    // 6b. Interactive check: Console i18n en -> es -> en switch + /api/v1/ui/prefs persistence
+    const langBefore = await cdp.eval(`document.documentElement.lang`);
+    await cdp.eval(`document.querySelector('button[data-testid="locale-switcher"]')?.click()`);
+    await sleep(400);
+    const esCheck = await cdp.eval(`(async () => {
+      const lang = document.documentElement.lang;
+      const h1 = document.querySelector('main h1')?.textContent?.trim() || '';
+      const prefsResp = await fetch('/api/v1/ui/prefs');
+      const prefs = await prefsResp.json();
+      return { lang, h1, apiLocale: prefs.locale };
+    })()`);
+    if (args.screenshotsDir && esCheck?.lang === 'es') {
+      const shotEs = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(args.screenshotsDir, 'settings-es.png'), Buffer.from(shotEs.data, 'base64'));
+    }
+    const localeOk =
+      langBefore === 'en' &&
+      esCheck?.lang === 'es' &&
+      esCheck?.apiLocale === 'es' &&
+      esCheck?.h1.includes('Ajustes de Consola');
+    record(
+      'ui.interactive.locale_switch',
+      localeOk ? 'pass' : 'fail',
+      `${langBefore} -> ${esCheck?.lang} (api=${esCheck?.apiLocale}, h1="${esCheck?.h1}")`,
+    );
+    // Switch back to en so default locale is restored
+    if (esCheck?.lang === 'es') {
+      await cdp.eval(`document.querySelector('button[data-testid="locale-switcher"]')?.click()`);
+      await sleep(300);
+    }
     if (args.expectMsi) {
       record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
     } else {

@@ -39,6 +39,7 @@ import {
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Agent } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 const HEADERS = [
   { key: 'hostname', header: 'Endpoint' },
@@ -63,6 +64,7 @@ export function EndpointsView() {
     refreshAll,
     notify,
   } = useConsole();
+  const { t } = useI18n();
 
   const [orgFilter, setOrgFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -167,10 +169,8 @@ export function EndpointsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Endpoints &amp; Fleet</h1>
-          <p className="rmm-page-subtitle">
-            Enrolled devices, live mTLS presence, organization classification, and batch target selection
-          </p>
+          <h1 className="rmm-page-title">{t('endpoints.title')}</h1>
+          <p className="rmm-page-subtitle">{t('endpoints.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Select
@@ -182,7 +182,7 @@ export function EndpointsView() {
             onChange={(e) => setOrgFilter(e.target.value)}
             style={{ minWidth: '180px' }}
           >
-            <SelectItem value="all" text="All Organizations" />
+            <SelectItem value="all" text={t('common.all_orgs')} />
             {orgs.map((o) => (
               <SelectItem key={o.id} value={o.id} text={o.name} />
             ))}
@@ -192,18 +192,18 @@ export function EndpointsView() {
             titleText=""
             hideLabel
             size="sm"
-            label="Status"
+            label={t('common.status')}
             items={[
-              { id: 'all', label: 'All Statuses' },
-              { id: 'online', label: 'Online Only' },
-              { id: 'offline', label: 'Offline Only' },
+              { id: 'all', label: t('endpoints.filter.all_status') },
+              { id: 'online', label: t('common.online') },
+              { id: 'offline', label: t('common.offline') },
             ]}
             selectedItem={
               statusFilter === 'online'
-                ? { id: 'online', label: 'Online Only' }
+                ? { id: 'online', label: t('common.online') }
                 : statusFilter === 'offline'
-                  ? { id: 'offline', label: 'Offline Only' }
-                  : { id: 'all', label: 'All Statuses' }
+                  ? { id: 'offline', label: t('common.offline') }
+                  : { id: 'all', label: t('endpoints.filter.all_status') }
             }
             onChange={({ selectedItem }) => setStatusFilter(selectedItem?.id || 'all')}
             style={{ minWidth: '150px' }}
@@ -213,14 +213,14 @@ export function EndpointsView() {
 
       <div className="rmm-kpi-grid">
         <Tile className="rmm-kpi-tile rmm-kpi-tile--accent">
-          <div className="rmm-kpi-label">Enrolled Endpoints</div>
+          <div className="rmm-kpi-label">{t('endpoints.stat.total')}</div>
           <div className="rmm-kpi-value">{agents.length}</div>
-          <div className="rmm-kpi-sub">Registered across all organizations</div>
+          <div className="rmm-kpi-sub">{t('common.all_orgs')}</div>
         </Tile>
         <Tile className="rmm-kpi-tile rmm-kpi-tile--success">
-          <div className="rmm-kpi-label">Online Now</div>
+          <div className="rmm-kpi-label">{t('endpoints.stat.online')}</div>
           <div className="rmm-kpi-value">{onlineCount}</div>
-          <div className="rmm-kpi-sub">Active mTLS WebSocket sessions</div>
+          <div className="rmm-kpi-sub">mTLS WebSocket</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
           <div className="rmm-kpi-label">Organizations</div>
