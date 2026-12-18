@@ -1,0 +1,65 @@
+# Dependabot: upstream update PRs. Mirrors the grouping policy in renovate.json
+# to keep PR volume low. If the Renovate app is ever installed on this repo,
+# disable either this file or renovate.json to avoid duplicate update PRs.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    groups:
+      go-aws-sdk:
+        patterns:
+          - "github.com/aws/*"
+      go-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    groups:
+      ibm-carbon-ui:
+        patterns:
+          - "@carbon/*"
+          - "@ibm/plex*"
+      web-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Madrid
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Madrid
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /deploy
+      - /ci
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Madrid

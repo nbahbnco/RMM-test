@@ -1,0 +1,83 @@
+# Scheduled + PR dependency vulnerability scanning.
+# Complements ci/security-scan.sh (local) with continuous CI coverage:
+#   - govulncheck: Go *reachable* vulnerability analysis (official Go tooling)
+#   - osv-scanner: lockfile-based CVE lookup (go.mod + web/package-lock.json)
+#   - npm audit:   production-only frontend dependency audit
+#   - trivy:       IaC/config scan of Dockerfile + compose files (.trivyignore waivers apply)
+name: security
+
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 05:00 UTC (~06:00/07:00 Madrid)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - web/package-lock.json
+      - Dockerfile
+      - deploy/docker-compose.yml
+      - ci/docker-compose.ci.yml
+      - .github/workflows/security.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-vuln:
+    name: Go (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: golang/govulncheck-action@v1
+        with:
+          go-package: ./...
+
+  osv:
+    name: OSV lockfile scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google/osv-scanner-action@v2
+        with:
+          scan-args: |-
+            --lockfile=go.mod
+            --lockfile=web/package-lock.json
+
+  npm-audit:
+    name: npm audit (web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Audit production dependencies
+        run: npm --prefix web audit --omit=dev --audit-level=high
+
+  trivy:
+    name: Trivy (IaC config)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          trivyignores: .trivyignore
