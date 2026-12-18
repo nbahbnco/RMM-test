@@ -24,6 +24,16 @@ case "${RUSTDESK_ARCH}" in
     OUT_MSI="${REPO_ROOT}/internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi"
     ;;
   aarch64)
+    # Must run on a NATIVE ARM64 host: rustdesk's build.py additionally drives
+    # Flutter, bindgen and WiX, all of which target the host architecture —
+    # CARGO_BUILD_TARGET alone yields x64 artifacts on an x64 machine.
+    case "$(uname -m)" in
+      aarch64|arm64) ;;
+      *)
+        echo "error: RUSTDESK_ARCH=aarch64 requires a native ARM64 build host (uname -m = $(uname -m))" >&2
+        exit 1
+        ;;
+    esac
     VCPKG_TRIPLET=arm64-windows
     OUT_MSI="${REPO_ROOT}/internal/server/agentbin/assets/rmm-rustdesk-windows-arm64.msi"
     ;;

@@ -180,11 +180,13 @@ jobs:
 
   rustdesk-sidecar-arm64:
     name: RustDesk Sidecar (ARM64)
-    # Experimental aarch64 cross-build: software codecs only (upstream's
-    # manifest excludes FFmpeg on ARM) and it never blocks the release.
+    # Native ARM64 build (cross-compiling on x64 yields x64 artifacts: the
+    # RustDesk build.py drives Flutter/WiX, which target the host arch).
+    # Software codecs only (upstream's manifest excludes FFmpeg on ARM).
+    # Never blocks the release.
     continue-on-error: true
-    runs-on: windows-latest
-    timeout-minutes: 120
+    runs-on: windows-11-arm
+    timeout-minutes: 180
     env:
       VCPKG_ROOT: C:\vcpkg
       RUSTDESK_ARCH: aarch64
@@ -194,6 +196,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+
+      - name: Ensure vcpkg
+        run: |
+          # The ARM64 image may not ship vcpkg at C:\vcpkg.
+          if [ ! -x /c/vcpkg/vcpkg.exe ]; then
+            git clone --depth 1 https://github.com/microsoft/vcpkg /c/vcpkg
+            /c/vcpkg/bootstrap-vcpkg.sh
+          fi
 
       - name: Cache vcpkg packages
         uses: actions/cache@v4
