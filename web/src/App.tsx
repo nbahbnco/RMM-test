@@ -1,36 +1,43 @@
 import { CarbonShell } from './components/CarbonShell';
 import { ConsoleProvider, useConsole } from './context/ConsoleContext';
+import { AdmxTemplatesView } from './views/AdmxTemplatesView';
+import { AuthGovernanceView } from './views/AuthGovernanceView';
+import { EndpointSecurityAdView } from './views/EndpointSecurityAdView';
 import { EndpointsView } from './views/EndpointsView';
+import { InventoryMonitoringView } from './views/InventoryMonitoringView';
+import { JitAdView } from './views/JitAdView';
 import { JobsView } from './views/JobsView';
-import { LegacyBridgeView } from './views/LegacyBridgeView';
 import { LiveTroubleshootingView } from './views/LiveTroubleshootingView';
 import { OrgsGroupsView } from './views/OrgsGroupsView';
+import { RegistryEditorView } from './views/RegistryEditorView';
 import { ScriptsView } from './views/ScriptsView';
+import { SecurityBaselinesView } from './views/SecurityBaselinesView';
 import { SettingsView } from './views/SettingsView';
-import type { ViewId } from './api/types';
-
-const NATIVE_VIEWS = new Set<ViewId>([
-  'endpoints',
-  'orgs',
-  'scripts',
-  'live',
-  'jobs',
-  'settings',
-]);
+import { SoftwareDeploymentsView } from './views/SoftwareDeploymentsView';
+import { TemplateStudioView } from './views/TemplateStudioView';
+import { WindowsUpdatesView } from './views/WindowsUpdatesView';
 
 function ConsoleRouter() {
   const { activeView } = useConsole();
-  const isNative = NATIVE_VIEWS.has(activeView);
 
   return (
-    <CarbonShell flushContent={!isNative}>
+    <CarbonShell>
       {activeView === 'endpoints' && <EndpointsView />}
       {activeView === 'orgs' && <OrgsGroupsView />}
       {activeView === 'scripts' && <ScriptsView />}
+      {activeView === 'apps' && <SoftwareDeploymentsView />}
+      {activeView === 'studio' && <TemplateStudioView />}
+      {activeView === 'admx' && <AdmxTemplatesView />}
+      {activeView === 'registry' && <RegistryEditorView />}
+      {activeView === 'baselines' && <SecurityBaselinesView />}
+      {activeView === 'updates' && <WindowsUpdatesView />}
+      {activeView === 'jitad' && <JitAdView />}
+      {activeView === 'secad' && <EndpointSecurityAdView />}
       {activeView === 'live' && <LiveTroubleshootingView />}
+      {activeView === 'monitor' && <InventoryMonitoringView />}
       {activeView === 'jobs' && <JobsView />}
+      {activeView === 'auth' && <AuthGovernanceView />}
       {activeView === 'settings' && <SettingsView />}
-      {!isNative && <LegacyBridgeView view={activeView} />}
     </CarbonShell>
   );
 }

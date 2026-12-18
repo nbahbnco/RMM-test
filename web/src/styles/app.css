@@ -297,15 +297,6 @@ pre,
   color: #f4f4f4;
 }
 
-/* Legacy Carbon Bridge iframe */
-.rmm-legacy-frame {
-  width: 100%;
-  height: calc(100vh - 3rem - 2.5rem);
-  border: none;
-  display: block;
-  background: var(--cds-background);
-}
-
 /* Inline code pill */
 .rmm-code-inline {
   background: var(--cds-layer-accent-01);
