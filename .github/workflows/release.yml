@@ -227,9 +227,19 @@ jobs:
             echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
           fi
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+      # subosito/flutter-action cannot resolve versions on arm64 Windows
+      # runners; clone the SDK directly at the pinned tag instead.
+      - name: Install Flutter (git)
+        run: |
+          git config --global --add safe.directory C:/flutter || true
+          if [ ! -d /c/flutter/.git ]; then
+            git clone https://github.com/flutter/flutter /c/flutter
+          fi
+          git -C /c/flutter fetch --depth 1 origin tag "${FLUTTER_VERSION}" || true
+          git -C /c/flutter checkout --force "${FLUTTER_VERSION}"
+          echo 'C:\flutter\bin' >> "$GITHUB_PATH"
+          # First run downloads the Dart SDK and validates the toolchain.
+          /c/flutter/bin/flutter --version
 
       - name: Build RMMRustDesk sidecar MSI (aarch64)
         run: ./third_party/rustdesk-fork/build-fork.sh

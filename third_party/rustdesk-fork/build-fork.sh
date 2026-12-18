@@ -65,14 +65,20 @@ python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 verify_vcpkg_headers() {
   # Fail fast (with diagnostics) if vcpkg exited 0 but did not actually place
   # the codec headers where the Rust build scripts look.
-  inc="${VCPKG_ROOT:-C:/vcpkg}/installed/${VCPKG_TRIPLET}/include"
+  # VCPKG_ROOT may contain Windows backslashes, which bash test/ls cannot
+  # parse; normalize to a POSIX path via cygpath when available.
+  local root="${VCPKG_ROOT:-C:/vcpkg}"
+  if command -v cygpath >/dev/null 2>&1; then
+    root="$(cygpath -u "$root")"
+  fi
+  local inc="$root/installed/${VCPKG_TRIPLET}/include"
   echo "[deps] triplet=${VCPKG_TRIPLET} header dir=${inc}"
   for h in opus/opus_multistream.h vpx/vp8.h aom/aom_encoder.h; do
     if [ ! -f "${inc}/${h}" ]; then
       echo "error: ${h} missing after vcpkg install" >&2
       vcpkg list || true
-      ls "${VCPKG_ROOT:-C:/vcpkg}/installed" || true
-      ls "${inc}" || true
+      ls "$root/installed" || true
+      ls "$inc" || true
       exit 1
     fi
   done
