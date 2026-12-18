@@ -1,12 +1,11 @@
 # Design proposal: console translations (i18n/l10n)
 
-> **Status: design only.** Nothing in product code has been changed; this is
-> the blueprint for a follow-up implementation epic. Grounded in today's
-> code: `internal/server/api/handlers.go` (embedded `ui.html`, `writeErr`),
-> `internal/server/api/ui.html` (single inline `<script>` since ~L2712),
-> `internal/server/db/schema.sql` (`users` ~L941), `cmd/rmm-server/main.go`
-> (`envOr("RMM_*")` boot pattern), `.lab/run-lab.mjs` (the CDP screenshot
-> harness, reusable for locale QA).
+> **Status: implemented for the IBM Carbon v11 React SPA (`web/src/i18n/`).**
+> The legacy `ui.html` design below is kept for historical context; the live implementation uses:
+> - Backend: `internal/server/db/schema.sql` (`users.locale`), `internal/server/api/i18n.go` (`GET`/`POST /api/v1/ui/prefs`, resolution chain `?locale=` → `users.locale` → `rmm_locale` cookie → `Accept-Language` → `RMM_DEFAULT_LOCALE`, `RMM_ENABLED_LOCALES`).
+> - Frontend: strongly-typed `I18nProvider` + `useI18n()` in `web/src/i18n/{en,es,index}.tsx` with header `EN`/`ES` switcher, Settings language selector, shell/auth/drawer translations, and `useI18n()` wired across all 16/16 Carbon views.
+> - Verification: `ci/smoke_ui_cdp.mjs` (`ui.interactive.locale_switch`).
+> - Remaining incremental work: translating interior body copy/modals/toasts of views and introducing stable `error.*` codes on `writeErr`.
 
 ## 1. Why this matters
 

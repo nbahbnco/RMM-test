@@ -98,14 +98,28 @@ sequenceDiagram
 - **AGPL-3.0:** Distribute the exact patched source/script under AGPL-3.0 whenever distributing a compiled sidecar MSI.
 
 ### 6. Console UI (`LiveTroubleshootingView.tsx` & `SettingsView.tsx`)
-- **Settings → Self-Hosted RustDesk Relay:** Shows relay status, copyable `id_ed25519.pub` key, copyable `--config` string, one-click `rustdesk://config/...` technician client setup button, and bundled MSI metadata (`Sidecar Fork` vs `Standard MSI`, SHA-256, download link).
-- **Live Troubleshooting → RustDesk JIT Session:** Displays Peer ID, relay host/key, **Launch Direct (Host + Key + OTP)** (`launch_uri`), **Configure Local Client** (`config_uri`), **Copy OTP**, **Copy Relay Key**, and **Copy CLI Command**.
+- **Settings → Self-Hosted RustDesk Relay:** Shows relay status, copyable `id_ed25519.pub` key, API server URL (`RMM_RUSTDESK_API_URL`), copyable `--config` string (including `"api"`), one-click `rustdesk://config/...` technician client setup button, and bundled MSI metadata (`Sidecar Fork` vs `Standard MSI`, SHA-256, download link).
+- **Live Troubleshooting → RustDesk JIT Session:** Displays Peer ID, relay host/key, auto-scrub expiry time, **Launch Direct (Host + Key + OTP)** (`launch_uri`), **Configure Local Client** (`config_uri`), **Copy OTP**, **Copy Relay Key**, **Copy CLI Command**, and **Scrub OTP Now** (`POST /api/v1/agents/{id}/rustdesk-jit/scrub`).
+
+### 7. RustDesk Client API Subset (`internal/server/api/rustdesk_api.go`)
+Setting `RMM_RUSTDESK_API_URL` (defaults to `http://<RMM_PUBLIC_HOST>:<adminPort>`) embeds `"api"` inside generated `--config` strings and `rustdesk://config/...` URIs, enabling three capabilities on top of OSS `hbbs`/`hbbr`:
+
+- **Session & File-Transfer Audit + Instant Post-Disconnect OTP Scrub:**
+  - `POST /api/audit/conn` logs `rustdesk.conn_new`, `rustdesk.conn_close`, and `rustdesk.conn_update` into `audit_logs`. When `action == "close"` matches an enrolled agent with an active JIT OTP timer, `ScrubScheduler.Cancel` atomically fires an immediate throwaway-password rotation (`system:rustdesk-disconnect`) so duplicate close events scrub once and idle endpoints cannot be spammed.
+  - `POST /api/audit/file` logs `rustdesk.file_transfer` events (direction, path, metadata).
+  - Fallback TTL auto-scrub: `POST /api/v1/agents/{id}/rustdesk-jit` accepts optional `ttl_minutes` (default `RMM_RUSTDESK_OTP_TTL_MINUTES`, `15`, max `120`, `0` disables).
+- **Read-Only RBAC Address Book:**
+  - `POST /api/login`, `POST /api/logout`, `GET`/`POST /api/currentUser` backed by `users` + Valkey sessions (honoring `allow_local_login`).
+  - Legacy `GET /api/ab` and modern `GET /api/ab/personal`, `POST /api/ab/settings`, `GET`/`POST /api/ab/shared/profiles`, `GET /api/ab/peers`, `GET /api/ab/tags`, and `POST /api/ab/tags/{guid}` strictly scoped by `users.allowed_org_ids` (all write routes return `403` read-only).
+- **OIDC SSO Passthrough (No Extra IdP Redirect URI):**
+  - `GET /api/login-options` advertises enabled `oidc_providers` in RustDesk's `common-oidc/[...]` format even when local password login is disabled.
+  - `POST /api/oidc/auth` initiates the standard PKCE `S256` flow reusing `/api/v1/auth/oidc/callback`; on callback completion, `handleOIDCCallback` stores the one-time result in Valkey (`rmm:rd:oidc:<code>`) and renders a sign-in completion page while the RustDesk client consumes `{type, access_token, user}` via `GET /api/oidc/auth-query?code=...`.
 
 ---
 
 ## Remaining Notes & Limitations
 
-- **No automatic post-session password scrub yet:** The 32-char OTP remains active on the endpoint until the next JIT rotation is triggered.
+- **OSS `hbbs`/`hbbr` vs. Pro relay enforcement:** The API subset authenticates the RustDesk client UI, address book, and audit trail; actual packet-level session access remains gated by the mTLS-rotated JIT OTP + mandatory `hbbs`/`hbbr` `-k _` keypair.
 - **Headless Windows Server Core:** The bundled MSI installs cleanly and `--config` succeeds on Windows Server Core, while the GUI service cannot start or generate a Peer ID without a desktop session (the agent logs a non-fatal warning during `install`).
 - **Pre-built sidecar MSI requires a Windows Rust/Flutter/WiX build host:** Out of the box, `./scripts/build-server.sh` bundles the signed upstream `rustdesk-1.5.3-x86_64.msi`; drop the sidecar MSI built via `third_party/rustdesk-fork/build-fork.sh` into `internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi` to enable full side-by-side isolation.
 
