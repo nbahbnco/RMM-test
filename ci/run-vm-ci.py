@@ -214,7 +214,7 @@ def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str
         "RMM_PG_DSN": CI_PG_DSN,
         "RMM_VALKEY_ADDR": CI_VALKEY_ADDR,
         "RMM_PUBLIC_HOST": host_lan_ip,
-        "RMM_EXTRA_SANS": f"{host_lan_ip},10.0.2.2,127.0.0.1,localhost",
+        "RMM_EXTRA_SANS": f"{host_lan_ip},192.168.122.1,10.0.2.2,127.0.0.1,localhost",
         "RMM_S3_ENDPOINT": f"http://{host_lan_ip}:{CI_S3_PORT}",
         "RMM_S3_ACCESS_KEY": CI_S3_ACCESS_KEY,
         "RMM_S3_SECRET_KEY": CI_S3_SECRET_KEY,
@@ -566,12 +566,193 @@ def test_single_vm(
             )
 
 
+def bootstrap_vm_agent(
+    vm: str,
+    *,
+    host_ip: str,
+    enroll_token: str,
+    use_msi: bool,
+    vm_dir: Path,
+) -> tuple[int, dict, str]:
+    set_time_payload = json.dumps({"execute": "guest-set-time", "arguments": {"time": time.time_ns()}})
+    run_cmd(["virsh", "-c", LIBVIRT_URI, "qemu-agent-command", vm, set_time_payload], check=False, capture=True)
+
+    smoke_ps = (ROOT / "ci/remote/agent-smoke.ps1").read_bytes()
+    qga_write_file(vm, r"C:\Windows\Temp\agent-smoke.ps1", smoke_ps)
+    qga_write_file(vm, r"C:\Windows\Temp\rmm-ci-token.txt", enroll_token.encode("utf-8"))
+
+    server_url = f"https://{host_ip}:{CI_AGENT_PORT}"
+    if use_msi:
+        msi_dl = f"http://{host_ip}:{CI_BOOTSTRAP_HTTP_PORT}/rmm-agent-windows-amd64.msi"
+        bootstrap_ps = (
+            "$ErrorActionPreference = 'Stop'\n"
+            "$ProgressPreference = 'SilentlyContinue'\n"
+            f"$dl = '{msi_dl}'\n"
+            "$msi = 'C:\\Windows\\Temp\\rmm-agent-windows-amd64.msi'\n"
+            "$msiLog = 'C:\\Windows\\Temp\\rmm-agent-msi.log'\n"
+            "Invoke-WebRequest -Uri $dl -OutFile $msi -UseBasicParsing\n"
+            "$tokFile = 'C:\\Windows\\Temp\\rmm-ci-token.txt'\n"
+            "$tok = (Get-Content -Path $tokFile -Raw).Trim()\n"
+            "Remove-Item -Path $tokFile -Force -ErrorAction SilentlyContinue\n"
+            f"$args = @('/i', $msi, '/qn', '/norestart', '/l*v', $msiLog, \"SERVER={server_url}\", \"TOKEN=$tok\", 'STATE_DIR=C:\\RMMAgentCI', 'WITH_RUSTDESK=0')\n"
+            "$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -Wait -PassThru\n"
+            "Write-Output ('MSI_INSTALL_EXIT=' + $p.ExitCode)\n"
+            "if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {\n"
+            "  if (Test-Path $msiLog) { Get-Content $msiLog -Tail 80 }\n"
+            "  exit $p.ExitCode\n"
+            "}\n"
+            "$svc = Get-Service RMMAgent -ErrorAction SilentlyContinue\n"
+            "$st = Get-Content 'C:\\RMMAgentCI\\state.json' -Raw | ConvertFrom-Json\n"
+            "$res = [ordered]@{ host=$env:COMPUTERNAME; installer='wix-msi'; service=$(if($svc){[string]$svc.Status}else{'missing'}); agent_id=$st.agent_id; org_id=$st.org_id }\n"
+            "Write-Output ('RMM_CI_RESULT=' + ($res | ConvertTo-Json -Compress))\n"
+            "if (-not $svc -or $svc.Status -ne 'Running') { exit 2 }\n"
+        )
+    else:
+        bootstrap_dl = f"http://{host_ip}:{CI_BOOTSTRAP_HTTP_PORT}/rmm-agent.exe"
+        bootstrap_ps = (
+            "$ErrorActionPreference = 'Stop'\n"
+            "$ProgressPreference = 'SilentlyContinue'\n"
+            "Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force\n"
+            f"$dl = '{bootstrap_dl}'\n"
+            "$exe = 'C:\\Windows\\Temp\\rmm-agent.exe'\n"
+            "Invoke-WebRequest -Uri $dl -OutFile $exe -UseBasicParsing\n"
+            "$tokFile = 'C:\\Windows\\Temp\\rmm-ci-token.txt'\n"
+            "$env:RMM_CI_ENROLL_TOKEN = (Get-Content -Path $tokFile -Raw).Trim()\n"
+            "Remove-Item -Path $tokFile -Force -ErrorAction SilentlyContinue\n"
+            f"& 'C:\\Windows\\Temp\\agent-smoke.ps1' -ServerUrl '{server_url}' -AgentExe $exe -StateDir 'C:\\RMMAgentCI' -KeepInstalled\n"
+        )
+
+    rc, out = vmexec_ps(vm, bootstrap_ps, timeout_s=240)
+    (vm_dir / f"bootstrap-{vm.lower().replace(' ', '-')}.log").write_text(out, encoding="utf-8")
+    parsed: dict = {}
+    for line in out.splitlines():
+        if "RMM_CI_RESULT=" in line:
+            parsed = json.loads(line.split("RMM_CI_RESULT=", 1)[1].strip())
+            break
+    return rc, parsed, out
+
+
+def test_ad_pair(
+    *,
+    dc_vm: str,
+    member_vm: str,
+    api_base: str,
+    host_ip: str,
+    session_tok: str,
+    enroll_token: str,
+    reuse_running: bool,
+    use_msi: bool,
+    run_dir: Path,
+) -> dict:
+    ad_dir = run_dir / "ad-lab"
+    ad_dir.mkdir(parents=True, exist_ok=True)
+    report_path = ad_dir / "report-ad-lab.json"
+    result: dict = {"vm": f"AD Lab ({dc_vm} + {member_vm})", "status": "fail", "report": str(report_path)}
+
+    assert_transient_disk(dc_vm)
+    assert_transient_disk(member_vm)
+    running = list_running_vms()
+    started_dc = False
+    started_mem = False
+
+    try:
+        if not reuse_running:
+            for vm in (member_vm, dc_vm):
+                if vm in running:
+                    log(f"[ad-lab] Cycling '{vm}' for a clean ephemeral boot...")
+                    shutdown_vm(vm)
+            running = list_running_vms()
+
+        if dc_vm not in running:
+            log(f"[ad-lab] Starting DC '{dc_vm}' first...")
+            run_cmd(["virsh", "-c", LIBVIRT_URI, "start", dc_vm])
+            started_dc = True
+            if not wait_vm_qga(dc_vm, timeout_s=150):
+                result["error"] = f"QGA did not respond on DC '{dc_vm}'"
+                return result
+            time.sleep(10)
+        if member_vm not in running:
+            log(f"[ad-lab] Starting Domain Member '{member_vm}'...")
+            run_cmd(["virsh", "-c", LIBVIRT_URI, "start", member_vm])
+            started_mem = True
+            if not wait_vm_qga(member_vm, timeout_s=150):
+                result["error"] = f"QGA did not respond on Member '{member_vm}'"
+                return result
+        else:
+            if not wait_vm_qga(dc_vm, timeout_s=60) or not wait_vm_qga(member_vm, timeout_s=60):
+                result["error"] = "QGA not responding on AD pair"
+                return result
+
+        log(f"[ad-lab] Enrolling DC '{dc_vm}'...")
+        rc1, p1, _ = bootstrap_vm_agent(dc_vm, host_ip=host_ip, enroll_token=enroll_token, use_msi=use_msi, vm_dir=ad_dir)
+        dc_aid = p1.get("agent_id", "")
+        org_id = p1.get("org_id", "")
+        if rc1 != 0 or not dc_aid or not org_id:
+            result["error"] = f"DC bootstrap failed (rc={rc1})"
+            return result
+
+        log(f"[ad-lab] Enrolling Member '{member_vm}'...")
+        rc2, p2, _ = bootstrap_vm_agent(member_vm, host_ip=host_ip, enroll_token=enroll_token, use_msi=use_msi, vm_dir=ad_dir)
+        mem_aid = p2.get("agent_id", "")
+        if rc2 != 0 or not mem_aid:
+            result["error"] = f"Member bootstrap failed (rc={rc2})"
+            return result
+
+        log(f"[ad-lab] Enrolled DC={dc_aid} Member={mem_aid} org={org_id}; running ci/smoke_ad.py...")
+        cmd = [
+            sys.executable,
+            str(ROOT / "ci/smoke_ad.py"),
+            "--api", api_base,
+            "--org-id", org_id,
+            "--dc-agent-id", dc_aid,
+            "--member-agent-id", mem_aid,
+            "--report", str(report_path),
+        ]
+        if session_tok:
+            cmd += ["--token", session_tok]
+        proc = run_cmd(cmd, check=False)
+        result["smoke_exit"] = proc.returncode
+        if report_path.exists():
+            rep = json.loads(report_path.read_text(encoding="utf-8"))
+            result["summary"] = {
+                "passed": rep.get("passed", 0),
+                "failed": rep.get("failed", 0),
+                "skipped": rep.get("skipped", 0),
+            }
+            result["checks"] = rep.get("checks", [])
+        result["status"] = "pass" if proc.returncode == 0 else "fail"
+        return result
+    except Exception as exc:
+        result["error"] = str(exc)
+        log(f"[ad-lab] ERROR: {exc}")
+        return result
+    finally:
+        if started_mem or started_dc or not reuse_running:
+            for vm in (member_vm, dc_vm):
+                if vm in list_running_vms():
+                    shutdown_vm(vm)
+        else:
+            for vm in (member_vm, dc_vm):
+                log(f"[ad-lab] Cleaning CI agent on '{vm}' (--reuse-running)...")
+                vmexec_ps(
+                    vm,
+                    "if (Test-Path 'C:\\Windows\\Temp\\rmm-agent-windows-amd64.msi') { Start-Process msiexec.exe -ArgumentList @('/x','C:\\Windows\\Temp\\rmm-agent-windows-amd64.msi','/qn','/norestart') -Wait } "
+                    "elseif (Test-Path 'C:\\Windows\\Temp\\rmm-agent.exe') { & 'C:\\Windows\\Temp\\rmm-agent.exe' stop 2>$null; & 'C:\\Windows\\Temp\\rmm-agent.exe' uninstall 2>$null } "
+                    "Remove-Item -Recurse -Force 'C:\\RMMAgentCI' -ErrorAction SilentlyContinue",
+                    timeout_s=60,
+                )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Local-only RMM CI/CD runner for the ephemeral Windows VM lab")
     ap.add_argument("--tier", choices=["fast", "full"], default="fast", help="VM matrix tier (default: fast)")
     ap.add_argument("--vms", default="", help="Explicit comma-separated VM names (overrides --tier)")
     ap.add_argument("--apps", default=DEFAULT_APPS, help=f"Comma-separated built-in app slugs to deploy (default: {DEFAULT_APPS})")
     ap.add_argument("--no-rustdesk-verify", action="store_true", help="Skip RustDesk service + JIT OTP verification")
+    ap.add_argument("--ad-lab", action="store_true", help="Run full Active Directory E2E suite against DC + Member VMs")
+    ap.add_argument("--ad-only", action="store_true", help="Skip non-AD VM matrix and run only --ad-lab")
+    ap.add_argument("--ad-dc", default="AD Server 2025", help="Domain Controller VM name (default: AD Server 2025)")
+    ap.add_argument("--ad-member", default="AD Windows 11", help="Domain Member VM name (default: AD Windows 11)")
     ap.add_argument("--reuse-running", action="store_true", help="Reuse already-running ephemeral VMs instead of power-cycling them")
     ap.add_argument("--use-msi", action="store_true", help="Install agent via WiX MSI (msiexec /i) instead of raw rmm-agent.exe")
     ap.add_argument("--skip-build", action="store_true", help="Skip building web/ and Go binaries")
@@ -579,8 +760,8 @@ def main() -> int:
     ap.add_argument("--unit-tests", action="store_true", help="Run Go unit tests in Stage 0")
     args = ap.parse_args()
 
-    vms = [v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier]
-    app_slugs = [s.strip() for s in args.apps.split(",") if s.strip()]
+    vms = [] if args.ad_only else ([v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier])
+    app_slugs = [] if args.ad_only else [s.strip() for s in args.apps.split(",") if s.strip()]
     verify_rustdesk = not args.no_rustdesk_verify
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -634,6 +815,21 @@ def main() -> int:
                 run_dir=run_dir,
             )
             results.append(r)
+
+        if args.ad_lab or args.ad_only:
+            log(f"=== Stage 2B: Active Directory E2E Lab ({args.ad_dc} + {args.ad_member}) ===")
+            ad_res = test_ad_pair(
+                dc_vm=args.ad_dc,
+                member_vm=args.ad_member,
+                api_base=api_base,
+                host_ip=host_ip,
+                session_tok=session_tok,
+                enroll_token=enroll_token,
+                reuse_running=args.reuse_running,
+                use_msi=args.use_msi,
+                run_dir=run_dir,
+            )
+            results.append(ad_res)
 
         summary = {
             "run_id": run_id,

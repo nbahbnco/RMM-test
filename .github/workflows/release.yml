@@ -126,6 +126,16 @@ jobs:
 
       # The vcpkg native-dep builds (opus/libvpx/aom, or FFmpeg on release
       # tags) are the slowest part; cache the installed tree + downloads.
+      - name: Ensure vcpkg
+        run: |
+          # The image's PATH vcpkg may be rooted elsewhere (modern vcpkg
+          # ignores VCPKG_ROOT); guarantee a vcpkg rooted at C:\vcpkg so
+          # installs and the Rust build scripts' VCPKG_ROOT lookups agree.
+          if [ ! -x /c/vcpkg/vcpkg.exe ]; then
+            git clone --depth 1 https://github.com/microsoft/vcpkg /c/vcpkg
+            /c/vcpkg/bootstrap-vcpkg.sh
+          fi
+
       - name: Cache vcpkg packages
         uses: actions/cache@v4
         with:

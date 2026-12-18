@@ -159,6 +159,40 @@ func GenerateSAMAccountName(prefix string) (string, error) {
 	return prefix + string(b), nil
 }
 
+// psResolveADGroupHelper defines a PowerShell helper that resolves an AD group by name
+// or by canonical well-known SID/RID (supporting non-English Windows Server locales like Spanish/French/German).
+const psResolveADGroupHelper = `function Resolve-RmmADGroup {
+    param([string]$GroupName)
+    try { return (Get-ADGroup -Identity $GroupName -ErrorAction Stop) } catch {}
+    $domSid = ''
+    try { $domSid = [string](Get-ADDomain -ErrorAction Stop).DomainSID } catch {}
+    $rootSid = $domSid
+    try { $rootSid = [string](Get-ADDomain -Identity (Get-ADForest -ErrorAction Stop).RootDomain -ErrorAction Stop).DomainSID } catch {}
+    $wellKnown = @{
+        'administrators'              = 'S-1-5-32-544'
+        'users'                       = 'S-1-5-32-545'
+        'guests'                      = 'S-1-5-32-546'
+        'account operators'           = 'S-1-5-32-548'
+        'server operators'            = 'S-1-5-32-549'
+        'print operators'             = 'S-1-5-32-550'
+        'backup operators'            = 'S-1-5-32-551'
+        'remote desktop users'        = 'S-1-5-32-555'
+        'performance monitor users'   = 'S-1-5-32-558'
+        'event log readers'           = 'S-1-5-32-573'
+        'domain admins'               = if ($domSid) { "$domSid-512" } else { '' }
+        'domain users'                = if ($domSid) { "$domSid-513" } else { '' }
+        'schema admins'               = if ($rootSid) { "$rootSid-518" } else { '' }
+        'enterprise admins'           = if ($rootSid) { "$rootSid-519" } else { '' }
+        'group policy creator owners' = if ($domSid) { "$domSid-520" } else { '' }
+    }
+    $sid = $wellKnown[$GroupName.Trim().ToLowerInvariant()]
+    if (-not [string]::IsNullOrWhiteSpace($sid)) {
+        return (Get-ADGroup -Identity $sid -ErrorAction Stop)
+    }
+    throw "Active Directory group not found: $GroupName"
+}
+`
+
 // psSingleQuote escapes a string safely for PowerShell single-quoted literals.
 func psSingleQuote(s string) string {
 	s = strings.ReplaceAll(s, "\r", " ")
@@ -368,6 +402,7 @@ $userSid = ''
 
 if ($useModule) {
     Import-Module ActiveDirectory -ErrorAction Stop
+` + psResolveADGroupHelper + `
     $containerDN = "CN=Users,$domainDN"
     if (-not [string]::IsNullOrWhiteSpace($targetOU)) {
         try {
@@ -412,8 +447,9 @@ if ($useModule) {
     $userSid = [string]$u.SID
 
     foreach ($g in $groups) {
-        Add-ADGroupMember -Identity $g -Members $sam -ErrorAction Stop
-        $addedGroups += $g
+        $resolvedGrp = Resolve-RmmADGroup -GroupName $g
+        Add-ADGroupMember -Identity $resolvedGrp -Members $sam -ErrorAction Stop
+        $addedGroups += [string]$resolvedGrp.Name
     }
 } else {
     $containerDN = "CN=Users,$domainDN"

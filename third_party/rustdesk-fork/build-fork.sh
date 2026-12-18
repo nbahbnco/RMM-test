@@ -25,12 +25,14 @@ case "${RUSTDESK_ARCH}" in
     ;;
   aarch64)
     # Must run on a NATIVE ARM64 host: rustdesk's build.py additionally drives
-    # Flutter, bindgen and WiX, all of which target the host architecture —
-    # CARGO_BUILD_TARGET alone yields x64 artifacts on an x64 machine.
-    case "$(uname -m)" in
-      aarch64|arm64) ;;
+    # Flutter, bindgen and WiX, all of which target the host architecture.
+    # uname -m is unreliable on Windows ARM64 (Git Bash is an x64 build under
+    # emulation and reports x86_64); PROCESSOR_ARCHITECTURE reflects the real
+    # host (ARM64 / AMD64).
+    case "${PROCESSOR_ARCHITECTURE:-$(uname -m)}" in
+      ARM64|arm64|aarch64) ;;
       *)
-        echo "error: RUSTDESK_ARCH=aarch64 requires a native ARM64 build host (uname -m = $(uname -m))" >&2
+        echo "error: RUSTDESK_ARCH=aarch64 requires a native ARM64 build host (PROCESSOR_ARCHITECTURE=${PROCESSOR_ARCHITECTURE:-unknown}, uname -m = $(uname -m))" >&2
         exit 1
         ;;
     esac
@@ -67,16 +69,13 @@ verify_vcpkg_headers() {
   # the codec headers where the Rust build scripts look.
   # VCPKG_ROOT may contain Windows backslashes, which bash test/ls cannot
   # parse; normalize to a POSIX path via cygpath when available.
-  local root="${VCPKG_ROOT:-C:/vcpkg}"
-  if command -v cygpath >/dev/null 2>&1; then
-    root="$(cygpath -u "$root")"
-  fi
+  local root="$VCPKG_POSIX"
   local inc="$root/installed/${VCPKG_TRIPLET}/include"
   echo "[deps] triplet=${VCPKG_TRIPLET} header dir=${inc}"
   for h in opus/opus_multistream.h vpx/vp8.h aom/aom_encoder.h; do
     if [ ! -f "${inc}/${h}" ]; then
       echo "error: ${h} missing after vcpkg install" >&2
-      vcpkg list || true
+      "$VCPKG_CMD" list || true
       ls "$root/installed" || true
       ls "$inc" || true
       exit 1
@@ -88,13 +87,26 @@ verify_vcpkg_headers() {
 echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
 (
   cd "${WORK_DIR}"
+  # Modern vcpkg resolves its root from the executable's location, ignoring
+  # VCPKG_ROOT — and the Rust build scripts read the VCPKG_ROOT *env*. Use the
+  # vcpkg rooted at VCPKG_ROOT so installs and lookups agree.
+  VCPKG_POSIX="${VCPKG_ROOT:-C:/vcpkg}"
+  if command -v cygpath >/dev/null 2>&1; then
+    VCPKG_POSIX="$(cygpath -u "${VCPKG_ROOT:-C:/vcpkg}")"
+  fi
+  VCPKG_CMD="vcpkg"
+  if [ -x "${VCPKG_POSIX}/vcpkg" ] || [ -x "${VCPKG_POSIX}/vcpkg.exe" ]; then
+    VCPKG_CMD="${VCPKG_POSIX}/vcpkg"
+  else
+    echo "warning: no vcpkg executable under VCPKG_ROOT (${VCPKG_POSIX}); using PATH vcpkg" >&2
+  fi
   if [ "${RUSTDESK_ARCH}" = "aarch64" ]; then
     rustup target add aarch64-pc-windows-msvc
     export CARGO_BUILD_TARGET=aarch64-pc-windows-msvc
   fi
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
     # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
-    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
+    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" "${VCPKG_CMD}" install
     verify_vcpkg_headers
     python3 build.py --flutter --hwcodec --vram
   else
@@ -110,7 +122,7 @@ m["dependencies"] = [d for d in m["dependencies"] if d.get("name") not in ("ffmp
 with open("vcpkg.json", "w") as f:
     json.dump(m, f, indent=2)
 '
-    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
+    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" "${VCPKG_CMD}" install
     verify_vcpkg_headers
     python3 build.py --flutter
   fi

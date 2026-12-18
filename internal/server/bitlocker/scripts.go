@@ -233,22 +233,27 @@ $notes = New-Object System.Collections.Generic.List[string]
 $backedUpIds = New-Object System.Collections.Generic.List[string]
 $backedUp = $false
 
-# 1. Ensure volume is encrypted / protection resumed
+# 1. Ensure volume is encrypted / protection resumed (with RecoveryPasswordProtector first to satisfy FVE AD-backup policies)
 if ($vol.VolumeStatus -eq 'FullyDecrypted') {
   $tpm = Get-Tpm -ErrorAction SilentlyContinue
   if (-not $tpm -or -not $tpm.TpmReady) {
     throw "Hardware/virtual TPM is not ready on $env:COMPUTERNAME; refusing to enable BitLocker without TPM"
   }
   $enParams = @{
-    MountPoint          = $mp
-    EncryptionMethod    = $encMethod
-    TpmProtector        = $true
-    SkipHardwareTest    = $true
-    ErrorAction         = 'Stop'
+    MountPoint                = $mp
+    EncryptionMethod          = $encMethod
+    RecoveryPasswordProtector = $true
+    SkipHardwareTest          = $true
+    ErrorAction               = 'Stop'
   }
   if ($usedSpaceOnly) { $enParams['UsedSpaceOnly'] = $true }
   Enable-BitLocker @enParams | Out-Null
-  $notes.Add("Enabled BitLocker ($encMethod + TPM) on $mp")
+  $volAfter = Get-BitLockerVolume -MountPoint $mp -ErrorAction Stop
+  $hasTpmProt = @($volAfter.KeyProtector | Where-Object { $_.KeyProtectorType -eq 'Tpm' }).Count -gt 0
+  if (-not $hasTpmProt) {
+    Add-BitLockerKeyProtector -MountPoint $mp -TpmProtector -ErrorAction Stop | Out-Null
+  }
+  $notes.Add("Enabled BitLocker ($encMethod + RecoveryPassword + TPM) on $mp")
 } elseif ($vol.ProtectionStatus -eq 'Off') {
   try {
     Resume-BitLocker -MountPoint $mp -ErrorAction Stop | Out-Null

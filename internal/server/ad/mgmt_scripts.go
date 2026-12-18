@@ -276,10 +276,13 @@ if ($hasAD) {
     })
   }
 
-  # Groups (cap 500)
-  $adGroups = @(Get-ADGroup -Filter * -ResultSetSize 500 -Properties Description,Members -ErrorAction SilentlyContinue)
+  # Groups (cap 500) — detect Tier-0 by both canonical well-known SID/RID (locale-independent) and name
+  $adGroups = @(Get-ADGroup -Filter * -ResultSetSize 500 -Properties Description,Members,SID -ErrorAction SilentlyContinue)
   foreach ($g in $adGroups) {
-    $isT0 = $tier0Set -contains ([string]$g.Name).ToLowerInvariant()
+    $sidStr = [string]$g.SID
+    $isT0 = ($tier0Set -contains ([string]$g.Name).ToLowerInvariant()) -or
+            ($sidStr -eq 'S-1-5-32-544') -or ($sidStr -eq 'S-1-5-32-548') -or
+            ($sidStr -match '-(512|518|519|520)$')
     $mList = New-Object System.Collections.Generic.List[string]
     foreach ($mdn in @($g.Members)) {
       if ($mdn -match '^CN=([^,]+),') { $mList.Add($Matches[1]) } else { $mList.Add([string]$mdn) }
@@ -291,8 +294,8 @@ if ($hasAD) {
       category           = [string]$g.GroupCategory
       scope              = [string]$g.GroupScope
       description        = [string]$g.Description
-      is_tier0           = $isT0
-      members            = @($mList)
+      is_tier0           = [bool]$isT0
+      members            = $mList.ToArray()
     })
   }
 
@@ -301,10 +304,21 @@ if ($hasAD) {
     $ousOut.Add([string]$ou.DistinguishedName)
   }
 
-  # Computers (cap 1000)
-  $adComps = @(Get-ADComputer -Filter * -ResultSetSize 1000 -Properties DNSHostName,OperatingSystem,Enabled,LastLogonDate,Created,'msLAPS-PasswordExpirationTime','ms-Mcs-AdmPwdExpirationTime' -ErrorAction SilentlyContinue)
+  # Computers (cap 1000) — safely probe optional LAPS schema attributes
+  $baseCompProps = @('DNSHostName','OperatingSystem','Enabled','LastLogonDate','Created')
+  $adComps = @()
+  try {
+    $adComps = @(Get-ADComputer -Filter * -ResultSetSize 1000 -Properties ($baseCompProps + @('msLAPS-PasswordExpirationTime','ms-Mcs-AdmPwdExpirationTime')) -ErrorAction Stop)
+  } catch {
+    try {
+      $adComps = @(Get-ADComputer -Filter * -ResultSetSize 1000 -Properties ($baseCompProps + @('msLAPS-PasswordExpirationTime')) -ErrorAction Stop)
+    } catch {
+      $adComps = @(Get-ADComputer -Filter * -ResultSetSize 1000 -Properties $baseCompProps -ErrorAction SilentlyContinue)
+    }
+  }
   foreach ($c in $adComps) {
-    $hasLaps = ($null -ne $c.'msLAPS-PasswordExpirationTime') -or ($null -ne $c.'ms-Mcs-AdmPwdExpirationTime')
+    $hasLaps = ($null -ne $c.PSObject.Properties['msLAPS-PasswordExpirationTime'] -and $null -ne $c.'msLAPS-PasswordExpirationTime') -or
+               ($null -ne $c.PSObject.Properties['ms-Mcs-AdmPwdExpirationTime'] -and $null -ne $c.'ms-Mcs-AdmPwdExpirationTime')
     $compsOut.Add([ordered]@{
       name               = [string]$c.Name
       dns_host_name      = [string]$c.DNSHostName
@@ -415,7 +429,7 @@ if ($hasGP) {
         name        = [string]$gpo.DisplayName
         status      = [string]$gpo.GpoStatus
         wmi_filter  = if ($gpo.WmiFilter) { [string]$gpo.WmiFilter.Name } else { '' }
-        links       = @($links)
+        links       = $links.ToArray()
         modified_at = if ($gpo.ModificationTime) { $gpo.ModificationTime.ToUniversalTime().ToString('o') } else { '' }
       })
     }
@@ -432,18 +446,18 @@ try {
   }
 } catch {}
 
-$health['replication'] = @($replOut)
+$health['replication'] = $replOut.ToArray()
 $payload = [ordered]@{
   domain_name = $domainName
   forest_name = $forestName
   domain_dn   = $domainDN
-  users       = @($usersOut)
-  groups      = @($groupsOut)
-  ous         = @($ousOut)
-  computers   = @($compsOut)
-  gpos        = @($gposOut)
+  users       = $usersOut.ToArray()
+  groups      = $groupsOut.ToArray()
+  ous         = $ousOut.ToArray()
+  computers   = $compsOut.ToArray()
+  gpos        = $gposOut.ToArray()
   health      = $health
-  recycle_bin = @($binOut)
+  recycle_bin = $binOut.ToArray()
 }
 Write-Output ("` + DirSyncMarker + `" + ($payload | ConvertTo-Json -Depth 7 -Compress))
 `
@@ -500,7 +514,7 @@ foreach ($res in @($searcher.FindAll())) {
 }
 $out = [ordered]@{
   domain_dn = $baseDN
-  items     = @($items)
+  items     = $items.ToArray()
 }
 Write-Output ("`+BitLockerMetaMarker+`" + ($out | ConvertTo-Json -Depth 5 -Compress))
 `, psQuote(strings.TrimSpace(domainDN)))
@@ -613,6 +627,7 @@ func BuildCreateADUserScript(spec CreateADUserSpec) (string, error) {
 	}
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory -ErrorAction Stop
+`+psResolveADGroupHelper+`
 $pw = $env:RMM_AD_PASS
 if ([string]::IsNullOrEmpty($pw)) { throw 'RMM_AD_PASS environment variable missing' }
 $secPw = ConvertTo-SecureString -String $pw -AsPlainText -Force
@@ -634,7 +649,8 @@ $title = %s; if (-not [string]::IsNullOrWhiteSpace($title)) { $params['Title'] =
 $ou = %s; if (-not [string]::IsNullOrWhiteSpace($ou)) { $params['Path'] = $ou }
 New-ADUser @params -ErrorAction Stop
 foreach ($g in @(%s)) {
-  Add-ADGroupMember -Identity $g -Members $sam -ErrorAction Stop
+  $resolvedGrp = Resolve-RmmADGroup -GroupName $g
+  Add-ADGroupMember -Identity $resolvedGrp -Members $sam -ErrorAction Stop
 }
 Write-Output "Created Active Directory user $sam"
 `, psQuote(spec.SAMAccountName), psQuote(spec.DisplayName), chg, psQuote(spec.UserPrincipalName),
@@ -744,15 +760,19 @@ func BuildManageADGroupMemberScript(groupName, memberSAM, action string) (string
 	case "add":
 		return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory -ErrorAction Stop
-Add-ADGroupMember -Identity %s -Members %s -ErrorAction Stop
-Write-Output "Added %s to AD group %s"
-`, psQuote(groupName), psQuote(memberSAM), memberSAM, groupName), nil
+`+psResolveADGroupHelper+`
+$resolvedGrp = Resolve-RmmADGroup -GroupName %s
+Add-ADGroupMember -Identity $resolvedGrp -Members %s -ErrorAction Stop
+Write-Output "Added %s to AD group $($resolvedGrp.Name)"
+`, psQuote(groupName), psQuote(memberSAM), memberSAM), nil
 	case "remove":
 		return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory -ErrorAction Stop
-Remove-ADGroupMember -Identity %s -Members %s -Confirm:$false -ErrorAction Stop
-Write-Output "Removed %s from AD group %s"
-`, psQuote(groupName), psQuote(memberSAM), memberSAM, groupName), nil
+`+psResolveADGroupHelper+`
+$resolvedGrp = Resolve-RmmADGroup -GroupName %s
+Remove-ADGroupMember -Identity $resolvedGrp -Members %s -Confirm:$false -ErrorAction Stop
+Write-Output "Removed %s from AD group $($resolvedGrp.Name)"
+`, psQuote(groupName), psQuote(memberSAM), memberSAM), nil
 	default:
 		return "", fmt.Errorf("unsupported group membership action %q (expected add|remove)", action)
 	}
