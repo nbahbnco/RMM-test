@@ -37,6 +37,11 @@ on:
         description: "Release tag to publish (e.g. v0.5.0, must already exist on the remote). Leave empty for a build-only dry run."
         required: false
         type: string
+      build_arm64:
+        description: "Also build the experimental RustDesk ARM64 sidecar MSI"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # create the GitHub Release
@@ -103,7 +108,10 @@ jobs:
 
   rustdesk-sidecar:
     name: RustDesk Sidecar (x64)
-    runs-on: windows-latest
+    # windows-2022 (VS 17 2022): flutter_tools maps any VS major != 17 to the
+    # "Visual Studio 16 2019" CMake generator, which does not exist on the
+    # vs2026 images; upstream rustdesk CI also builds x64 on windows-2022.
+    runs-on: windows-2022
     # Cold runs compile FFmpeg (static, amf/nvcodec/qsv) via vcpkg from source
     # on top of the full RustDesk build; warm-cache runs are far faster.
     timeout-minutes: 240
@@ -192,6 +200,9 @@ jobs:
 
   rustdesk-sidecar-arm64:
     name: RustDesk Sidecar (ARM64)
+    # Experimental: only runs on manual dispatch with build_arm64=true (the
+    # aarch64 toolchain story on GitHub's ARM runner is still unsettled).
+    if: github.event_name == 'workflow_dispatch' && inputs.build_arm64 == 'true'
     # Native ARM64 build (cross-compiling on x64 yields x64 artifacts: the
     # RustDesk build.py drives Flutter/WiX, which target the host arch).
     # Software codecs only (upstream's manifest excludes FFmpeg on ARM).
