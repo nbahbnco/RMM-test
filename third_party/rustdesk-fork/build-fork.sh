@@ -26,13 +26,14 @@ case "${RUSTDESK_ARCH}" in
   aarch64)
     # Must run on a NATIVE ARM64 host: rustdesk's build.py additionally drives
     # Flutter, bindgen and WiX, all of which target the host architecture.
-    # uname -m is unreliable on Windows ARM64 (Git Bash is an x64 build under
-    # emulation and reports x86_64); PROCESSOR_ARCHITECTURE reflects the real
-    # host (ARM64 / AMD64).
-    case "${PROCESSOR_ARCHITECTURE:-$(uname -m)}" in
-      ARM64|arm64|aarch64) ;;
+    # Neither uname -m nor PROCESSOR_ARCHITECTURE is reliable under Git Bash
+    # on Windows ARM64 (x64 MSYS2 under emulation reports x86_64/AMD64); the
+    # rustc host triple is the ground truth for what cargo will produce.
+    rd_host="$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')"
+    case "$rd_host" in
+      aarch64-*) ;;
       *)
-        echo "error: RUSTDESK_ARCH=aarch64 requires a native ARM64 build host (PROCESSOR_ARCHITECTURE=${PROCESSOR_ARCHITECTURE:-unknown}, uname -m = $(uname -m))" >&2
+        echo "error: RUSTDESK_ARCH=aarch64 requires a native ARM64 toolchain (rustc host = ${rd_host:-unknown})" >&2
         exit 1
         ;;
     esac
@@ -75,9 +76,13 @@ verify_vcpkg_headers() {
   for h in opus/opus_multistream.h vpx/vp8.h aom/aom_encoder.h; do
     if [ ! -f "${inc}/${h}" ]; then
       echo "error: ${h} missing after vcpkg install" >&2
+      "$VCPKG_CMD" version || true
+      echo "--- MSYS view of ${VCPKG_POSIX} ---"
+      ls -la "$VCPKG_POSIX" 2>&1 | head -25 || true
+      echo "--- native view of C:\\vcpkg ---"
+      cmd //c "dir $(cygpath -w "$VCPKG_POSIX" 2>/dev/null || echo 'C:\vcpkg')" 2>&1 | head -30 || true
+      cmd //c "dir $(cygpath -w "$VCPKG_POSIX" 2>/dev/null || echo 'C:\vcpkg')\\installed" 2>&1 | head -15 || true
       "$VCPKG_CMD" list || true
-      ls "$root/installed" || true
-      ls "$inc" || true
       exit 1
     fi
   done
