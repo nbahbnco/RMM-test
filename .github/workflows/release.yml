@@ -208,7 +208,8 @@ jobs:
           cp third_party/rustdesk-fork/apply-rmm-sidecar.py \
              third_party/rustdesk-fork/README.md "${src}/"
           tar -czf "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
-            --exclude=.git --exclude=build -C .cache "rustdesk-fork-${RUSTDESK_TAG}"
+            --exclude=.git --exclude=build --exclude=target \
+            -C .cache "rustdesk-fork-${RUSTDESK_TAG}-x64"
 
       - uses: actions/upload-artifact@v4
         with:
