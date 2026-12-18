@@ -1,0 +1,474 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Button,
+  Checkbox,
+  Modal,
+  Select,
+  SelectItem,
+  Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  Tag,
+  TextInput,
+  Tile,
+} from '@carbon/react';
+import { Play, Renew, Search, TrashCan, View } from '@carbon/icons-react';
+import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
+import type { Job } from '../api/types';
+import { useConsole } from '../context/ConsoleContext';
+
+interface WinUpdateItem {
+  update_id: string;
+  title: string;
+  kb_ids?: string[];
+  categories?: string[];
+  msrc_severity?: string;
+  is_driver: boolean;
+  max_download_size_bytes: number;
+}
+
+interface WinUpdateHistoryItem {
+  title: string;
+  kb_id?: string;
+  operation: string;
+  result_code: string;
+  installed_at?: string;
+}
+
+interface AgentUpdateState {
+  agent_id: string;
+  agent_hostname: string;
+  agent_os_version: string;
+  agent_online: boolean;
+  has_scanned: boolean;
+  scanned_at?: string;
+  compliance_status: string;
+  reboot_pending: boolean;
+  wu_service_status: string;
+  pending_count: number;
+  security_count: number;
+  critical_count: number;
+  driver_count: number;
+  pending_updates?: WinUpdateItem[];
+  recent_history?: WinUpdateHistoryItem[];
+}
+
+interface OverviewRes {
+  total_windows_hosts: number;
+  online_hosts: number;
+  scanned_hosts: number;
+  compliant_hosts: number;
+  security_pending_hosts: number;
+  updates_available_hosts: number;
+  reboot_pending_hosts: number;
+  total_pending_updates: number;
+  total_security_updates: number;
+  endpoints: AgentUpdateState[];
+}
+
+interface WinUpdateDeployment {
+  id: string;
+  agent_id: string;
+  agent_hostname?: string;
+  label: string;
+  status: string;
+  attempts: number;
+  max_attempts: number;
+  installed_count: number;
+  failed_count: number;
+  reboot_required: boolean;
+  last_error?: string;
+  updated_at: string;
+}
+
+export function WindowsUpdatesView() {
+  const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+
+  const [overview, setOverview] = useState<OverviewRes | null>(null);
+  const [deployments, setDeployments] = useState<WinUpdateDeployment[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  // Deploy modal
+  const [deployOpen, setDeployOpen] = useState(false);
+  const [targetMode, setTargetMode] = useState<'selected' | 'org' | 'group'>('selected');
+  const [targetOrgId, setTargetOrgId] = useState('');
+  const [targetGroupId, setTargetGroupId] = useState('');
+  const [deployLabel, setDeployLabel] = useState('Monthly Security & Critical Updates');
+  const [kbFilter, setKbFilter] = useState('');
+  const [includeOptional, setIncludeOptional] = useState(false);
+  const [includeDrivers, setIncludeDrivers] = useState(false);
+  const [autoReboot, setAutoReboot] = useState(false);
+
+  // Detail modal
+  const [detail, setDetail] = useState<AgentUpdateState | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setBusy(true);
+    try {
+      const [ov, deps] = await Promise.all([
+        apiJSON<OverviewRes>('/api/v1/windows-updates/overview').catch(() => null),
+        apiJSON<WinUpdateDeployment[]>('/api/v1/windows-updates/deployments').catch(() => []),
+      ]);
+      if (ov) setOverview(ov);
+      setDeployments(deps || []);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleScan = async (agentIds?: string[]) => {
+    const ids =
+      agentIds && agentIds.length > 0
+        ? agentIds
+        : selectedAgentIds.length > 0
+          ? selectedAgentIds
+          : agents.filter((a) => a.online && a.os === 'windows').map((a) => a.id);
+    if (ids.length === 0) return notify('warning', 'No online Windows endpoints');
+    try {
+      const res = await apiJSON<{ jobs: Job[] }>('/api/v1/windows-updates/scan', {
+        method: 'POST',
+        body: JSON.stringify({ agent_ids: ids, include_optional: true, include_drivers: false }),
+      });
+      notify('success', 'Windows Update scan dispatched', `${res.jobs?.length ?? 0} job(s)`);
+      if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
+    } catch (ex) {
+      notify('error', 'Scan failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleDeploy = async () => {
+    const payload: Record<string, unknown> = {
+      label: deployLabel.trim() || 'Windows Updates',
+      include_optional: includeOptional,
+      include_drivers: includeDrivers,
+      auto_reboot: autoReboot,
+      max_attempts: 3,
+    };
+    const kbs = kbFilter
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (kbs.length > 0) payload.kb_ids = kbs;
+
+    if (targetMode === 'selected') {
+      const ids =
+        selectedAgentIds.length > 0
+          ? selectedAgentIds
+          : agents.filter((a) => a.online && a.os === 'windows').slice(0, 1).map((a) => a.id);
+      if (ids.length === 0) return notify('warning', 'No Windows endpoints selected');
+      payload.agent_ids = ids;
+    } else if (targetMode === 'org') {
+      if (!targetOrgId) return notify('warning', 'Select an organization');
+      payload.org_ids = [targetOrgId];
+    } else {
+      if (!targetGroupId) return notify('warning', 'Select a group');
+      payload.group_ids = [targetGroupId];
+    }
+
+    try {
+      const res = await apiJSON<{ deployments: WinUpdateDeployment[]; jobs: Job[] }>('/api/v1/windows-updates/deploy', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      notify('success', 'Windows Update rollout queued', `${res.deployments?.length ?? 0} endpoint(s)`);
+      if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
+      setDeployOpen(false);
+      await loadAll();
+    } catch (ex) {
+      notify('error', 'Deploy failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const inspectAgent = async (agentId: string) => {
+    try {
+      const res = await apiJSON<{ state: AgentUpdateState }>(`/api/v1/agents/${encodeURIComponent(agentId)}/windows-updates`);
+      setDetail(res.state);
+    } catch (ex) {
+      notify('error', 'Failed to load update details', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const complianceTagType = (s: string) => {
+    if (s === 'compliant') return 'green';
+    if (s === 'security_pending') return 'red';
+    if (s === 'reboot_required') return 'purple';
+    if (s === 'updates_available') return 'warm-gray';
+    return 'cool-gray';
+  };
+
+  return (
+    <div>
+      <div className="rmm-page-header">
+        <div>
+          <h1 className="rmm-page-title">Windows Updates &amp; Patching</h1>
+          <p className="rmm-page-subtitle">
+            Native WUA COM scanning, compliance dashboards, selective KB installation, and reboot governance
+          </p>
+        </div>
+        <div className="rmm-row">
+          <Button kind="primary" size="md" renderIcon={Play} onClick={() => setDeployOpen(true)}>
+            Deploy Updates
+          </Button>
+          <Button kind="secondary" size="md" renderIcon={Search} onClick={() => void handleScan()}>
+            Scan Fleet
+          </Button>
+          <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <div className="rmm-kpi-grid">
+        <Tile className="rmm-kpi-tile rmm-kpi-tile--accent">
+          <div className="rmm-kpi-label">Windows Hosts Scanned</div>
+          <div className="rmm-kpi-value">
+            {overview?.scanned_hosts ?? 0} / {overview?.total_windows_hosts ?? 0}
+          </div>
+          <div className="rmm-kpi-sub">{overview?.online_hosts ?? 0} online</div>
+        </Tile>
+        <Tile className="rmm-kpi-tile rmm-kpi-tile--success">
+          <div className="rmm-kpi-label">Compliant Hosts</div>
+          <div className="rmm-kpi-value">{overview?.compliant_hosts ?? 0}</div>
+          <div className="rmm-kpi-sub">Up to date</div>
+        </Tile>
+        <Tile className="rmm-kpi-tile">
+          <div className="rmm-kpi-label">Security Pending Hosts</div>
+          <div className="rmm-kpi-value">{overview?.security_pending_hosts ?? 0}</div>
+          <div className="rmm-kpi-sub">{overview?.total_security_updates ?? 0} security KBs pending</div>
+        </Tile>
+        <Tile className="rmm-kpi-tile">
+          <div className="rmm-kpi-label">Reboot Required</div>
+          <div className="rmm-kpi-value">{overview?.reboot_pending_hosts ?? 0}</div>
+          <div className="rmm-kpi-sub">{overview?.total_pending_updates ?? 0} total updates pending</div>
+        </Tile>
+      </div>
+
+      <Tabs>
+        <TabList aria-label="Windows updates tabs">
+          <Tab>Endpoint Compliance ({overview?.endpoints?.length ?? 0})</Tab>
+          <Tab>Rollout Deployments ({deployments.length})</Tab>
+        </TabList>
+
+        <TabPanels>
+          <TabPanel>
+            <TableContainer title="Windows Patch Compliance">
+              <Table size="sm">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Hostname</TableHeader>
+                    <TableHeader>Compliance</TableHeader>
+                    <TableHeader>Pending (Sec / Crit / Total)</TableHeader>
+                    <TableHeader>WUA Service</TableHeader>
+                    <TableHeader>Last Scanned</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {(overview?.endpoints || []).length === 0 ? (
+                    <TableRow><TableCell colSpan={6}>No Windows endpoints enrolled yet.</TableCell></TableRow>
+                  ) : (
+                    (overview?.endpoints || []).map((ep) => (
+                      <TableRow key={ep.agent_id}>
+                        <TableCell>
+                          <div style={{ fontWeight: 600 }}>{ep.agent_hostname}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>{ep.agent_os_version}</div>
+                        </TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={complianceTagType(ep.compliance_status)}>{ep.compliance_status}</Tag>
+                          {ep.reboot_pending && <Tag size="sm" type="purple">Reboot Pending</Tag>}
+                        </TableCell>
+                        <TableCell className="rmm-mono">
+                          {ep.security_count} / {ep.critical_count} / {ep.pending_count}
+                        </TableCell>
+                        <TableCell>{ep.wu_service_status || '-'}</TableCell>
+                        <TableCell>{ep.scanned_at ? formatRelativeTime(ep.scanned_at) : 'Never'}</TableCell>
+                        <TableCell>
+                          <div className="rmm-row" style={{ gap: '0.25rem' }}>
+                            <Button kind="ghost" size="sm" renderIcon={View} onClick={() => void inspectAgent(ep.agent_id)}>Inspect</Button>
+                            <Button kind="ghost" size="sm" renderIcon={Renew} disabled={!ep.agent_online} onClick={() => void handleScan([ep.agent_id])}>Scan</Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
+            <TableContainer title="Patch Rollout Deployments">
+              <Table size="sm">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Endpoint</TableHeader>
+                    <TableHeader>Label</TableHeader>
+                    <TableHeader>Status</TableHeader>
+                    <TableHeader>Installed / Failed</TableHeader>
+                    <TableHeader>Updated</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {deployments.length === 0 ? (
+                    <TableRow><TableCell colSpan={6}>No Windows Update deployments yet.</TableCell></TableRow>
+                  ) : (
+                    deployments.map((d) => (
+                      <TableRow key={d.id}>
+                        <TableCell>{d.agent_hostname || d.agent_id.slice(0, 8)}</TableCell>
+                        <TableCell>{d.label}</TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={d.status === 'completed' ? 'green' : d.status === 'failed' ? 'red' : 'blue'}>{d.status}</Tag>
+                        </TableCell>
+                        <TableCell className="rmm-mono">{d.installed_count} / {d.failed_count}</TableCell>
+                        <TableCell>{formatRelativeTime(d.updated_at)}</TableCell>
+                        <TableCell>
+                          <div className="rmm-row" style={{ gap: '0.25rem' }}>
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              renderIcon={Renew}
+                              onClick={async () => {
+                                await apiJSON(`/api/v1/windows-updates/deployments/${encodeURIComponent(d.id)}/retry`, { method: 'POST' });
+                                await loadAll();
+                              }}
+                            >
+                              Retry
+                            </Button>
+                            <Button
+                              kind="danger--ghost"
+                              size="sm"
+                              renderIcon={TrashCan}
+                              onClick={async () => {
+                                await apiJSON(`/api/v1/windows-updates/deployments/${encodeURIComponent(d.id)}`, { method: 'DELETE' });
+                                await loadAll();
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
+
+      <Modal
+        open={deployOpen}
+        modalHeading="Deploy Windows Updates"
+        primaryButtonText="Queue Installation"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setDeployOpen(false)}
+        onRequestSubmit={() => void handleDeploy()}
+      >
+        <Stack gap={4}>
+          <TextInput id="wu-lbl" labelText="Rollout Label" value={deployLabel} onChange={(e) => setDeployLabel(e.target.value)} />
+          <Select id="wu-tmode" labelText="Target Scope" value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
+            <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online Windows Host'} />
+            <SelectItem value="org" text="Organization" />
+            <SelectItem value="group" text="Computer Group" />
+          </Select>
+          {targetMode === 'org' && (
+            <Select id="wu-org" labelText="Org" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+              <SelectItem value="" text="Choose…" />
+              {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
+            </Select>
+          )}
+          {targetMode === 'group' && (
+            <Select id="wu-grp" labelText="Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+              <SelectItem value="" text="Choose…" />
+              {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
+            </Select>
+          )}
+          <TextInput id="wu-kbs" labelText="Optional KB Filter (comma-separated, e.g. KB5034441)" value={kbFilter} onChange={(e) => setKbFilter(e.target.value)} />
+          <Checkbox id="wu-opt" labelText="Include optional updates" checked={includeOptional} onChange={(_, { checked }) => setIncludeOptional(checked)} />
+          <Checkbox id="wu-drv" labelText="Include driver updates" checked={includeDrivers} onChange={(_, { checked }) => setIncludeDrivers(checked)} />
+          <Checkbox id="wu-reb" labelText="Automatically reboot if required" checked={autoReboot} onChange={(_, { checked }) => setAutoReboot(checked)} />
+        </Stack>
+      </Modal>
+
+      <Modal
+        open={Boolean(detail)}
+        size="lg"
+        passiveModal
+        modalHeading={`Windows Updates — ${detail?.agent_hostname || ''}`}
+        onRequestClose={() => setDetail(null)}
+      >
+        {detail && (
+          <Tabs>
+            <TabList aria-label="Agent update details">
+              <Tab>Pending Updates ({detail.pending_updates?.length ?? 0})</Tab>
+              <Tab>Recent History ({detail.recent_history?.length ?? 0})</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel>
+                <Table size="sm">
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader>KB / Severity</TableHeader>
+                      <TableHeader>Title</TableHeader>
+                      <TableHeader>Size</TableHeader>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(detail.pending_updates || []).map((u) => (
+                      <TableRow key={u.update_id}>
+                        <TableCell className="rmm-mono">
+                          {(u.kb_ids || []).join(', ') || '-'}{' '}
+                          {u.msrc_severity && <Tag size="sm" type={u.msrc_severity === 'Critical' ? 'red' : 'blue'}>{u.msrc_severity}</Tag>}
+                        </TableCell>
+                        <TableCell>{u.title}</TableCell>
+                        <TableCell className="rmm-mono">{formatBytes(u.max_download_size_bytes)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TabPanel>
+              <TabPanel>
+                <Table size="sm">
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader>KB</TableHeader>
+                      <TableHeader>Title</TableHeader>
+                      <TableHeader>Result</TableHeader>
+                      <TableHeader>Installed</TableHeader>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(detail.recent_history || []).slice(0, 50).map((h, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="rmm-mono">{h.kb_id || '-'}</TableCell>
+                        <TableCell>{h.title}</TableCell>
+                        <TableCell>{h.result_code}</TableCell>
+                        <TableCell>{h.installed_at ? formatRelativeTime(h.installed_at) : '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
+        )}
+      </Modal>
+    </div>
+  );
+}

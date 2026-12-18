@@ -1,0 +1,447 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Button,
+  InlineNotification,
+  Modal,
+  NumberInput,
+  Select,
+  SelectItem,
+  Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  Tag,
+  TextInput,
+  Tile,
+  Toggle,
+} from '@carbon/react';
+import { Add, Checkmark, Close, Copy, Password, Renew, Save, Search } from '@carbon/icons-react';
+import { apiJSON, formatRelativeTime } from '../api/client';
+import type { Job } from '../api/types';
+import { useConsole } from '../context/ConsoleContext';
+
+interface RolePreset {
+  id: string;
+  name: string;
+  description: string;
+  groups: string[];
+  tier0: boolean;
+}
+
+interface ADConnectorCandidate {
+  agent_id: string;
+  hostname: string;
+  domain_name: string;
+  domain_role: string;
+  is_domain_controller: boolean;
+  online: boolean;
+}
+
+interface TenantADConfig {
+  org_id: string;
+  org_name?: string;
+  connector_agent_id?: string;
+  connector_hostname?: string;
+  enabled: boolean;
+  ad_status: string;
+  domain_name: string;
+  domain_dn: string;
+  jit_ou_dn: string;
+  account_prefix: string;
+  default_ttl_minutes: number;
+  max_ttl_minutes: number;
+  expiry_action: string;
+  require_tier0_approval: boolean;
+  restrict_workstations: boolean;
+  candidates?: ADConnectorCandidate[];
+  last_discovered_at?: string;
+  last_discovery_error?: string;
+}
+
+interface JITADSession {
+  id: string;
+  org_id: string;
+  org_name?: string;
+  requester_actor: string;
+  approver_actor?: string;
+  reason: string;
+  sam_account_name: string;
+  user_principal_name: string;
+  domain_name: string;
+  role_preset?: string;
+  groups: string[];
+  is_tier0: boolean;
+  status: string;
+  ttl_minutes: number;
+  expires_at: string;
+  created_at: string;
+}
+
+interface RevealedCred {
+  sessionId: string;
+  sam_account_name: string;
+  user_principal_name: string;
+  domain_name: string;
+  password: string;
+  expires_at: string;
+}
+
+export function JitAdView() {
+  const { orgs, openJobInDrawer, notify } = useConsole();
+
+  const [presets, setPresets] = useState<RolePreset[]>([]);
+  const [sessions, setSessions] = useState<JITADSession[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState('');
+  const [adConfig, setAdConfig] = useState<TenantADConfig | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Request session modal
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqPreset, setReqPreset] = useState('');
+  const [reqTTL, setReqTTL] = useState(60);
+  const [reqReason, setReqReason] = useState('');
+  const [reqWorkstations, setReqWorkstations] = useState('');
+
+  // Revealed secret modal
+  const [revealed, setRevealed] = useState<RevealedCred | null>(null);
+
+  useEffect(() => {
+    if (!selectedOrgId && orgs.length > 0) setSelectedOrgId(orgs[0].id);
+  }, [orgs, selectedOrgId]);
+
+  const loadAll = useCallback(async () => {
+    setBusy(true);
+    try {
+      const [pr, sess] = await Promise.all([
+        apiJSON<RolePreset[]>('/api/v1/jit-ad/presets').catch(() => []),
+        apiJSON<JITADSession[]>('/api/v1/jit-ad/sessions').catch(() => []),
+      ]);
+      setPresets(pr || []);
+      if (!reqPreset && pr.length > 0) setReqPreset(pr[0].id);
+      setSessions(sess || []);
+      if (selectedOrgId) {
+        const cfg = await apiJSON<TenantADConfig>(`/api/v1/organizations/${encodeURIComponent(selectedOrgId)}/ad-config`).catch(() => null);
+        setAdConfig(cfg);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, [selectedOrgId, reqPreset]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleSaveConfig = async () => {
+    if (!selectedOrgId || !adConfig) return;
+    try {
+      const updated = await apiJSON<TenantADConfig>(`/api/v1/organizations/${encodeURIComponent(selectedOrgId)}/ad-config`, {
+        method: 'PUT',
+        body: JSON.stringify(adConfig),
+      });
+      setAdConfig(updated);
+      notify('success', 'Tenant AD config saved');
+    } catch (ex) {
+      notify('error', 'Save config failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleDiscover = async () => {
+    if (!selectedOrgId) return;
+    try {
+      const res = await apiJSON<{ job?: Job }>(`/api/v1/organizations/${encodeURIComponent(selectedOrgId)}/ad-config/discover`, {
+        method: 'POST',
+      });
+      notify('success', 'AD discovery dispatched');
+      if (res.job) openJobInDrawer(res.job);
+    } catch (ex) {
+      notify('error', 'Discovery failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleRequestSession = async () => {
+    if (!reqReason.trim()) return notify('warning', 'Reason is required for audit trail');
+    try {
+      const res = await apiJSON<{ approval_required?: boolean; session: JITADSession; job?: Job }>('/api/v1/jit-ad/sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          org_id: selectedOrgId,
+          role_preset: reqPreset,
+          ttl_minutes: reqTTL,
+          reason: reqReason.trim(),
+          target_workstations: reqWorkstations.split(',').map((s) => s.trim()).filter(Boolean),
+        }),
+      });
+      notify(
+        'success',
+        res.approval_required ? 'Tier-0 JIT session pending approval' : 'JIT AD session provisioning',
+        res.session.sam_account_name,
+      );
+      if (res.job) openJobInDrawer(res.job);
+      setReqOpen(false);
+      setReqReason('');
+      await loadAll();
+    } catch (ex) {
+      notify('error', 'Request failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleSessionAction = async (id: string, action: 'approve' | 'reject' | 'extend' | 'revoke') => {
+    try {
+      const body = action === 'extend' ? JSON.stringify({ add_minutes: 30 }) : '{}';
+      const res = await apiJSON<{ job?: Job }>(`/api/v1/jit-ad/sessions/${encodeURIComponent(id)}/${action}`, {
+        method: 'POST',
+        body,
+      });
+      notify('success', `JIT session ${action}d`);
+      if (res.job) openJobInDrawer(res.job);
+      await loadAll();
+    } catch (ex) {
+      notify('error', `Action ${action} failed`, ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleReveal = async (id: string) => {
+    try {
+      const res = await apiJSON<Omit<RevealedCred, 'sessionId'>>(`/api/v1/jit-ad/sessions/${encodeURIComponent(id)}/reveal`, {
+        method: 'POST',
+      });
+      setRevealed({ ...res, sessionId: id });
+    } catch (ex) {
+      notify('error', 'Reveal failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  const handleBurn = async () => {
+    if (!revealed) return;
+    try {
+      await apiJSON(`/api/v1/jit-ad/sessions/${encodeURIComponent(revealed.sessionId)}/burn`, { method: 'POST' });
+      notify('info', 'Ephemeral password burned from vault');
+      setRevealed(null);
+    } catch (ex) {
+      notify('error', 'Burn failed', ex instanceof Error ? ex.message : String(ex));
+    }
+  };
+
+  return (
+    <div>
+      <div className="rmm-page-header">
+        <div>
+          <h1 className="rmm-page-title">Active Directory &amp; JIT Access</h1>
+          <p className="rmm-page-subtitle">
+            Ephemeral time-bound AD accounts for RDP/RPC administration with Tier-0 four-eyes approval and automatic teardown
+          </p>
+        </div>
+        <div className="rmm-row">
+          <Button kind="primary" size="md" renderIcon={Add} onClick={() => setReqOpen(true)}>
+            Request JIT AD Session
+          </Button>
+          <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <Tabs>
+        <TabList aria-label="JIT AD tabs">
+          <Tab>JIT Sessions ({sessions.length})</Tab>
+          <Tab>Tenant AD Connector Config</Tab>
+        </TabList>
+
+        <TabPanels>
+          <TabPanel>
+            <TableContainer title="Just-In-Time Active Directory Sessions">
+              <Table size="sm">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Account / Domain</TableHeader>
+                    <TableHeader>Role &amp; Requester</TableHeader>
+                    <TableHeader>Status</TableHeader>
+                    <TableHeader>Expires</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {sessions.length === 0 ? (
+                    <TableRow><TableCell colSpan={5}>No JIT Active Directory sessions yet.</TableCell></TableRow>
+                  ) : (
+                    sessions.map((s) => (
+                      <TableRow key={s.id}>
+                        <TableCell>
+                          <div className="rmm-mono" style={{ fontWeight: 600 }}>{s.sam_account_name}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>{s.domain_name}</div>
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            {s.role_preset || (s.groups || []).join(', ')}{' '}
+                            {s.is_tier0 && <Tag size="sm" type="red">Tier-0</Tag>}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                            {s.requester_actor} — {s.reason}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={s.status === 'active' ? 'green' : s.status === 'pending_approval' ? 'warm-gray' : s.status === 'failed' ? 'red' : 'cool-gray'}>
+                            {s.status}
+                          </Tag>
+                        </TableCell>
+                        <TableCell>{formatRelativeTime(s.expires_at)}</TableCell>
+                        <TableCell>
+                          <div className="rmm-row" style={{ gap: '0.25rem' }}>
+                            {s.status === 'pending_approval' && (
+                              <>
+                                <Button kind="primary" size="sm" renderIcon={Checkmark} onClick={() => void handleSessionAction(s.id, 'approve')}>Approve</Button>
+                                <Button kind="danger--ghost" size="sm" renderIcon={Close} onClick={() => void handleSessionAction(s.id, 'reject')}>Reject</Button>
+                              </>
+                            )}
+                            {s.status === 'active' && (
+                              <>
+                                <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleReveal(s.id)}>Reveal</Button>
+                                <Button kind="ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'extend')}>+30m</Button>
+                                <Button kind="danger--ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'revoke')}>Revoke</Button>
+                              </>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
+            <Tile>
+              <Stack gap={4}>
+                <div className="rmm-row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                  <Select id="adcfg-org" labelText="Organization" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
+                    {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
+                  </Select>
+                  <div className="rmm-row">
+                    <Button kind="secondary" size="md" renderIcon={Search} onClick={() => void handleDiscover()}>
+                      Run AD Discovery
+                    </Button>
+                    <Button kind="primary" size="md" renderIcon={Save} onClick={() => void handleSaveConfig()}>
+                      Save AD Config
+                    </Button>
+                  </div>
+                </div>
+
+                {adConfig && (
+                  <>
+                    <div className="rmm-grid-2">
+                      <Select
+                        id="adcfg-conn"
+                        labelText="Domain Controller / Connector Agent"
+                        value={adConfig.connector_agent_id || ''}
+                        onChange={(e) => setAdConfig({ ...adConfig, connector_agent_id: e.target.value })}
+                      >
+                        <SelectItem value="" text="Select connector agent…" />
+                        {(adConfig.candidates || []).map((c) => (
+                          <SelectItem
+                            key={c.agent_id}
+                            value={c.agent_id}
+                            text={`${c.hostname} (${c.is_domain_controller ? 'DC' : c.domain_role} · ${c.online ? 'Online' : 'Offline'})`}
+                          />
+                        ))}
+                      </Select>
+                      <TextInput id="adcfg-dom" labelText="AD Domain Name" value={adConfig.domain_name || ''} onChange={(e) => setAdConfig({ ...adConfig, domain_name: e.target.value })} />
+                    </div>
+                    <div className="rmm-grid-2">
+                      <TextInput id="adcfg-ou" labelText="JIT Accounts OU DN" value={adConfig.jit_ou_dn || ''} onChange={(e) => setAdConfig({ ...adConfig, jit_ou_dn: e.target.value })} />
+                      <TextInput id="adcfg-pref" labelText="Account Prefix" value={adConfig.account_prefix || 'jit-'} onChange={(e) => setAdConfig({ ...adConfig, account_prefix: e.target.value })} />
+                    </div>
+                    <div className="rmm-grid-2">
+                      <NumberInput id="adcfg-ttl" label="Default TTL (minutes)" value={adConfig.default_ttl_minutes || 60} onChange={(_, s) => setAdConfig({ ...adConfig, default_ttl_minutes: Number(s.value) || 60 })} />
+                      <Select id="adcfg-exp" labelText="Expiry Action" value={adConfig.expiry_action || 'delete'} onChange={(e) => setAdConfig({ ...adConfig, expiry_action: e.target.value })}>
+                        <SelectItem value="delete" text="Delete AD account on expiry" />
+                        <SelectItem value="disable" text="Disable AD account on expiry" />
+                      </Select>
+                    </div>
+                    <div className="rmm-row">
+                      <Toggle id="adcfg-en" labelText="JIT AD Enabled" toggled={adConfig.enabled} onToggle={(v) => setAdConfig({ ...adConfig, enabled: v })} />
+                      <Toggle id="adcfg-t0" labelText="Require 4-Eyes Approval for Tier-0" toggled={adConfig.require_tier0_approval} onToggle={(v) => setAdConfig({ ...adConfig, require_tier0_approval: v })} />
+                      <Toggle id="adcfg-rw" labelText="Restrict LogonWorkstations" toggled={adConfig.restrict_workstations} onToggle={(v) => setAdConfig({ ...adConfig, restrict_workstations: v })} />
+                    </div>
+                  </>
+                )}
+              </Stack>
+            </Tile>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
+
+      <Modal
+        open={reqOpen}
+        modalHeading="Request Ephemeral JIT AD Account"
+        primaryButtonText="Request Access"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setReqOpen(false)}
+        onRequestSubmit={() => void handleRequestSession()}
+      >
+        <Stack gap={4}>
+          <Select id="req-org" labelText="Organization" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
+            {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
+          </Select>
+          <Select id="req-preset" labelText="AD Role Preset" value={reqPreset} onChange={(e) => setReqPreset(e.target.value)}>
+            {presets.map((p) => (
+              <SelectItem key={p.id} value={p.id} text={`${p.name}${p.tier0 ? ' [Tier-0]' : ''}`} />
+            ))}
+          </Select>
+          <NumberInput id="req-ttl" label="Session Duration (minutes)" min={15} max={480} value={reqTTL} onChange={(_, s) => setReqTTL(Number(s.value) || 60)} />
+          <TextInput id="req-ws" labelText="Target Workstations (optional comma-separated NetBIOS names)" value={reqWorkstations} onChange={(e) => setReqWorkstations(e.target.value)} />
+          <TextInput id="req-reason" labelText="Ticket / Justification (required)" value={reqReason} onChange={(e) => setReqReason(e.target.value)} />
+        </Stack>
+      </Modal>
+
+      <Modal
+        open={Boolean(revealed)}
+        passiveModal
+        modalHeading="JIT AD Ephemeral Credentials"
+        onRequestClose={() => setRevealed(null)}
+      >
+        {revealed && (
+          <Stack gap={4}>
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title="Audited Secret Reveal"
+              subtitle={`Expires ${formatRelativeTime(revealed.expires_at)}. Burn immediately after connecting if no longer needed.`}
+            />
+            <TextInput id="rev-upn" labelText="UPN / Username" readOnly value={revealed.user_principal_name || revealed.sam_account_name} className="rmm-mono" />
+            <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
+              <div style={{ flex: 1 }}>
+                <TextInput id="rev-pwd" labelText="Ephemeral Password" readOnly value={revealed.password} className="rmm-mono" />
+              </div>
+              <Button
+                kind="secondary"
+                size="md"
+                renderIcon={Copy}
+                onClick={() => {
+                  void navigator.clipboard.writeText(revealed.password);
+                  notify('success', 'Password copied');
+                }}
+              >
+                Copy
+              </Button>
+            </div>
+            <Button kind="danger" size="sm" onClick={() => void handleBurn()}>
+              Burn Secret from Vault
+            </Button>
+          </Stack>
+        )}
+      </Modal>
+    </div>
+  );
+}

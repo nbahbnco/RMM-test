@@ -1,0 +1,282 @@
+# Tag-driven release pipeline.
+#
+# Triggers:
+#   - push a semver tag (e.g. `v0.5.0`)      -> full publish
+#   - workflow_dispatch WITH `tag` input     -> full publish for that tag
+#     (the tag must already exist on the remote)
+#   - workflow_dispatch WITHOUT `tag` input  -> dry run: test + build the
+#     RustDesk sidecar and container image, but neither is published
+#
+# Pipeline:
+#   1. test              – go vet + go test (Postgres-backed integration tests run
+#                          against a throwaway postgres:17 service on :15432)
+#   2. rustdesk-sidecar  – builds the isolated RMMRustDesk Windows MSI fork
+#                          (third_party/rustdesk-fork/build-fork.sh) on a Windows
+#                          runner, plus the patched-source tarball required for
+#                          AGPL-3.0 compliance
+#   3. build             – stages the sidecar MSI into
+#                          internal/server/agentbin/assets/, runs
+#                          scripts/build-server.sh (web console + agents +
+#                          rmm-server with everything embedded) and builds/pushes
+#                          the container image to ghcr.io
+#   4. release           – publishes the GitHub Release bound to the tag with
+#                          server, agents, RustDesk MSI, AGPL source tarball and
+#                          a combined checksums.txt
+#
+# NOTE: RUSTDESK_TAG below must stay in sync with the pinned version in
+# Dockerfile and scripts/build-server.sh.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.5.0, must already exist on the remote). Leave empty for a build-only dry run."
+        required: false
+        type: string
+
+permissions:
+  contents: write   # create the GitHub Release
+  packages: write   # push the container image to ghcr.io
+
+env:
+  RUSTDESK_TAG: "1.5.3"
+  # Match the Flutter version upstream rustdesk CI uses for this tag.
+  FLUTTER_VERSION: "3.29.2"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rmm
+          POSTGRES_PASSWORD: rmm_dev_password
+          POSTGRES_DB: rmm
+        ports:
+          - 15432:5432
+        options: >-
+          --health-cmd "pg_isready -U rmm -d rmm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: go vet
+        run: go vet ./...
+
+      # -p 1 serializes packages: DB tests share the single service container
+      # and concurrent packages can deadlock each other's transactions.
+      - name: go test
+        run: go test -p 1 ./...
+
+  rustdesk-sidecar:
+    name: RustDesk sidecar MSI (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      VCPKG_ROOT: C:\vcpkg
+    defaults:
+      run:
+        shell: bash   # build-fork.sh is a bash script; runners ship Git Bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Windows build tools (WiX, nasm, LLVM)
+        run: choco install -y --no-progress wixtoolset nasm llvm
+        shell: pwsh
+
+      - name: Expose LLVM on PATH
+        run: echo "C:\\Program Files\\LLVM\\bin" >> "$GITHUB_PATH"
+
+      # build-fork.sh and RustDesk's build.py expect `python3`; the runner
+      # image only guarantees `python`.
+      - name: Ensure python3 shim
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/shim"
+            printf '#!/usr/bin/env bash\nexec python "$@"\n' > "$RUNNER_TEMP/shim/python3"
+            chmod +x "$RUNNER_TEMP/shim/python3"
+            echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Build RMMRustDesk sidecar MSI
+        run: ./third_party/rustdesk-fork/build-fork.sh
+
+      - name: Package patched RustDesk source (AGPL-3.0 obligation)
+        run: |
+          src=".cache/rustdesk-fork-${RUSTDESK_TAG}"
+          # Distributing the compiled sidecar MSI requires shipping the exact
+          # patched source alongside it (third_party/rustdesk-fork/README.md).
+          cp third_party/rustdesk-fork/apply-rmm-sidecar.py \
+             third_party/rustdesk-fork/README.md "${src}/"
+          tar -czf "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
+            --exclude=.git --exclude=build -C .cache "rustdesk-fork-${RUSTDESK_TAG}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustdesk-sidecar
+          path: |
+            internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi
+            rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
+          if-no-files-found: error
+
+  build:
+    name: Build rmm-server + image
+    needs: [test, rustdesk-sidecar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      publish: ${{ steps.meta.outputs.publish }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+    steps:
+      - id: meta
+        name: Compute release metadata
+        run: |
+          # Tag push or dispatch-with-tag -> publish; dispatch without tag -> dry run.
+          TAG='${{ github.event.inputs.tag }}'
+          [ -n "$TAG" ] || TAG="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] || [ -n "${{ github.event.inputs.tag }}" ]; then
+            PUBLISH=true
+          else
+            PUBLISH=false
+          fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          # Image tags: versioned (or branch-named) always; :latest only for real releases.
+          IMAGES="ghcr.io/${{ github.repository }}:$TAG"
+          [ "$PUBLISH" = "true" ] && IMAGES="$IMAGES"$'\n'"ghcr.io/${{ github.repository }}:latest"
+          echo "publish_image=$PUBLISH" >> "$GITHUB_ENV"
+          echo "image_tags<<EOF" >> "$GITHUB_ENV"
+          echo "$IMAGES" >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Download RustDesk sidecar MSI
+        uses: actions/download-artifact@v4
+        with:
+          name: rustdesk-sidecar
+          path: .
+
+      # build-server.sh prefers a staged rmm-rustdesk-windows-amd64.msi and
+      # embeds it (X-RustDesk-Sidecar: true) into rmm-server.
+      - name: Stage sidecar MSI
+        run: |
+          mkdir -p internal/server/agentbin/assets
+          mv rmm-rustdesk-windows-amd64.msi internal/server/agentbin/assets/
+
+      - name: Build web console, agents and rmm-server
+        run: ./scripts/build-server.sh
+
+      - name: Collect release assets
+        run: |
+          mkdir -p dist
+          cp bin/rmm-server                          dist/rmm-server-linux-amd64
+          cp internal/server/agentbin/assets/rmm-agent-windows-amd64.exe dist/
+          cp internal/server/agentbin/assets/rmm-agent-linux-amd64      dist/
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The staged sidecar MSI is inside the build context, so the Dockerfile
+      # embeds it instead of downloading the upstream MSI.
+      - name: Build container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ env.publish_image == 'true' }}
+          tags: ${{ env.image_tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: GitHub Release
+    needs: [build]
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist
+          path: release/
+          merge-multiple: true
+
+      - name: Download RustDesk sidecar artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: rustdesk-sidecar
+          path: release/
+
+      - name: Generate checksums
+        working-directory: release
+        run: |
+          sha256sum \
+            rmm-server-linux-amd64 \
+            rmm-agent-windows-amd64.exe \
+            rmm-agent-linux-amd64 \
+            rmm-rustdesk-windows-amd64.msi \
+            "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
+            > checksums.txt
+          cat checksums.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            release/rmm-server-linux-amd64
+            release/rmm-agent-windows-amd64.exe
+            release/rmm-agent-linux-amd64
+            release/rmm-rustdesk-windows-amd64.msi
+            release/rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
+            release/checksums.txt

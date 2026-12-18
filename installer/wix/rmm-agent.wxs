@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="RMM Enterprise Endpoint Agent"
+    Language="1033"
+    Version="$(var.Version)"
+    Manufacturer="RMM Control Plane"
+    UpgradeCode="4F8A2C91-3D7E-4B15-9E62-7C8A1D5F4E20">
+
+    <Package
+      Id="*"
+      Keywords="RMM,Agent,RemoteManagement,RustDesk"
+      Description="RMM Enterprise Endpoint Agent Installer (Windows x64)"
+      Manufacturer="RMM Control Plane"
+      InstallerVersion="405"
+      Compressed="yes"
+      InstallScope="perMachine" />
+
+    <Media Id="1" Cabinet="rmmagent.cab" EmbedCab="yes" />
+
+    <Upgrade Id="4F8A2C91-3D7E-4B15-9E62-7C8A1D5F4E20">
+      <UpgradeVersion
+        Minimum="$(var.Version)"
+        IncludeMinimum="no"
+        OnlyDetect="yes"
+        Property="NEWERVERSIONDETECTED" />
+      <UpgradeVersion
+        Minimum="0.0.1"
+        IncludeMinimum="yes"
+        Maximum="$(var.Version)"
+        IncludeMaximum="no"
+        Property="OLDERVERSIONBEINGUPGRADED" />
+    </Upgrade>
+
+    <Condition Message="A newer version of RMM Enterprise Endpoint Agent is already installed.">
+      NOT NEWERVERSIONDETECTED
+    </Condition>
+
+    <!-- Public MSI properties for GPO / Intune / silent CLI deployment -->
+    <Property Id="SERVER" Secure="yes" />
+    <Property Id="TOKEN" Secure="yes" />
+    <Property Id="MsiHiddenProperties" Value="TOKEN" />
+    <Property Id="STATE_DIR" Value="C:\ProgramData\RMMAgent" Secure="yes" />
+    <Property Id="WITH_RUSTDESK" Value="1" Secure="yes" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="RMMAgent">
+          <Component Id="AgentBinaryComponent" Guid="8C4E1A73-6B2F-4D90-A15C-3E7B9D2F6A18" Win64="yes">
+            <File
+              Id="AgentExe"
+              Name="rmm-agent.exe"
+              Source="$(var.AgentExe)"
+              KeyPath="yes" />
+
+            <ServiceInstall
+              Id="RMMAgentServiceInstall"
+              Type="ownProcess"
+              Name="RMMAgent"
+              DisplayName="RMM Enterprise Endpoint Agent"
+              Description="Zero-trust mTLS RMM endpoint agent (remote scripting, inventory, patching, backstage, RustDesk JIT)."
+              Start="auto"
+              Account="LocalSystem"
+              ErrorControl="normal"
+              Arguments='run --dir "[STATE_DIR]"'
+              Vital="yes" />
+
+            <ServiceControl
+              Id="RMMAgentServiceControl"
+              Name="RMMAgent"
+              Stop="both"
+              Remove="uninstall"
+              Wait="yes" />
+          </Component>
+
+          <?ifdef var.RustDeskMSI?>
+          <Component Id="BundledRustDeskComponent" Guid="C2E9D481-5A3B-4F76-9C14-2B8E6F1A7D39" Win64="yes">
+            <File
+              Id="RustDeskBundleMsi"
+              Name="$(var.RustDeskMSIName)"
+              Source="$(var.RustDeskMSI)"
+              KeyPath="yes" />
+          </Component>
+          <?endif?>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <Feature Id="MainFeature" Title="RMM Endpoint Agent" Level="1">
+      <ComponentRef Id="AgentBinaryComponent" />
+      <?ifdef var.RustDeskMSI?>
+      <ComponentRef Id="BundledRustDeskComponent" />
+      <?endif?>
+    </Feature>
+
+    <!-- Deferred LocalSystem enrollment & service startup when SERVER + TOKEN are supplied -->
+    <CustomAction
+      Id="EnrollAgent"
+      FileKey="AgentExe"
+      ExeCommand='enroll --server "[SERVER]" --token "[TOKEN]" --dir "[STATE_DIR]"'
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+
+    <CustomAction
+      Id="EnrollAgentNoRD"
+      FileKey="AgentExe"
+      ExeCommand='enroll --server "[SERVER]" --token "[TOKEN]" --dir "[STATE_DIR]" --no-rustdesk'
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+
+    <CustomAction
+      Id="StartAgentSvc"
+      FileKey="AgentExe"
+      ExeCommand="start"
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallInitialize" />
+      <Custom Action="EnrollAgent" After="InstallServices">
+        NOT REMOVE="ALL" AND SERVER AND TOKEN AND WITH_RUSTDESK="1"
+      </Custom>
+      <Custom Action="EnrollAgentNoRD" After="InstallServices">
+        NOT REMOVE="ALL" AND SERVER AND TOKEN AND WITH_RUSTDESK&lt;&gt;"1"
+      </Custom>
+      <Custom Action="StartAgentSvc" After="StartServices">
+        NOT REMOVE="ALL" AND SERVER AND TOKEN
+      </Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>
