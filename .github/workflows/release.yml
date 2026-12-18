@@ -111,6 +111,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The vcpkg ffmpeg/libvpx/etc. build is the slowest part of this job;
+      # cache the installed tree + downloads across runs (keyed by the pinned
+      # rustdesk tag, whose vcpkg.json drives the dependency set).
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\downloads
+            C:\vcpkg\installed
+          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-v1
+          restore-keys: vcpkg-${{ runner.os }}-
+
       - name: Install Windows build tools (WiX, nasm, LLVM)
         run: choco install -y --no-progress wixtoolset nasm llvm
         shell: pwsh

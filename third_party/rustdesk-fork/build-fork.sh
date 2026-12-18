@@ -34,7 +34,9 @@ python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 echo "[3/4] Building Windows release binary and MSI..."
 (
   cd "${WORK_DIR}"
-  python3 build.py --flutter --hwcodec --vram
+  # --vcpkg makes build.py install the native deps (ffmpeg, libvpx, ...) from
+  # rustdesk's vcpkg.json first; without it hwcodec/vram fail on missing headers.
+  python3 build.py --vcpkg --flutter --hwcodec --vram
 )
 
 BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 4 -type f -name '*.msi' | head -n 1 || true)"
