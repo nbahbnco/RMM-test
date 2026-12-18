@@ -184,7 +184,7 @@ def run_stage0(skip_build: bool, skip_security: bool, run_unit_tests: bool) -> N
         run_cmd(["go", "test", "./internal/server/api/...", "./internal/server/rustdesk/...", "./internal/agent/rustdesk/...", "./pkg/...", "./internal/server/auth/...", "./internal/server/admx/...", "./internal/server/ad/...", "./internal/server/bitlocker/...", "./internal/server/localusers/...", "./internal/server/agentbin/..."])
 
 
-def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str], str, str, str]:
+def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False) -> tuple[subprocess.Popen[str], str, str, str]:
     log("=== Stage 1: Starting Isolated Local CI Stack (project: rmmci) ===")
     host_lan_ip = detect_host_lan_ip()
     rd_dir = (run_dir / "rustdesk-server").resolve()
@@ -194,18 +194,28 @@ def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str
     compose_env["RMM_CI_RUSTDESK_DIR"] = str(rd_dir)
 
     run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "down", "-v"], check=False, capture=True, env=compose_env)
-    run_cmd(["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "up", "-d", "--wait"], env=compose_env)
+    up_cmd = ["docker", "compose", "-p", COMPOSE_PROJECT, "-f", str(COMPOSE_FILE), "up", "-d", "--wait"]
+    if skip_relay:
+        # UI-only runs don't need live hbbs/hbbr containers; skipping them avoids
+        # colliding with deploy/docker-compose.yml on host ports 21115-21119.
+        up_cmd += ["pg", "vk", "swfs"]
+    run_cmd(up_cmd, env=compose_env)
 
     rd_pub_file = rd_dir / "id_ed25519.pub"
-    rd_deadline = time.time() + 20
-    while time.time() < rd_deadline:
-        if rd_pub_file.exists() and rd_pub_file.read_text(encoding="utf-8").strip():
-            break
-        time.sleep(0.5)
-    if rd_pub_file.exists():
-        log(f"Self-hosted RustDesk hbbs keypair ready: {rd_pub_file.read_text(encoding='utf-8').strip()[:18]}...")
+    if skip_relay:
+        dummy_pub = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+        rd_pub_file.write_text(dummy_pub + "\n", encoding="utf-8")
+        log(f"Skipping CI hbbs/hbbr containers (using synthetic 44-char key for UI-only run): {dummy_pub[:18]}...")
     else:
-        log("WARNING: RustDesk hbbs id_ed25519.pub not yet visible; rmm-server will reload dynamically once created.")
+        rd_deadline = time.time() + 20
+        while time.time() < rd_deadline:
+            if rd_pub_file.exists() and rd_pub_file.read_text(encoding="utf-8").strip():
+                break
+            time.sleep(0.5)
+        if rd_pub_file.exists():
+            log(f"Self-hosted RustDesk hbbs keypair ready: {rd_pub_file.read_text(encoding='utf-8').strip()[:18]}...")
+        else:
+            log("WARNING: RustDesk hbbs id_ed25519.pub not yet visible; rmm-server will reload dynamically once created.")
 
     srv_log_path = run_dir / "rmm-server.log"
     srv_log = open(srv_log_path, "w", encoding="utf-8")
@@ -224,6 +234,7 @@ def start_ci_stack(run_dir: Path, admin_pass: str) -> tuple[subprocess.Popen[str
         "RMM_ADMIN_EMAIL": "ci-admin@rmm.local",
         "RMM_ADMIN_PASSWORD": admin_pass,
         "RMM_RUSTDESK_HOST": host_lan_ip,
+        "RMM_RUSTDESK_API_URL": f"http://127.0.0.1:{CI_ADMIN_PORT}",
         "RMM_RUSTDESK_KEY_FILE": str(rd_pub_file),
     })
     log(f"Using shared host/guest endpoint IP: {host_lan_ip} (agent :{CI_AGENT_PORT}, S3 :{CI_S3_PORT}, RustDesk hbbs :21116)")
@@ -839,7 +850,7 @@ def main() -> int:
         boot_http = start_bootstrap_http_server(agent_exe, agent_msi if agent_msi.exists() else None)
 
         admin_pass = secrets.token_urlsafe(18)
-        srv_proc, host_ip, session_tok, enroll_token = start_ci_stack(run_dir, admin_pass)
+        srv_proc, host_ip, session_tok, enroll_token = start_ci_stack(run_dir, admin_pass, skip_relay=args.ui_only)
         api_base = f"http://127.0.0.1:{CI_ADMIN_PORT}"
 
         prewarm_apps(api_base, session_tok, app_slugs)
