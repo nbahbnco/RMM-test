@@ -4,6 +4,9 @@
 #
 # Prerequisites (run on a Windows build host / VM with MSYS2 or Git Bash):
 #   - git, python3, cargo/rustup, flutter, vcpkg (VCPKG_ROOT set), WiX Toolset
+#   <env> RUSTDESK_TAG        upstream rustdesk tag to fork (default 1.5.3)
+#         RUSTDESK_HWCODEC    1 = build with --hwcodec --vram (default),
+#                             0 = software codecs only (skips vcpkg install)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,14 +37,18 @@ python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 echo "[3/4] Building Windows release binary and MSI..."
 (
   cd "${WORK_DIR}"
-  # build.py (tag 1.5.3) has no --vcpkg flag; install the manifest deps
-  # (ffmpeg w/ amf+nvcodec+qsv, libvpx, opus, libyuv, ...) ourselves first.
-  # The ffmpeg entries in vcpkg.json only apply to a *static* triplet, which
-  # is also what hwcodec/vram link against (x64-windows-static).
-  if command -v vcpkg >/dev/null 2>&1; then
+  if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
+    # build.py (tag 1.5.3) has no --vcpkg flag; install the manifest deps
+    # (ffmpeg w/ amf+nvcodec+qsv, libvpx, opus, libyuv, ...) ourselves first.
+    # The ffmpeg entries in vcpkg.json only apply to a *static* triplet, which
+    # is also what hwcodec/vram link against (x64-windows-static).
     VCPKG_DEFAULT_TRIPLET=x64-windows-static vcpkg install
+    python3 build.py --flutter --hwcodec --vram
+  else
+    # RUSTDESK_HWCODEC=0: software codecs only (test releases). The vcpkg
+    # native deps are only needed by --hwcodec/--vram, so skip them.
+    python3 build.py --flutter
   fi
-  python3 build.py --flutter --hwcodec --vram
 )
 
 BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 4 -type f -name '*.msi' | head -n 1 || true)"

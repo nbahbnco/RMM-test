@@ -113,10 +113,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The vcpkg ffmpeg/libvpx/etc. build is the slowest part of this job;
-      # cache the installed tree + downloads across runs (keyed by the pinned
-      # rustdesk tag, whose vcpkg.json drives the dependency set).
+      # Test releases (rc/alpha/beta/dev) build software codecs only -> no
+      # vcpkg native deps and no need for the (slow, ~1 GB) vcpkg cache.
+      - name: Decide hardware-codec build
+        run: |
+          TAG='${{ github.event.inputs.tag }}'
+          [ -n "$TAG" ] || TAG="$GITHUB_REF_NAME"
+          case "$TAG" in
+            *rc*|*alpha*|*beta*|*dev*) echo "RUSTDESK_HWCODEC=0" >> "$GITHUB_ENV" ;;
+            *)                         echo "RUSTDESK_HWCODEC=1" >> "$GITHUB_ENV" ;;
+          esac
+
       - name: Cache vcpkg packages
+        if: env.RUSTDESK_HWCODEC == '1'
         uses: actions/cache@v4
         with:
           path: |
