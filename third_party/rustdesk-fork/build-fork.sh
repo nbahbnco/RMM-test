@@ -54,15 +54,15 @@ for tool in git python3 cargo flutter; do
 done
 
 if [[ ! -d "${WORK_DIR}/.git" ]]; then
-  echo "[1/4] Cloning rustdesk/rustdesk tag ${RUSTDESK_TAG} into ${WORK_DIR}..."
+  echo "[1/5] Cloning rustdesk/rustdesk tag ${RUSTDESK_TAG} into ${WORK_DIR}..."
   mkdir -p "$(dirname "${WORK_DIR}")"
   git clone --depth 1 --branch "${RUSTDESK_TAG}" --recurse-submodules \
     https://github.com/rustdesk/rustdesk.git "${WORK_DIR}"
 else
-  echo "[1/4] Reusing existing checkout in ${WORK_DIR}"
+  echo "[1/5] Reusing existing checkout in ${WORK_DIR}"
 fi
 
-echo "[2/4] Applying RMMRustDesk sidecar isolation patch..."
+echo "[2/5] Applying RMMRustDesk sidecar isolation patch..."
 python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 
 verify_vcpkg_headers() {
@@ -100,7 +100,7 @@ verify_vcpkg_headers() {
   echo "[deps] vcpkg headers OK"
 }
 
-echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
+echo "[3/5] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
 (
   cd "${WORK_DIR}"
   # Modern vcpkg resolves its root from the executable's location, ignoring
@@ -174,13 +174,47 @@ with open("vcpkg.json", "w") as f:
   fi
 )
 
-BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 4 -type f -name '*.msi' | head -n 1 || true)"
+BUILT_MSI="$(find "${WORK_DIR}/res/msi/Package/bin" -type f -name 'Package.msi' 2>/dev/null | head -n 1 || true)"
+if [[ -z "${BUILT_MSI}" ]]; then
+  BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 6 -type f -iname '*.msi' 2>/dev/null | head -n 1 || true)"
+fi
 if [[ -z "${BUILT_MSI}" || ! -s "${BUILT_MSI}" ]]; then
   echo "error: no .msi artifact produced under ${WORK_DIR}; verify WiX packaging in build.py" >&2
   exit 1
 fi
 
-echo "[4/4] Staging isolated sidecar MSI -> ${OUT_MSI}"
+echo "[4/5] Packaging MSI (WiX v4 solution, like upstream's 'Build msi' CI step)..."
+(
+  cd "${WORK_DIR}/res/msi"
+  # bash cannot name env vars with parentheses; read them via printenv.
+  vx86="$(printenv 'PROGRAMFILES(X86)' 2>/dev/null || echo 'C:/Program Files (x86)')"
+  vswhere="$vx86/Microsoft Visual Studio/Installer/vswhere.exe"
+  msbuild=""
+  if [[ -f "$vswhere" ]]; then
+    msbuild="$("$vswhere" -latest -products '*' -requires Microsoft.Component.MSBuild \
+      -find 'MSBuild/**/Bin/msbuild.exe' 2>/dev/null | head -n 1 | tr -d '\r')"
+    command -v cygpath >/dev/null 2>&1 && msbuild="$(cygpath -u "$msbuild")"
+  fi
+  [[ -n "$msbuild" && -x "$msbuild" ]] || { echo "error: MSBuild not found via vswhere" >&2; exit 1; }
+
+  nuget_cmd=""
+  for c in nuget nuget.exe; do
+    command -v "$c" >/dev/null 2>&1 && { nuget_cmd="$c"; break; }
+  done
+  [[ -n "$nuget_cmd" ]] || { echo "error: nuget not found in PATH" >&2; exit 1; }
+
+  case "${RUSTDESK_ARCH}" in
+    aarch64) msi_platform=ARM64 ;;
+    *)       msi_platform=x64 ;;
+  esac
+
+  "$nuget_cmd" restore msi.sln
+  # MSYS2_ARG_CONV_EXCL keeps /p: flags from being mangled into paths.
+  MSYS2_ARG_CONV_EXCL='*' "$msbuild" msi.sln \
+    -p:Configuration=Release -p:Platform="$msi_platform" -p:TargetVersion=Windows10
+)
+
+echo "[5/5] Staging isolated sidecar MSI -> ${OUT_MSI}"
 mkdir -p "$(dirname "${OUT_MSI}")"
 cp -f "${BUILT_MSI}" "${OUT_MSI}"
 sha256sum "${OUT_MSI}"
