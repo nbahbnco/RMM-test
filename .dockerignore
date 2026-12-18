@@ -4,6 +4,7 @@ bin
 skills
 rmm-agent.exe
 web/node_modules
-internal/server/api/webdist/*
-!internal/server/api/webdist/.gitkeep
-internal/server/agentbin/assets/rmm-agent-*
+# NOTE: internal/server/api/webdist and internal/server/agentbin/assets/rmm-agent-*
+# are deliberately NOT excluded: the Dockerfile reuses prebuilt artifacts when
+# present (CI builds once via scripts/build-server.sh) and only builds them
+# when missing, keeping plain `docker build` on a clean checkout working.

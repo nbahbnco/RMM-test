@@ -6,11 +6,16 @@ ARG NODE_IMAGE=node:22-alpine
 ARG GO_IMAGE=golang:1.27-alpine
 
 FROM ${NODE_IMAGE} AS web-builder
-WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci --ignore-scripts
-COPY web/ ./
-RUN npm run build
+WORKDIR /src
+# Reuse a console already built into the build context (CI runs
+# scripts/build-server.sh before docker build); only run npm when absent, so
+# clean-checkout `docker build` still works standalone.
+COPY internal/server/api/webdist ./internal/server/api/webdist
+COPY web/package.json web/package-lock.json ./web/
+COPY web/ ./web/
+RUN if [ ! -s internal/server/api/webdist/index.html ]; then \
+      cd web && npm ci --ignore-scripts && npm run build; \
+    fi
 
 FROM ${GO_IMAGE} AS builder
 
@@ -41,13 +46,18 @@ RUN mkdir -p internal/server/agentbin/assets && \
       fi; \
     fi
 
-# 2. Build matching bundled agent binaries into internal/server/agentbin/assets
-RUN GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-      -o internal/server/agentbin/assets/rmm-agent-windows-amd64.exe \
-      ./cmd/rmm-agent && \
-    GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-      -o internal/server/agentbin/assets/rmm-agent-linux-amd64 \
-      ./cmd/rmm-agent
+# 2. Reuse (or build) matching bundled agent binaries in internal/server/agentbin/assets
+RUN mkdir -p internal/server/agentbin/assets && \
+    if [ ! -s internal/server/agentbin/assets/rmm-agent-windows-amd64.exe ]; then \
+      GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+        -o internal/server/agentbin/assets/rmm-agent-windows-amd64.exe \
+        ./cmd/rmm-agent; \
+    fi && \
+    if [ ! -s internal/server/agentbin/assets/rmm-agent-linux-amd64 ]; then \
+      GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+        -o internal/server/agentbin/assets/rmm-agent-linux-amd64 \
+        ./cmd/rmm-agent; \
+    fi
 
 # 3. Build rmm-server with the compiled web SPA, RustDesk MSI, and agent binaries embedded
 RUN go build -trimpath -ldflags="-s -w" \
