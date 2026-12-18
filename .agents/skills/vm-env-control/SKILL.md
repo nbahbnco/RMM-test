@@ -1,6 +1,6 @@
 ---
 name: vm-env-control
-description: Control the Windows VM lab at /home/ivan/vmware (libvirt session VMs, qcow2 disks in ~/VirtualMachines): start/stop/status, guest-agent commands, merging ephemeral-disk changes into base images, and restoring VMs to brand-new state from the original VMware files.
+description: Control the Windows VM lab at /home/ivan/vmware (libvirt session VMs, qcow2 disks in ~/VirtualMachines): start/stop/status, guest-agent commands, merging ephemeral-disk changes into base images, and discarding session changes to roll VMs back to their base image.
 ---
 
 # VM Lab Control
@@ -96,9 +96,8 @@ Rules:
 
 Merged so far (as of 2026-12-17): `Windows Server 2022`, `Windows 11 x64`.
 
-## Restoring a VM to brand new
+## Rolling a VM back to its base image
 
-Three levels, from softest to hardest:
+Shut the VM down cleanly (`virsh -c qemu:///session shutdown '<domain>'`). The transient overlay is deleted and the VM returns to its **base image** state (which includes anything previously merged, but none of the current session's changes). Use `destroy` only if shutdown hangs — same effect, dirtier.
 
-### 1. Discard current-session changes (instant)
-Shut the VM down cleanly (`virsh shutdown`). The transient overlay is deleted and the VM returns to its **base image** state. Use `destroy` only if shutdown hangs — same effect, dirtier.
+To go further back than the base image, the original read-only VMware files in `/home/ivan/vmware/<VM name>/` are the factory source: re-convert the `.vmdk` with `qemu-img convert` and redefine the domain. Do this only with the user's explicit go-ahead.
