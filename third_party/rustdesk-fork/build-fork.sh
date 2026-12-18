@@ -176,7 +176,18 @@ with open("vcpkg.json", "w") as f:
 
 echo "[4/5] Packaging MSI (WiX v4 solution, like upstream's 'Build msi' CI step)..."
 (
-  cd "${WORK_DIR}/res/msi"
+  cd "${WORK_DIR}"
+  # Upstream assembles the MSI payload dir by renaming the flutter Release
+  # output to ./rustdesk, then runs preprocess.py to inject the $(var.*)
+  # preprocessor variables into res/msi/Package/Includes.wxi.
+  case "${RUSTDESK_ARCH}" in
+    aarch64) win_arch=arm64; msi_platform=ARM64 ;;
+    *)       win_arch=x64;   msi_platform=x64 ;;
+  esac
+  rm -rf rustdesk
+  mv "flutter/build/windows/${win_arch}/runner/Release" rustdesk
+  ( cd res/msi && python3 preprocess.py --arp -d ../../rustdesk )
+  cd res/msi
   # bash cannot name env vars with parentheses; read them via printenv.
   vx86="$(printenv 'PROGRAMFILES(X86)' 2>/dev/null || echo 'C:/Program Files (x86)')"
   vswhere="$vx86/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -193,11 +204,6 @@ echo "[4/5] Packaging MSI (WiX v4 solution, like upstream's 'Build msi' CI step)
     command -v "$c" >/dev/null 2>&1 && { nuget_cmd="$c"; break; }
   done
   [[ -n "$nuget_cmd" ]] || { echo "error: nuget not found in PATH" >&2; exit 1; }
-
-  case "${RUSTDESK_ARCH}" in
-    aarch64) msi_platform=ARM64 ;;
-    *)       msi_platform=x64 ;;
-  esac
 
   "$nuget_cmd" restore msi.sln
   # MSYS2_ARG_CONV_EXCL keeps /p: flags from being mangled into paths.
