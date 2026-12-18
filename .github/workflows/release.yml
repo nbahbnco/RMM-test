@@ -4,27 +4,17 @@
 #   - push a semver tag (e.g. `v0.5.0`)      -> full publish
 #   - workflow_dispatch WITH `tag` input     -> full publish for that tag
 #     (the tag must already exist on the remote)
-#   - workflow_dispatch WITHOUT `tag` input  -> dry run: test + build the
-#     RustDesk sidecar and container image, but neither is published
+#   - workflow_dispatch WITHOUT `tag` input  -> dry run: test + build, but
+#     nothing is published
 #
 # Pipeline:
-#   1. test              – go vet + go test (Postgres-backed integration tests run
-#                          against a throwaway postgres:17 service on :15432)
-#   2. rustdesk-sidecar  – builds the isolated RMMRustDesk Windows MSI fork
-#                          (third_party/rustdesk-fork/build-fork.sh) on a Windows
-#                          runner, plus the patched-source tarball required for
-#                          AGPL-3.0 compliance
-#   3. build             – stages the sidecar MSI into
-#                          internal/server/agentbin/assets/, runs
-#                          scripts/build-server.sh (web console + agents +
-#                          rmm-server with everything embedded) and builds/pushes
-#                          the container image to ghcr.io
-#   4. release           – publishes the GitHub Release bound to the tag with
-#                          server, agents, RustDesk MSI, AGPL source tarball and
-#                          a combined checksums.txt
-#
-# NOTE: RUSTDESK_TAG below must stay in sync with the pinned version in
-# Dockerfile and scripts/build-server.sh.
+#   1. test    – go vet + go test (Postgres-backed integration tests run
+#                against a throwaway postgres:17 service on :15432)
+#   2. build   – scripts/build-server.sh (web console + agents + rmm-server
+#                with the pinned, SHA-256-verified upstream RustDesk MSI
+#                embedded) and the container image pushed to ghcr.io
+#   3. release – publishes the GitHub Release bound to the tag with server,
+#                agents and a combined checksums.txt
 name: release
 
 on:
@@ -37,22 +27,10 @@ on:
         description: "Release tag to publish (e.g. v0.5.0, must already exist on the remote). Leave empty for a build-only dry run."
         required: false
         type: string
-      build_arm64:
-        description: "Also build the experimental RustDesk ARM64 sidecar MSI"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write   # create the GitHub Release
   packages: write   # push the container image to ghcr.io
-
-env:
-  RUSTDESK_TAG: "1.5.3"
-  # Match rustdesk 1.5.3 upstream CI: x64 builds on Flutter 3.24.5;
-  # the arm64 job overrides with 3.44.9 (first stable with a native arm64
-  # Windows Dart SDK + engine).
-  FLUTTER_VERSION: "3.24.5"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -106,198 +84,9 @@ jobs:
       - name: go test
         run: go test -p 1 ./...
 
-  rustdesk-sidecar:
-    name: RustDesk Sidecar (x64)
-    # windows-2022 (VS 17 2022): flutter_tools maps any VS major != 17 to the
-    # "Visual Studio 16 2019" CMake generator, which does not exist on the
-    # vs2026 images; upstream rustdesk CI also builds x64 on windows-2022.
-    runs-on: windows-2022
-    # Cold runs compile FFmpeg (static, amf/nvcodec/qsv) via vcpkg from source
-    # on top of the full RustDesk build; warm-cache runs are far faster.
-    timeout-minutes: 240
-    env:
-      VCPKG_ROOT: C:\vcpkg
-    defaults:
-      run:
-        shell: bash   # build-fork.sh is a bash script; runners ship Git Bash
-    steps:
-      - uses: actions/checkout@v4
-
-      # Test releases (rc/alpha/beta/dev) build software codecs only; real
-      # releases build with --hwcodec --vram.
-      - name: Decide hardware-codec build
-        run: |
-          TAG='${{ github.event.inputs.tag }}'
-          [ -n "$TAG" ] || TAG="$GITHUB_REF_NAME"
-          case "$TAG" in
-            *rc*|*alpha*|*beta*|*dev*) echo "RUSTDESK_HWCODEC=0" >> "$GITHUB_ENV" ;;
-            *)                         echo "RUSTDESK_HWCODEC=1" >> "$GITHUB_ENV" ;;
-          esac
-
-      # The vcpkg native-dep builds (opus/libvpx/aom, or FFmpeg on release
-      # tags) are the slowest part; cache the installed tree + downloads.
-      - name: Ensure vcpkg
-        run: |
-          # The image's PATH vcpkg may be rooted elsewhere (modern vcpkg
-          # ignores VCPKG_ROOT); guarantee a vcpkg rooted at C:\vcpkg so
-          # installs and the Rust build scripts' VCPKG_ROOT lookups agree.
-          if [ ! -x /c/vcpkg/vcpkg.exe ]; then
-            git clone --depth 1 https://github.com/microsoft/vcpkg /c/vcpkg
-            /c/vcpkg/bootstrap-vcpkg.sh
-          fi
-
-      - name: Cache vcpkg packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            C:\vcpkg\downloads
-            C:\vcpkg\installed
-          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-hw${{ env.RUSTDESK_HWCODEC }}-v1
-          restore-keys: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-hw
-
-      - name: Install Windows build tools (WiX, nasm, LLVM)
-        run: choco install -y --no-progress wixtoolset nasm llvm
-        shell: pwsh
-
-      - name: Expose LLVM on PATH
-        run: echo "C:\\Program Files\\LLVM\\bin" >> "$GITHUB_PATH"
-
-      # build-fork.sh and RustDesk's build.py expect `python3`; the runner
-      # image only guarantees `python`.
-      - name: Ensure python3 shim
-        run: |
-          if ! command -v python3 >/dev/null 2>&1; then
-            mkdir -p "$RUNNER_TEMP/shim"
-            printf '#!/usr/bin/env bash\nexec python "$@"\n' > "$RUNNER_TEMP/shim/python3"
-            chmod +x "$RUNNER_TEMP/shim/python3"
-            echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
-          fi
-
-      # Runner->github.com fetches are intermittently flaky; caching the
-      # cargo git/registry and pub caches keeps repeated runs from
-      # re-cloning the whole dependency tree.
-      - name: Cache cargo git/registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            C:\Users\runneradmin\.cargo\git
-            C:\Users\runneradmin\.cargo\registry
-          key: cargo-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-v1
-          restore-keys: cargo-${{ runner.os }}-
-
-      - name: Cache pub packages
-        uses: actions/cache@v4
-        with:
-          path: C:\Users\runneradmin\AppData\Local\Pub\Cache
-          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v1
-          restore-keys: pub-${{ runner.os }}-
-
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-
-      - name: Build RMMRustDesk sidecar MSI
-        run: ./third_party/rustdesk-fork/build-fork.sh
-
-      - name: Package patched RustDesk source (AGPL-3.0 obligation)
-        run: |
-          # build-fork.sh names the workdir with an arch suffix since rc7.
-          src=".cache/rustdesk-fork-${RUSTDESK_TAG}-x64"
-          # Distributing the compiled sidecar MSI requires shipping the exact
-          # patched source alongside it (third_party/rustdesk-fork/README.md).
-          cp third_party/rustdesk-fork/apply-rmm-sidecar.py \
-             third_party/rustdesk-fork/README.md "${src}/"
-          tar -czf "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
-            --exclude=.git --exclude=build --exclude=target \
-            -C .cache "rustdesk-fork-${RUSTDESK_TAG}-x64"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustdesk-sidecar
-          path: |
-            internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi
-            rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
-          if-no-files-found: error
-
-  rustdesk-sidecar-arm64:
-    name: RustDesk Sidecar (ARM64)
-    # Experimental: only runs on manual dispatch with build_arm64=true (the
-    # aarch64 toolchain story on GitHub's ARM runner is still unsettled).
-    if: github.event_name == 'workflow_dispatch' && inputs.build_arm64 == 'true'
-    # Native ARM64 build (cross-compiling on x64 yields x64 artifacts: the
-    # RustDesk build.py drives Flutter/WiX, which target the host arch).
-    # Software codecs only (upstream's manifest excludes FFmpeg on ARM).
-    # Never blocks the release.
-    continue-on-error: true
-    runs-on: windows-11-arm
-    timeout-minutes: 180
-    env:
-      VCPKG_ROOT: C:\vcpkg
-      RUSTDESK_ARCH: aarch64
-      RUSTDESK_HWCODEC: "0"
-      FLUTTER_VERSION: "3.44.9"
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Ensure vcpkg
-        run: |
-          # The ARM64 image may not ship vcpkg at C:\vcpkg.
-          if [ ! -x /c/vcpkg/vcpkg.exe ]; then
-            git clone --depth 1 https://github.com/microsoft/vcpkg /c/vcpkg
-            /c/vcpkg/bootstrap-vcpkg.sh
-          fi
-
-      - name: Cache vcpkg packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            C:\vcpkg\downloads
-            C:\vcpkg\installed
-          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-arm64-hw0-v1
-          restore-keys: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-arm64-
-
-      - name: Install Windows build tools (WiX, nasm)
-        run: choco install -y --no-progress wixtoolset nasm
-        shell: pwsh
-
-      - name: Ensure python3 shim
-        run: |
-          if ! command -v python3 >/dev/null 2>&1; then
-            mkdir -p "$RUNNER_TEMP/shim"
-            printf '#!/usr/bin/env bash\nexec python "$@"\n' > "$RUNNER_TEMP/shim/python3"
-            chmod +x "$RUNNER_TEMP/shim/python3"
-            echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
-          fi
-
-      # subosito/flutter-action cannot resolve versions on arm64 Windows
-      # runners; clone the SDK directly at the pinned tag instead.
-      - name: Install Flutter (git)
-        run: |
-          git config --global --add safe.directory C:/flutter || true
-          if [ ! -d /c/flutter/.git ]; then
-            git clone https://github.com/flutter/flutter /c/flutter
-          fi
-          git -C /c/flutter fetch --depth 1 origin tag "${FLUTTER_VERSION}" || true
-          git -C /c/flutter checkout --force "${FLUTTER_VERSION}"
-          echo 'C:\flutter\bin' >> "$GITHUB_PATH"
-          # First run downloads the Dart SDK and validates the toolchain.
-          /c/flutter/bin/flutter --version
-
-      - name: Build RMMRustDesk sidecar MSI (aarch64)
-        run: ./third_party/rustdesk-fork/build-fork.sh
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustdesk-sidecar-arm64
-          path: internal/server/agentbin/assets/rmm-rustdesk-windows-arm64.msi
-          if-no-files-found: error
-
   build:
     name: Build Server & Image
-    needs: [test, rustdesk-sidecar]
+    needs: [test]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -339,22 +128,12 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Download RustDesk sidecar MSI
-        uses: actions/download-artifact@v4
-        with:
-          name: rustdesk-sidecar
-          path: .
-
-      # build-server.sh prefers a staged rmm-rustdesk-windows-amd64.msi and
-      # embeds it (X-RustDesk-Sidecar: true) into rmm-server.
-      - name: Stage sidecar MSI
-        run: |
-          mkdir -p internal/server/agentbin/assets
-          mv rmm-rustdesk-windows-amd64.msi internal/server/agentbin/assets/
-
       - name: Install web dependencies
         run: npm --prefix web ci
 
+      # build-server.sh stages the pinned upstream RustDesk MSI (SHA-256
+      # verified) into internal/server/agentbin/assets/ and embeds it in
+      # rmm-server; the Docker build reuses that staged copy.
       - name: Build web console, agents and rmm-server
         run: ./scripts/build-server.sh
 
@@ -383,8 +162,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The staged sidecar MSI is inside the build context, so the Dockerfile
-      # embeds it instead of downloading the upstream MSI.
+      # build-server.sh staged the upstream MSI inside the build context, so
+      # the Dockerfile embeds it instead of re-downloading.
       - name: Build container image
         uses: docker/build-push-action@v6
         with:
@@ -408,19 +187,6 @@ jobs:
           path: release/
           merge-multiple: true
 
-      - name: Download RustDesk sidecar artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: rustdesk-sidecar
-          path: release/
-
-      - name: Download RustDesk ARM64 sidecar (optional)
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: rustdesk-sidecar-arm64
-          path: release/
-
       - name: Generate checksums
         working-directory: release
         run: |
@@ -429,13 +195,7 @@ jobs:
             rmm-agent-windows-amd64.exe \
             rmm-agent-windows-arm64.exe \
             rmm-agent-linux-amd64 \
-            rmm-rustdesk-windows-amd64.msi \
-            "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
             > checksums.txt
-          # Experimental ARM64 MSI: include when the cross-build produced one.
-          if [ -f rmm-rustdesk-windows-arm64.msi ]; then
-            sha256sum rmm-rustdesk-windows-arm64.msi >> checksums.txt
-          fi
           cat checksums.txt
 
       - name: Create release
@@ -448,13 +208,4 @@ jobs:
             release/rmm-agent-windows-amd64.exe
             release/rmm-agent-windows-arm64.exe
             release/rmm-agent-linux-amd64
-            release/rmm-rustdesk-windows-amd64.msi
-            release/rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
             release/checksums.txt
-
-      - name: Attach ARM64 sidecar MSI (if built)
-        if: hashFiles('release/rmm-rustdesk-windows-arm64.msi') != ''
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.build.outputs.release_tag }}
-          files: release/rmm-rustdesk-windows-arm64.msi
