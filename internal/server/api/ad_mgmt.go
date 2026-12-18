@@ -106,11 +106,23 @@ func decodeBody(r *http.Request, dst any) error {
 // ---------------------------------------------------------------------------
 
 func (s *Server) handleBitLockerOverview(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.store.ListBitLockerOverview(r.Context(), r.URL.Query().Get("org_id"))
+	orgFilter := r.URL.Query().Get("org_id")
+	if orgFilter != "" && !reqCanAccessOrg(r, orgFilter) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
+	rows, err := s.store.ListBitLockerOverview(r.Context(), orgFilter)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	scoped := make([]db.AgentBitLockerState, 0, len(rows))
+	for _, row := range rows {
+		if reqCanAccessOrg(r, row.OrgID) {
+			scoped = append(scoped, row)
+		}
+	}
+	rows = scoped
 	counts := map[string]int{}
 	for i := range rows {
 		rows[i].Online = s.hub.IsConnected(rows[i].AgentID)
@@ -127,6 +139,10 @@ func (s *Server) handleGetAgentBitLocker(w http.ResponseWriter, r *http.Request)
 	st, err := s.store.GetAgentBitLockerState(r.Context(), r.PathValue("id"))
 	if err != nil || st == nil {
 		writeErr(w, http.StatusNotFound, "no BitLocker state for this agent")
+		return
+	}
+	if !reqCanAccessOrg(r, st.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	st.Online = s.hub.IsConnected(st.AgentID)
@@ -541,12 +557,23 @@ func (s *Server) handleADRestoreObject(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------------------
 
 func (s *Server) handleListADGPOBackups(w http.ResponseWriter, r *http.Request) {
-	list, err := s.store.ListADGPOBackups(r.Context(), r.URL.Query().Get("org_id"))
+	orgFilter := r.URL.Query().Get("org_id")
+	if orgFilter != "" && !reqCanAccessOrg(r, orgFilter) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
+	list, err := s.store.ListADGPOBackups(r.Context(), orgFilter)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"backups": list})
+	scoped := make([]db.ADGPOBackup, 0, len(list))
+	for _, b := range list {
+		if reqCanAccessOrg(r, b.OrgID) {
+			scoped = append(scoped, b)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"backups": scoped})
 }
 
 type adGPOBackupReq struct {
@@ -602,6 +629,10 @@ func (s *Server) handleDownloadADGPOBackup(w http.ResponseWriter, r *http.Reques
 		writeErr(w, http.StatusNotFound, "GPO backup not found")
 		return
 	}
+	if !reqCanAccessOrg(r, b.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
 	if b.Status != "completed" {
 		writeErr(w, http.StatusConflict, "GPO backup is not completed (status: "+b.Status+")")
 		return
@@ -621,12 +652,23 @@ func (s *Server) handleDownloadADGPOBackup(w http.ResponseWriter, r *http.Reques
 
 func (s *Server) handleListADBitLockerEscrow(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	list, err := s.store.ListADBitLockerEscrow(r.Context(), q.Get("org_id"), q.Get("computer"))
+	orgFilter := q.Get("org_id")
+	if orgFilter != "" && !reqCanAccessOrg(r, orgFilter) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
+	list, err := s.store.ListADBitLockerEscrow(r.Context(), orgFilter, q.Get("computer"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"keys": list})
+	scoped := make([]db.ADBitLockerEscrowRecord, 0, len(list))
+	for _, rec := range list {
+		if reqCanAccessOrg(r, rec.OrgID) {
+			scoped = append(scoped, rec)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"keys": scoped})
 }
 
 func (s *Server) handleSyncADBitLocker(w http.ResponseWriter, r *http.Request) {
@@ -666,6 +708,10 @@ func (s *Server) handleRevealADBitLockerKey(w http.ResponseWriter, r *http.Reque
 	rec, err := s.store.GetADBitLockerEscrowByID(r.Context(), r.PathValue("id"))
 	if err != nil || rec == nil {
 		writeErr(w, http.StatusNotFound, "escrow record not found")
+		return
+	}
+	if !reqCanAccessOrg(r, rec.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	cfg, connector, ok := s.adConnectorForOrg(w, r, rec.OrgID)

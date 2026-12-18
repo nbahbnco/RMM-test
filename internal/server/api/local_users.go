@@ -15,11 +15,23 @@ import (
 )
 
 func (s *Server) handleLocalUsersOverview(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.store.ListLocalUsersOverview(r.Context(), r.URL.Query().Get("org_id"))
+	orgFilter := r.URL.Query().Get("org_id")
+	if orgFilter != "" && !reqCanAccessOrg(r, orgFilter) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
+	rows, err := s.store.ListLocalUsersOverview(r.Context(), orgFilter)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	scoped := make([]db.LocalUsersOverviewRow, 0, len(rows))
+	for _, row := range rows {
+		if reqCanAccessOrg(r, row.OrgID) {
+			scoped = append(scoped, row)
+		}
+	}
+	rows = scoped
 	var scanned, lapsActive, lapsDue, totalAdmins int
 	now := time.Now().UTC()
 	for i := range rows {
@@ -50,6 +62,10 @@ func (s *Server) handleGetAgentLocalUsers(w http.ResponseWriter, r *http.Request
 	snap, err := s.store.GetLocalUserSnapshot(r.Context(), agentID)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if !reqCanAccessOrg(r, snap.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	snap.Online = s.hub.IsConnected(agentID)
@@ -364,6 +380,10 @@ func (s *Server) handleGetAgentLocalLAPS(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusNotFound, "agent not found")
 		return
 	}
+	if !reqCanAccessOrg(r, st.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
+		return
+	}
 	st.Online = s.hub.IsConnected(agentID)
 	writeJSON(w, http.StatusOK, st)
 }
@@ -379,6 +399,10 @@ func (s *Server) handleRotateAgentLocalLAPS(w http.ResponseWriter, r *http.Reque
 	ag, err := s.store.GetAgent(r.Context(), agentID)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if !reqCanAccessOrg(r, ag.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	if !strings.EqualFold(ag.OS, "windows") {
@@ -432,6 +456,10 @@ func (s *Server) handleRevealAgentLocalLAPS(w http.ResponseWriter, r *http.Reque
 	st, err := s.store.GetAgentLocalLAPS(r.Context(), agentID)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if !reqCanAccessOrg(r, st.OrgID) {
+		writeErr(w, http.StatusForbidden, "organization access denied")
 		return
 	}
 	if !st.HasPassword || st.PasswordEnc == "" {
