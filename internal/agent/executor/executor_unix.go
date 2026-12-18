@@ -83,7 +83,7 @@ func RunIsolatedCommand(ctx context.Context, spec CommandSpec, onChunk OutputCal
 		if cmd.Process != nil {
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		}
-		<-waitCh
+		<-waitCh //nolint:errcheck // process was killed after context cancellation
 		wg.Wait()
 		return -1, ctx.Err()
 	case err := <-waitCh:

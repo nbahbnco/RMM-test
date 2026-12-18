@@ -1,0 +1,439 @@
+#!/usr/bin/env node
+/**
+ * Headless Chrome DevTools Protocol (CDP) WebGUI E2E test suite (zero npm dependencies).
+ *
+ * Drives /usr/bin/chromium directly over CDP WebSocket (Node 22+/26 native WebSocket):
+ *  - Verifies Carbon v11 UIShell renders with ZERO legacy <iframe> fallbacks
+ *  - Clicks through all 16 native SideNav views and asserts headings + core DOM
+ *  - Exercises interactive flows (g10/g100 theme toggle, Live Output Drawer,
+ *    YAML Template Studio validation, Security Baseline compile, Settings MSI + RustDesk relay)
+ *  - Fails on any uncaught JS exception, console.error, or HTTP >= 500 / broken asset 404
+ *  - Optionally saves PNG screenshots & writes a structured JSON report matching ci/smoke_*.py
+ *
+ * Usage:
+ *   node ci/smoke_ui_cdp.mjs --url http://127.0.0.1:38090 \
+ *     [--email ci-admin@rmm.local --password ...] [--token <rmm_session>] \
+ *     [--expect-relay] [--expect-msi] \
+ *     [--screenshots-dir ci/artifacts/ui-shots] [--report ci/artifacts/report-ui-cdp.json]
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+function parseArgs(argv) {
+  const out = {
+    url: 'http://127.0.0.1:8090',
+    email: '',
+    password: '',
+    token: '',
+    chrome: process.env.CHROME_BIN || '/usr/bin/chromium',
+    screenshotsDir: '',
+    report: '',
+    expectRelay: false,
+    expectMsi: false,
+  };
+  for (let i = 2; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--url') out.url = argv[++i];
+    else if (a === '--email') out.email = argv[++i];
+    else if (a === '--password') out.password = argv[++i];
+    else if (a === '--token') out.token = argv[++i];
+    else if (a === '--chrome') out.chrome = argv[++i];
+    else if (a === '--screenshots-dir') out.screenshotsDir = argv[++i];
+    else if (a === '--report') out.report = argv[++i];
+    else if (a === '--expect-relay') out.expectRelay = true;
+    else if (a === '--expect-msi') out.expectMsi = true;
+  }
+  return out;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      srv.close(() => resolve(addr.port));
+    });
+    srv.on('error', reject);
+  });
+}
+
+async function waitForCDP(port, timeoutMs = 15000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) });
+      if (r.ok) {
+        const list = await r.json();
+        const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        if (page) return page.webSocketDebuggerUrl;
+      }
+    } catch {
+      // retry
+    }
+    await sleep(250);
+  }
+  throw new Error(`Chromium CDP on port ${port} did not become ready within ${timeoutMs}ms`);
+}
+
+class CDPClient {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.ws = null;
+    this.seq = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+  }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      this.ws = new WebSocket(this.wsUrl);
+      this.ws.addEventListener('open', () => resolve());
+      this.ws.addEventListener('error', (err) => reject(err));
+      this.ws.addEventListener('message', (ev) => {
+        const msg = JSON.parse(String(ev.data));
+        if (msg.id && this.pending.has(msg.id)) {
+          const { res, rej } = this.pending.get(msg.id);
+          this.pending.delete(msg.id);
+          if (msg.error) rej(new Error(msg.error.message || JSON.stringify(msg.error)));
+          else res(msg.result);
+        } else if (msg.method) {
+          const cbs = this.listeners.get(msg.method) || [];
+          for (const cb of cbs) cb(msg.params);
+        }
+      });
+    });
+  }
+
+  on(event, cb) {
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
+    this.listeners.get(event).push(cb);
+  }
+
+  send(method, params = {}) {
+    const id = ++this.seq;
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.text || JSON.stringify(res.exceptionDetails));
+    }
+    return res.result?.value;
+  }
+
+  async waitFor(expression, timeoutMs = 10000, intervalMs = 150) {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      const val = await this.eval(expression);
+      if (val) return val;
+      await sleep(intervalMs);
+    }
+    return null;
+  }
+
+  close() {
+    try { this.ws?.close(); } catch { /* ignore */ }
+  }
+}
+
+const VIEWS = [
+  { id: 'endpoints', title: 'Endpoints & Fleet' },
+  { id: 'orgs', title: 'Organizations & Groups' },
+  { id: 'scripts', title: 'Remote Scripting' },
+  { id: 'apps', title: 'Software & Deployments' },
+  { id: 'studio', title: 'YAML Template Studio' },
+  { id: 'admx', title: 'ADMX Policy Templates' },
+  { id: 'registry', title: 'Registry Editor' },
+  { id: 'baselines', title: 'Security Baselines' },
+  { id: 'updates', title: 'Windows Updates' },
+  { id: 'jitad', title: 'Active Directory & JIT' },
+  { id: 'secad', title: 'Endpoint Security' },
+  { id: 'live', title: 'Live Troubleshooting' },
+  { id: 'monitor', title: 'Inventory & Monitoring' },
+  { id: 'jobs', title: 'Jobs & Activity' },
+  { id: 'auth', title: 'OIDC, RBAC & Governance' },
+  { id: 'settings', title: 'Console & Server Settings' },
+];
+
+async function main() {
+  const args = parseArgs(process.argv);
+  const baseUrl = args.url.replace(/\/+$/, '');
+  const checks = [];
+
+  const record = (name, status, detail = '') => {
+    checks.push({ name, status, detail: String(detail).slice(0, 500) });
+    console.log(`[ui-cdp] ${status.toUpperCase().padEnd(5)} ${name}${detail ? ' - ' + String(detail).slice(0, 200) : ''}`);
+  };
+
+  if (args.screenshotsDir) {
+    fs.mkdirSync(args.screenshotsDir, { recursive: true });
+  }
+
+  const port = await findFreePort();
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rmm-cdp-profile-'));
+  let chromeProc = null;
+  let cdp = null;
+
+  const uncaughtExceptions = [];
+  const consoleErrors = [];
+  const badHttpResponses = [];
+
+  try {
+    chromeProc = spawn(args.chrome, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--window-size=1440,900',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      'about:blank',
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+
+    const wsUrl = await waitForCDP(port, 20000);
+    cdp = new CDPClient(wsUrl);
+    await cdp.connect();
+
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    cdp.on('Runtime.exceptionThrown', (p) => {
+      const txt = p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || 'Unknown JS exception';
+      uncaughtExceptions.push(txt);
+    });
+    cdp.on('Runtime.consoleAPICalled', (p) => {
+      if (p.type === 'error') {
+        const msg = (p.args || []).map((a) => a.value ?? a.description ?? '').join(' ');
+        consoleErrors.push(msg);
+      }
+    });
+    cdp.on('Network.responseReceived', (p) => {
+      const st = p.response?.status || 0;
+      const url = p.response?.url || '';
+      if (!url.startsWith(baseUrl)) return;
+      // Ignore expected 404 on optional /api/v1/ad/directory when org has no AD configured yet
+      if (st === 404 && url.includes('/api/v1/ad/directory')) return;
+      if (st >= 500 || (st === 404 && (url.includes('/assets/') || url.includes('/api/v1/')))) {
+        badHttpResponses.push(`HTTP ${st} ${url}`);
+      }
+    });
+
+    // Inject session cookie if provided
+    if (args.token) {
+      const parsed = new URL(baseUrl);
+      await cdp.send('Network.setCookie', {
+        name: 'rmm_session',
+        value: args.token,
+        domain: parsed.hostname,
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+      });
+    }
+
+    // 1. Navigate to console root and wait for Carbon UIShell
+    await cdp.send('Page.navigate', { url: `${baseUrl}/` });
+    const shellReady = await cdp.waitFor(
+      `Boolean(document.querySelector('header[aria-label="RMM Console"]') && document.querySelector('nav[aria-label="Side navigation"]'))`,
+      12000,
+    );
+    record('ui.shell_load', shellReady ? 'pass' : 'fail', shellReady ? `loaded ${baseUrl}/` : 'Carbon UIShell did not render');
+    if (!shellReady) {
+      return finish(args, checks);
+    }
+
+    // Optional login flow if auth is enforced and no cookie was supplied
+    if (!args.token && args.email && args.password) {
+      const hasLogin = await cdp.eval(`Boolean(document.querySelector('#auth-email'))`);
+      if (hasLogin) {
+        await cdp.eval(`(() => {
+          const setVal = (sel, val) => {
+            const el = document.querySelector(sel);
+            if (!el) return;
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+            setter.call(el, val);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          setVal('#auth-email', ${JSON.stringify(args.email)});
+          setVal('#auth-password', ${JSON.stringify(args.password)});
+        })()`);
+        await sleep(150);
+        await cdp.eval(`document.querySelector('button[type="submit"]')?.click()`);
+        await sleep(800);
+      }
+    }
+
+    // 2. Visit all 16 native Carbon v11 views via real SideNav link clicks
+    for (const v of VIEWS) {
+      const clicked = await cdp.eval(`(() => {
+        const link = document.querySelector('a[href="#${v.id}"]');
+        if (!link) return false;
+        link.click();
+        return true;
+      })()`);
+      if (!clicked) {
+        record(`ui.view.${v.id}`, 'fail', `SideNav link a[href="#${v.id}"] not found`);
+        continue;
+      }
+
+      const heading = await cdp.waitFor(
+        `(() => {
+          const h = document.querySelector('h1.rmm-page-title');
+          return h && h.textContent.includes(${JSON.stringify(v.title)}) ? h.textContent.trim() : null;
+        })()`,
+        6000,
+      );
+      await sleep(300);
+      const iframeCount = await cdp.eval(`document.querySelectorAll('iframe').length`);
+      const ok = Boolean(heading) && iframeCount === 0;
+      record(
+        `ui.view.${v.id}`,
+        ok ? 'pass' : 'fail',
+        ok ? `"${heading}" (native, 0 iframes)` : `heading=${JSON.stringify(heading)} iframes=${iframeCount}`,
+      );
+
+      if (args.screenshotsDir && ok) {
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(args.screenshotsDir, `${v.id}.png`), Buffer.from(shot.data, 'base64'));
+      }
+    }
+
+    // 3. Interactive check: Carbon g10 <-> g100 theme switcher
+    const themeBefore = await cdp.eval(`document.documentElement.dataset.carbonTheme`);
+    await cdp.eval(`document.querySelector('button[aria-label*="Switch to Carbon"]')?.click()`);
+    await sleep(250);
+    const themeAfter = await cdp.eval(`document.documentElement.dataset.carbonTheme`);
+    const themeOk = Boolean(themeBefore && themeAfter && themeBefore !== themeAfter);
+    record('ui.interactive.theme_toggle', themeOk ? 'pass' : 'fail', `${themeBefore} -> ${themeAfter}`);
+    // Toggle back so light mode stays default
+    if (themeOk) {
+      await cdp.eval(`document.querySelector('button[aria-label*="Switch to Carbon"]')?.click()`);
+      await sleep(150);
+    }
+
+    // 4. Interactive check: Live Output Drawer open & close
+    await cdp.eval(`document.querySelector('button[aria-label="Toggle Live Output Drawer"]')?.click()`);
+    await sleep(200);
+    const drawerVisible = await cdp.eval(`Boolean(document.querySelector('.rmm-drawer-body'))`);
+    await cdp.eval(`document.querySelector('button[aria-label="Toggle Live Output Drawer"]')?.click()`);
+    await sleep(150);
+    record('ui.interactive.live_drawer', drawerVisible ? 'pass' : 'fail', drawerVisible ? 'drawer opened & closed cleanly' : '.rmm-drawer-body not rendered');
+
+    // 5. Interactive check: Security Baselines compiler preview
+    await cdp.eval(`document.querySelector('a[href="#baselines"]')?.click()`);
+    await sleep(400);
+    await cdp.eval(`(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Compile & Preview'));
+      btn?.click();
+    })()`);
+    const compiledPre = await cdp.waitFor(
+      `(() => {
+        const pre = document.querySelector('main pre.rmm-drawer-pre');
+        return pre && pre.textContent.includes('Windows Registry Editor') ? pre.textContent.length : null;
+      })()`,
+      6000,
+    );
+    record(
+      'ui.interactive.baseline_compile',
+      compiledPre ? 'pass' : 'fail',
+      compiledPre ? `compiled .reg preview rendered (${compiledPre} chars)` : 'no .reg preview rendered',
+    );
+
+    // 6. Interactive check: Settings view WiX MSI + Self-Hosted RustDesk Relay tile
+    await cdp.eval(`document.querySelector('a[href="#settings"]')?.click()`);
+    await sleep(500);
+    const settingsInfo = await cdp.eval(`(() => {
+      const msiLink = document.querySelector('a[href="/api/v1/agent-installer/windows/amd64"]');
+      const rdKey = document.querySelector('#settings-rd-key')?.value || '';
+      const rdCfg = document.querySelector('#settings-rd-cfg')?.value || '';
+      const rdUri = document.querySelector('a[href^="rustdesk://config/"]')?.getAttribute('href') || '';
+      return {
+        hasMsi: Boolean(msiLink),
+        rdKeyLen: rdKey && !rdKey.includes('Waiting') ? rdKey.length : 0,
+        hasRdCfg: Boolean(rdCfg && rdCfg !== 'Not configured'),
+        hasRdUri: Boolean(rdUri),
+      };
+    })()`);
+    if (args.expectMsi) {
+      record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
+    } else {
+      record('ui.settings.wix_msi_link', 'pass', `msi_link=${settingsInfo.hasMsi} (optional)`);
+    }
+    if (args.expectRelay) {
+      const rdOk = settingsInfo.rdKeyLen > 10 && settingsInfo.hasRdCfg && settingsInfo.hasRdUri;
+      record('ui.settings.rustdesk_relay', rdOk ? 'pass' : 'fail', JSON.stringify(settingsInfo));
+    } else {
+      record('ui.settings.rustdesk_relay', 'pass', JSON.stringify(settingsInfo));
+    }
+
+    // 7. Strict runtime hygiene gates (0 JS exceptions, 0 console.error, 0 HTTP 5xx/404)
+    record(
+      'ui.hygiene.no_js_exceptions',
+      uncaughtExceptions.length === 0 ? 'pass' : 'fail',
+      uncaughtExceptions.length === 0 ? '0 uncaught exceptions' : uncaughtExceptions.slice(0, 3).join(' | '),
+    );
+    record(
+      'ui.hygiene.no_console_errors',
+      consoleErrors.length === 0 ? 'pass' : 'fail',
+      consoleErrors.length === 0 ? '0 console.error messages' : consoleErrors.slice(0, 3).join(' | '),
+    );
+    record(
+      'ui.hygiene.no_http_errors',
+      badHttpResponses.length === 0 ? 'pass' : 'fail',
+      badHttpResponses.length === 0 ? '0 failed API/asset requests' : badHttpResponses.slice(0, 4).join(' | '),
+    );
+
+    return finish(args, checks);
+  } finally {
+    cdp?.close();
+    if (chromeProc && !chromeProc.killed) {
+      chromeProc.kill('SIGTERM');
+      await sleep(300);
+      try { chromeProc.kill('SIGKILL'); } catch { /* ignore */ }
+    }
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+function finish(args, checks) {
+  const failed = checks.filter((c) => c.status === 'fail');
+  const report = {
+    target: 'ui-cdp',
+    passed: checks.filter((c) => c.status === 'pass').length,
+    failed: failed.length,
+    skipped: checks.filter((c) => c.status === 'skip').length,
+    checks,
+  };
+  if (args.report) {
+    fs.mkdirSync(path.dirname(args.report) || '.', { recursive: true });
+    fs.writeFileSync(args.report, JSON.stringify(report, null, 2));
+  }
+  console.log(`[ui-cdp] summary: ${report.passed} passed, ${report.failed} failed, ${report.skipped} skipped`);
+  process.exit(failed.length === 0 ? 0 : 1);
+}
+
+main().catch((err) => {
+  console.error('[ui-cdp] FATAL:', err);
+  process.exit(1);
+});

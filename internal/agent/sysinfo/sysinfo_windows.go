@@ -51,7 +51,7 @@ func readWindowsOSVersion() string {
 	productName := "Windows"
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE)
 	if err == nil {
-		defer k.Close()
+		defer func() { _ = k.Close() }()
 		if pn, _, err := k.GetStringValue("ProductName"); err == nil && pn != "" {
 			// Windows 11 keeps "Windows 10" in ProductName for legacy compat even on build >= 22000; fix accurately!
 			if ver.BuildNumber >= 22000 && strings.Contains(pn, "Windows 10") {
@@ -109,7 +109,7 @@ func queryWTSString(sessionID uint32, infoClass uint32) string {
 	if r1 == 0 || buf == nil {
 		return ""
 	}
-	defer procWTSFreeMemory.Call(uintptr(unsafe.Pointer(buf)))
+	defer func() { _, _, _ = procWTSFreeMemory.Call(uintptr(unsafe.Pointer(buf))) }()
 	return windows.UTF16PtrToString(buf)
 }
 

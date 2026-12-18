@@ -136,8 +136,8 @@ func RunIsolatedCommand(ctx context.Context, spec CommandSpec, onChunk OutputCal
 	if spawnErr != nil {
 		return -1, spawnErr
 	}
-	defer windows.CloseHandle(pi.Process)
-	defer windows.CloseHandle(pi.Thread)
+	defer func() { _ = windows.CloseHandle(pi.Process) }()
+	defer func() { _ = windows.CloseHandle(pi.Thread) }()
 
 	if err := windows.AssignProcessToJobObject(jobHandle, pi.Process); err != nil {
 		_ = windows.TerminateProcess(pi.Process, 1)
@@ -171,7 +171,7 @@ func RunIsolatedCommand(ctx context.Context, spec CommandSpec, onChunk OutputCal
 	select {
 	case <-ctx.Done():
 		closeJob()
-		<-waitDone
+		<-waitDone //nolint:errcheck // job was terminated after context cancellation
 		_ = stdoutR.Close()
 		_ = stderrR.Close()
 		wg.Wait()
@@ -317,7 +317,7 @@ func spawnAsActiveUser(
 		}
 		return fmt.Errorf("WTSQueryUserToken(session=%d): %w", sessID, err)
 	}
-	defer userToken.Close()
+	defer func() { _ = userToken.Close() }()
 
 	var primaryToken windows.Token
 	err = windows.DuplicateTokenEx(
@@ -331,7 +331,7 @@ func spawnAsActiveUser(
 	if err != nil {
 		return fmt.Errorf("DuplicateTokenEx: %w", err)
 	}
-	defer primaryToken.Close()
+	defer func() { _ = primaryToken.Close() }()
 
 	baseEnv := readUserEnvironment(primaryToken)
 	resolvedExe := resolveMSIXUserAlias(exePath, baseEnv)
@@ -391,7 +391,7 @@ func findActiveUserSession() (uint32, error) {
 		uintptr(unsafe.Pointer(&count)),
 	)
 	if r1 != 0 && pSessionInfo != nil {
-		defer procWTSFreeMemory.Call(uintptr(unsafe.Pointer(pSessionInfo)))
+		defer func() { _, _, _ = procWTSFreeMemory.Call(uintptr(unsafe.Pointer(pSessionInfo))) }()
 		sessions := unsafe.Slice(pSessionInfo, count)
 		for _, s := range sessions {
 			if s.State == wtsActive && s.SessionID != 0 {
@@ -416,7 +416,7 @@ func readUserEnvironment(tok windows.Token) []string {
 	if r1 == 0 || block == nil {
 		return os.Environ()
 	}
-	defer procDestroyEnvironmentBlock.Call(uintptr(unsafe.Pointer(block)))
+	defer func() { _, _, _ = procDestroyEnvironmentBlock.Call(uintptr(unsafe.Pointer(block))) }()
 
 	var out []string
 	p := block
@@ -426,7 +426,11 @@ func readUserEnvironment(tok windows.Token) []string {
 			break
 		}
 		out = append(out, s)
-		p = (*uint16)(unsafe.Add(unsafe.Pointer(p), uintptr(len(syscall.StringToUTF16(s)))*2))
+		u16, err := syscall.UTF16FromString(s)
+		if err != nil {
+			break
+		}
+		p = (*uint16)(unsafe.Add(unsafe.Pointer(p), uintptr(len(u16))*2))
 	}
 	return out
 }
@@ -461,7 +465,7 @@ func isMSIPublicProperty(arg string) bool {
 	key := arg[:eq]
 	for i := 0; i < len(key); i++ {
 		c := key[i]
-		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' {
 			return false
 		}
 	}
@@ -509,7 +513,7 @@ func buildUnicodeEnvBlock(base []string, extra map[string]string) []uint16 {
 }
 
 func streamPipe(r io.ReadCloser, streamName string, onChunk OutputCallback) {
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	buf := make([]byte, 4096)
 	for {
 		n, err := r.Read(buf)

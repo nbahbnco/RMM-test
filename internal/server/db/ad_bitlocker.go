@@ -413,7 +413,7 @@ func (s *Store) ListADBitLockerEscrow(ctx context.Context, orgID, computerNameFi
 		       COALESCE((SELECT a.id::text FROM agents a WHERE a.org_id = e.org_id AND lower(split_part(a.hostname, '.', 1)) = lower(e.computer_name) LIMIT 1), ''),
 		       e.synced_at
 		FROM ad_bitlocker_escrow e
-		WHERE e.org_id = $1
+		WHERE ($1 = '' OR e.org_id::text = $1)
 		  AND ($2 = '' OR lower(e.computer_name) = $2)
 		ORDER BY e.computer_name ASC, e.created_at_ad DESC
 	`, orgID, shortFilter)
@@ -751,7 +751,7 @@ func (s *Store) ListADGPOBackups(ctx context.Context, orgID string) ([]ADGPOBack
 		SELECT id::text, org_id::text, gpo_guid, gpo_name, s3_key, size_bytes, sha256,
 		       backed_up_by, COALESCE(job_id::text, ''), status, last_error, created_at
 		FROM ad_gpo_backups
-		WHERE org_id = $1
+		WHERE ($1 = '' OR org_id::text = $1)
 		ORDER BY created_at DESC
 		LIMIT 100
 	`, orgID)

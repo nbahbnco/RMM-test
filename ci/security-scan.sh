@@ -56,6 +56,17 @@ else
   note_fail "go vet ./..."
 fi
 
+# 2b. Go linter across Linux & Windows targets (golangci-lint)
+if command -v golangci-lint >/dev/null 2>&1; then
+  if golangci-lint run ./... && GOOS=windows GOARCH=amd64 golangci-lint run ./...; then
+    note_pass "golangci-lint (linux + windows/amd64)"
+  else
+    note_fail "golangci-lint (linux + windows/amd64)"
+  fi
+else
+  note_skip "golangci-lint"
+fi
+
 # 3. Go reachable CVE scan (govulncheck)
 if command -v govulncheck >/dev/null 2>&1; then
   if govulncheck ./...; then

@@ -116,7 +116,7 @@ interface ADGPOBackup {
 export function EndpointSecurityAdView() {
   const { orgs, openJobInDrawer, notify } = useConsole();
 
-  const [selectedOrgId, setSelectedOrgId] = useState('');
+  const [selectedOrgId, setSelectedOrgId] = useState(() => orgs[0]?.id || '');
   const [luRows, setLuRows] = useState<LocalUsersOverviewRow[]>([]);
   const [lapsPolicy, setLapsPolicy] = useState<LocalLAPSPolicy | null>(null);
   const [blRows, setBlRows] = useState<BitLockerState[]>([]);

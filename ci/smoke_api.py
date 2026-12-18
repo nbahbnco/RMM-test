@@ -368,6 +368,21 @@ def main():
                 "RMM_RD_OTP redacted in persisted jobs.payload" if redacted_ok else "OTP leaked or missing redaction marker in job record",
             )
 
+            # Verify auto-scrub metadata + immediate manual OTP scrub endpoint
+            scrub_meta_ok = bool(jit.get("auto_scrub")) and bool(jit.get("expires_at")) and (jit.get("ttl_minutes") or 0) > 0
+            c_scr, scr = api.call("POST", f"/api/v1/agents/{aid}/rustdesk-jit/scrub", {})
+            if c_scr != 200 or not isinstance(scr, dict) or not scr.get("job_id"):
+                record("rustdesk.otp_scrub", "fail", f"HTTP {c_scr}: {scr}")
+            else:
+                sj2 = wait_job(scr["job_id"], 60)
+                sout2 = (sj2 or {}).get("stdout") or ""
+                ok_scr = scrub_meta_ok and bool(sj2) and sj2.get("status") == "succeeded" and "RUSTDESK_OTP_SCRUBBED=true" in sout2
+                record(
+                    "rustdesk.otp_scrub",
+                    "pass" if ok_scr else "fail",
+                    f"ttl={jit.get('ttl_minutes')}m {sout2.strip()}" if ok_scr else f"meta_ok={scrub_meta_ok} status={(sj2 or {}).get('status')} out={sout2.strip()}",
+                )
+
     return finish(a, checks)
 
 

@@ -62,7 +62,7 @@ func (ws *winService) Execute(args []string, r <-chan svc.ChangeRequest, changes
 				changes <- svc.Status{State: svc.StopPending}
 				cancel()
 				select {
-				case <-errCh:
+				case <-errCh: //nolint:errcheck // draining runtime exit during SCM stop
 				case <-time.After(10 * time.Second):
 				}
 				return false, 0
@@ -85,7 +85,7 @@ func Install(configDir string) error {
 	if err != nil {
 		return fmt.Errorf("connect SCM (run as Administrator): %w", err)
 	}
-	defer m.Disconnect()
+	defer func() { _ = m.Disconnect() }()
 
 	var args []string
 	if configDir != "" {
@@ -108,7 +108,7 @@ func Install(configDir string) error {
 	if err != nil {
 		return fmt.Errorf("create service: %w", err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	// Configure automatic SCM recovery actions on crash (restart after 5s, 15s, 30s).
 	_ = s.SetRecoveryActions([]mgr.RecoveryAction{
@@ -125,12 +125,12 @@ func Uninstall() error {
 	if err != nil {
 		return err
 	}
-	defer m.Disconnect()
+	defer func() { _ = m.Disconnect() }()
 	s, err := m.OpenService(ServiceName)
 	if err != nil {
 		return fmt.Errorf("service %s is not installed", ServiceName)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	_, _ = s.Control(svc.Stop)
 	return s.Delete()
 }
@@ -140,12 +140,12 @@ func Start() error {
 	if err != nil {
 		return err
 	}
-	defer m.Disconnect()
+	defer func() { _ = m.Disconnect() }()
 	s, err := m.OpenService(ServiceName)
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	return s.Start()
 }
 
@@ -154,12 +154,12 @@ func Stop() error {
 	if err != nil {
 		return err
 	}
-	defer m.Disconnect()
+	defer func() { _ = m.Disconnect() }()
 	s, err := m.OpenService(ServiceName)
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	status, err := s.Control(svc.Stop)
 	if err != nil {
 		return err

@@ -158,6 +158,7 @@ func main() {
 
 	<-ctx.Done()
 	logger.Info("shutting down RMM Control Plane...")
+	apiSrv.StopBackgroundTimers()
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = agentHTTPSrv.Shutdown(shutCtx)

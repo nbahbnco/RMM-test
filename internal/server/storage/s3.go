@@ -147,7 +147,7 @@ func (s *Store) GetObjectBytes(ctx context.Context, objectKey string, maxBytes i
 	if err != nil {
 		return nil, err
 	}
-	defer out.Body.Close()
+	defer func() { _ = out.Body.Close() }()
 	var buf bytes.Buffer
 	_, err = io.CopyN(&buf, out.Body, maxBytes)
 	if err != nil && !errors.Is(err, io.EOF) {

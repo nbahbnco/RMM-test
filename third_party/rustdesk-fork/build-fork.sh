@@ -119,21 +119,23 @@ echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
   if [ "${RUSTDESK_ARCH}" = "aarch64" ]; then
     rustup target add aarch64-pc-windows-msvc
     export CARGO_BUILD_TARGET=aarch64-pc-windows-msvc
+    # Upstream patches a few 3.44-only source/pubspec changes for the arm64
+    # Flutter line (bridge.yml: apply_flutter_3.44_source_patches.sh).
+    bash .github/patches/apply_flutter_3.44_source_patches.sh
   fi
   # flutter_rust_bridge codegen: build.py expects src/bridge_generated.rs and
   # flutter/lib/generated_bridge.dart to already exist — upstream generates
-  # them out-of-band (see rustdesk's own docker recipe / CI), never in
-  # build.py. The fork + unpinned HEAD matches upstream's recipe.
+  # them out-of-band (rustdesk's bridge.yml). Pins mirror upstream's
+  # bridge.yml for tag 1.5.3: frb_codegen 1.80.1 (crates.io) + cargo-expand.
   if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
-    frb_dir="${RUNNER_TEMP:-/tmp}/flutter_rust_bridge"
-    [ -d "$frb_dir/.git" ] || git clone --depth 1 \
-      https://github.com/SoLongAndThanksForAllThePizza/flutter_rust_bridge "$frb_dir"
-    cargo install --path "$frb_dir/frb_codegen" --locked
+    cargo install cargo-expand --version 1.0.95 --locked
+    cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
   fi
   ( cd flutter && flutter pub get )
   flutter_rust_bridge_codegen \
     --rust-input ./src/flutter_ffi.rs \
-    --dart-output ./flutter/lib/generated_bridge.dart
+    --dart-output ./flutter/lib/generated_bridge.dart \
+    --c-output ./flutter/macos/Runner/bridge_generated.h
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
     # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
     VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" "${VCPKG_CMD}" install

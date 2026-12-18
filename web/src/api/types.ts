@@ -223,6 +223,9 @@ export interface RustDeskJITResponse {
   config_string?: string;
   config_uri?: string;
   cli_command?: string;
+  ttl_minutes?: number;
+  auto_scrub?: boolean;
+  expires_at?: string;
 }
 
 export interface RustDeskRelayConfig {

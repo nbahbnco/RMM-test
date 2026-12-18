@@ -61,6 +61,7 @@ export function LiveTroubleshootingView() {
   // RustDesk JIT
   const [rdPanel, setRdPanel] = useState<RustDeskJITResponse | null>(null);
   const [rdBusy, setRdBusy] = useState(false);
+  const [rdScrubBusy, setRdScrubBusy] = useState(false);
 
   // Interactive ConPTY xterm.js state
   const [shell, setShell] = useState<string>('powershell');
@@ -423,6 +424,23 @@ export function LiveTroubleshootingView() {
     }
   };
 
+  const scrubRustDeskOTP = async () => {
+    if (!selectedAgent) return;
+    setRdScrubBusy(true);
+    try {
+      await apiJSON(
+        `/api/v1/agents/${encodeURIComponent(selectedAgent.id)}/rustdesk-jit/scrub`,
+        { method: 'POST' },
+      );
+      setRdPanel(null);
+      notify('success', 'RustDesk OTP scrubbed', 'Replaced endpoint password with an unknown throwaway secret');
+    } catch (ex) {
+      notify('error', 'RustDesk OTP scrub failed', ex instanceof Error ? ex.message : String(ex));
+    } finally {
+      setRdScrubBusy(false);
+    }
+  };
+
   const filteredProcs = useMemo(() => {
     const q = procSearch.trim().toLowerCase();
     if (!q) return processes;
@@ -508,7 +526,7 @@ export function LiveTroubleshootingView() {
               kind="info"
               lowContrast
               title={`RustDesk Ready · Peer ID: ${rdPanel.rustdesk_id || '(fetching…)'}${rdPanel.server_host ? ` · Relay: ${rdPanel.server_host}` : ''}`}
-              subtitle={`One-Time Password: ${rdPanel.ephemeral_otp}${rdPanel.server_key ? ` · Key: ${rdPanel.server_key.slice(0, 18)}…` : ''}`}
+              subtitle={`One-Time Password: ${rdPanel.ephemeral_otp}${rdPanel.server_key ? ` · Key: ${rdPanel.server_key.slice(0, 18)}…` : ''}${rdPanel.expires_at ? ` · Auto-scrubs at ${new Date(rdPanel.expires_at).toLocaleTimeString()} (${rdPanel.ttl_minutes ?? 15}m)` : ''}`}
               onClose={() => setRdPanel(null)}
             />
             <div className="rmm-row" style={{ marginTop: '0.5rem', flexWrap: 'wrap' }}>
@@ -571,6 +589,14 @@ export function LiveTroubleshootingView() {
                   Copy CLI Command
                 </Button>
               )}
+              <Button
+                kind="danger--ghost"
+                size="sm"
+                disabled={rdScrubBusy}
+                onClick={() => void scrubRustDeskOTP()}
+              >
+                {rdScrubBusy ? 'Scrubbing…' : 'Scrub OTP Now'}
+              </Button>
             </div>
           </div>
         )}

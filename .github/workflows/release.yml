@@ -44,8 +44,10 @@ permissions:
 
 env:
   RUSTDESK_TAG: "1.5.3"
-  # Match the Flutter version upstream rustdesk CI uses for this tag.
-  FLUTTER_VERSION: "3.29.2"
+  # Match rustdesk 1.5.3 upstream CI: x64 builds on Flutter 3.24.5;
+  # the arm64 job overrides with 3.44.9 (first stable with a native arm64
+  # Windows Dart SDK + engine).
+  FLUTTER_VERSION: "3.24.5"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -201,6 +203,7 @@ jobs:
       VCPKG_ROOT: C:\vcpkg
       RUSTDESK_ARCH: aarch64
       RUSTDESK_HWCODEC: "0"
+      FLUTTER_VERSION: "3.44.9"
     defaults:
       run:
         shell: bash

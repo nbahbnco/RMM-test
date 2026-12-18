@@ -743,6 +743,49 @@ def test_ad_pair(
                 )
 
 
+def run_ui_cdp_test(
+    *,
+    api_base: str,
+    session_tok: str,
+    admin_pass: str,
+    expect_msi: bool,
+    run_dir: Path,
+) -> dict:
+    ui_dir = run_dir / "ui-cdp"
+    ui_dir.mkdir(parents=True, exist_ok=True)
+    report_path = ui_dir / "report-ui-cdp.json"
+    shots_dir = ui_dir / "screenshots"
+    result: dict = {"vm": "WebGUI (Chrome CDP)", "status": "fail", "report": str(report_path)}
+
+    cmd = [
+        "node",
+        str(ROOT / "ci/smoke_ui_cdp.mjs"),
+        "--url", api_base,
+        "--email", "ci-admin@rmm.local",
+        "--password", admin_pass,
+        "--expect-relay",
+        "--screenshots-dir", str(shots_dir),
+        "--report", str(report_path),
+    ]
+    if session_tok:
+        cmd += ["--token", session_tok]
+    if expect_msi:
+        cmd.append("--expect-msi")
+
+    proc = run_cmd(cmd, check=False)
+    result["smoke_exit"] = proc.returncode
+    if report_path.exists():
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        result["summary"] = {
+            "passed": rep.get("passed", 0),
+            "failed": rep.get("failed", 0),
+            "skipped": rep.get("skipped", 0),
+        }
+        result["checks"] = rep.get("checks", [])
+    result["status"] = "pass" if proc.returncode == 0 else "fail"
+    return result
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Local-only RMM CI/CD runner for the ephemeral Windows VM lab")
     ap.add_argument("--tier", choices=["fast", "full"], default="fast", help="VM matrix tier (default: fast)")
@@ -753,6 +796,8 @@ def main() -> int:
     ap.add_argument("--ad-only", action="store_true", help="Skip non-AD VM matrix and run only --ad-lab")
     ap.add_argument("--ad-dc", default="AD Server 2025", help="Domain Controller VM name (default: AD Server 2025)")
     ap.add_argument("--ad-member", default="AD Windows 11", help="Domain Member VM name (default: AD Windows 11)")
+    ap.add_argument("--ui-cdp", action="store_true", help="Run headless Chrome CDP WebGUI E2E suite against the CI console")
+    ap.add_argument("--ui-only", action="store_true", help="Skip VM matrix and run only the headless Chrome CDP WebGUI suite")
     ap.add_argument("--reuse-running", action="store_true", help="Reuse already-running ephemeral VMs instead of power-cycling them")
     ap.add_argument("--use-msi", action="store_true", help="Install agent via WiX MSI (msiexec /i) instead of raw rmm-agent.exe")
     ap.add_argument("--skip-build", action="store_true", help="Skip building web/ and Go binaries")
@@ -760,8 +805,9 @@ def main() -> int:
     ap.add_argument("--unit-tests", action="store_true", help="Run Go unit tests in Stage 0")
     args = ap.parse_args()
 
-    vms = [] if args.ad_only else ([v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier])
-    app_slugs = [] if args.ad_only else [s.strip() for s in args.apps.split(",") if s.strip()]
+    skip_matrix = args.ad_only or args.ui_only
+    vms = [] if skip_matrix else ([v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier])
+    app_slugs = [] if skip_matrix else [s.strip() for s in args.apps.split(",") if s.strip()]
     verify_rustdesk = not args.no_rustdesk_verify
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -830,6 +876,17 @@ def main() -> int:
                 run_dir=run_dir,
             )
             results.append(ad_res)
+
+        if args.ui_cdp or args.ui_only:
+            log("=== Stage 2C: Headless Chrome CDP WebGUI E2E Suite ===")
+            ui_res = run_ui_cdp_test(
+                api_base=api_base,
+                session_tok=session_tok,
+                admin_pass=admin_pass,
+                expect_msi=agent_msi.exists(),
+                run_dir=run_dir,
+            )
+            results.append(ui_res)
 
         summary = {
             "run_id": run_id,

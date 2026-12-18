@@ -1,4 +1,4 @@
-.PHONY: build build-web build-server build-agent-windows build-agent-windows-arm64 build-agent-linux build-msi test audit sbom ci-local ci-local-full up down logs
+.PHONY: build build-web build-server build-agent-windows build-agent-windows-arm64 build-agent-linux build-msi test test-ui audit sbom ci-local ci-local-full ci-ad up down logs
 
 build: build-server build-agent-linux build-agent-windows build-agent-windows-arm64
 
@@ -33,10 +33,16 @@ sbom:
 
 # Local-only VM lab CI (runs against ephemeral qemu:///session Windows VMs via vmexec)
 ci-local:
-	python3 ci/run-vm-ci.py --tier fast
+	python3 ci/run-vm-ci.py --tier fast --use-msi --ui-cdp
 
 ci-local-full:
-	python3 ci/run-vm-ci.py --tier full
+	python3 ci/run-vm-ci.py --tier full --use-msi --ad-lab --ui-cdp
+
+ci-ad:
+	python3 ci/run-vm-ci.py --ad-only --use-msi
+
+test-ui:
+	python3 ci/run-vm-ci.py --ui-only --skip-build
 
 up: build-server
 	docker compose -f deploy/docker-compose.yml up -d

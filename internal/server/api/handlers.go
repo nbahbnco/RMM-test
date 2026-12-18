@@ -7,9 +7,12 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -41,12 +44,21 @@ type Server struct {
 	defaultOrg string
 	agentWSURL string
 	rustdesk   *rustdesk.Manager
+	rdScrub    *rustdesk.ScrubScheduler
 	logger     *slog.Logger
 }
 
 // SetRustDesk attaches the self-hosted RustDesk relay & bundled installer manager.
 func (s *Server) SetRustDesk(m *rustdesk.Manager) {
 	s.rustdesk = m
+}
+
+// StopBackgroundTimers cancels any pending in-process timers (e.g. RustDesk OTP auto-scrub)
+// during graceful server shutdown.
+func (s *Server) StopBackgroundTimers() {
+	if s.rdScrub != nil {
+		s.rdScrub.StopAll()
+	}
 }
 
 func New(
@@ -68,6 +80,7 @@ func New(
 		oidc:       auth.NewOIDCClient(nil),
 		defaultOrg: defaultOrgID,
 		agentWSURL: agentWSURL,
+		rdScrub:    rustdesk.NewScrubScheduler(),
 		logger:     logger,
 	}
 }
@@ -121,6 +134,7 @@ func (s *Server) AdminMux() http.Handler {
 	mux.HandleFunc("GET /api/v1/agents/{id}/windows-updates", s.handleAgentWindowsUpdates)
 	mux.HandleFunc("GET /api/v1/agents/{id}/inventory", s.handleAgentInventory)
 	mux.HandleFunc("POST /api/v1/agents/{id}/rustdesk-jit", s.handleRustDeskJIT)
+	mux.HandleFunc("POST /api/v1/agents/{id}/rustdesk-jit/scrub", s.handleRustDeskJITScrub)
 	mux.HandleFunc("GET /api/v1/agents/{id}/terminal/ws", s.handleAgentTerminalWS)
 	mux.HandleFunc("GET /api/v1/agents/{id}/backstage/processes", s.handleBackstageProcesses)
 	mux.HandleFunc("POST /api/v1/agents/{id}/backstage/processes/{pid}/kill", s.handleBackstageKillProcess)
@@ -1209,12 +1223,135 @@ func (s *Server) handleDownloadRustDeskInstaller(w http.ResponseWriter, r *http.
 	_, _ = w.Write(inst.Data)
 }
 
+func defaultRustDeskOTPTTLMinutes() int {
+	if raw := strings.TrimSpace(os.Getenv("RMM_RUSTDESK_OTP_TTL_MINUTES")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			if n <= 0 {
+				return 0
+			}
+			if n > rustdesk.MaxOTPTTLMinutes {
+				return rustdesk.MaxOTPTTLMinutes
+			}
+			return n
+		}
+	}
+	return rustdesk.DefaultOTPTTLMinutes
+}
+
+func (s *Server) dispatchRustDeskOTPScrub(ctx context.Context, ag *db.Agent, actor, reason string) (string, error) {
+	scrubBytes := make([]byte, 32)
+	_, _ = rand.Read(scrubBytes)
+	throwaway := hex.EncodeToString(scrubBytes)
+
+	psBody := `
+$candidates = @(
+  @{ Exe = "C:\Program Files\RMMRustDesk\rmm-rustdesk.exe"; Svc = "RMMRustDesk" },
+  @{ Exe = "C:\Program Files\RMMRustDesk\RMMRustDesk.exe";  Svc = "RMMRustDesk" },
+  @{ Exe = "C:\Program Files\RustDesk\rustdesk.exe";        Svc = "RustDesk" }
+)
+$chosen = $null
+foreach ($c in $candidates) {
+  if (Test-Path $c.Exe) { $chosen = $c; break }
+}
+if (-not $chosen) { Write-Output "RUSTDESK_NOT_INSTALLED"; exit 0 }
+& $chosen.Exe --password $env:RMM_RD_OTP | Out-Null
+Write-Output "RUSTDESK_OTP_SCRUBBED=true"
+`
+	sp := protocol.ScriptJobPayload{
+		Name:           "RustDesk JIT OTP Scrub",
+		Shell:          "powershell",
+		RunAs:          "system",
+		Body:           psBody,
+		Env:            map[string]string{"RMM_RD_OTP": throwaway},
+		TimeoutSeconds: 30,
+		SignatureHex:   pki.SignScript(s.pki.ScriptPrivKey, "powershell", psBody),
+	}
+	jobID := uuid.NewString()
+	disp := protocol.JobDispatch{
+		JobID:    jobID,
+		Kind:     protocol.JobKindScript,
+		IssuedAt: time.Now().UTC(),
+		Script:   &sp,
+	}
+	liveRaw, _ := json.Marshal(disp)
+
+	safeDisp := disp
+	safeScript := sp
+	safeScript.Env = map[string]string{"RMM_RD_OTP": "***REDACTED***"}
+	safeDisp.Script = &safeScript
+	safeRaw, _ := json.Marshal(safeDisp)
+
+	j := db.Job{
+		ID:      jobID,
+		OrgID:   ag.OrgID,
+		AgentID: ag.ID,
+		Kind:    string(protocol.JobKindScript),
+		Summary: "RustDesk JIT OTP Scrub (" + reason + ")",
+		Payload: safeRaw,
+	}
+	if err := s.store.CreateJob(ctx, &j); err != nil {
+		return "", err
+	}
+	dispatchJob := j
+	dispatchJob.Payload = liveRaw
+	_, _ = s.hub.DispatchJob(ctx, &dispatchJob)
+	s.store.WriteAudit(ctx, ag.OrgID, actor, "agent.rustdesk_otp_scrubbed", "agent", ag.ID, map[string]any{
+		"job_id": jobID,
+		"reason": reason,
+	})
+	return jobID, nil
+}
+
+func (s *Server) handleRustDeskJITScrub(w http.ResponseWriter, r *http.Request) {
+	ag, err := s.store.GetAgent(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if s.rdScrub != nil {
+		s.rdScrub.Cancel(ag.ID)
+	}
+	jobID, err := s.dispatchRustDeskOTPScrub(r.Context(), ag, s.actorFromReq(r), "manual")
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"job_id":   jobID,
+		"agent_id": ag.ID,
+		"scrubbed": true,
+		"reason":   "manual",
+	})
+}
+
 func (s *Server) handleRustDeskJIT(w http.ResponseWriter, r *http.Request) {
 	ag, err := s.store.GetAgent(r.Context(), r.PathValue("id"))
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "agent not found")
 		return
 	}
+
+	ttlMinutes := defaultRustDeskOTPTTLMinutes()
+	if r.Body != nil {
+		var reqBody struct {
+			TTLMinutes *int `json:"ttl_minutes"`
+		}
+		if decErr := json.NewDecoder(r.Body).Decode(&reqBody); decErr != nil && !errors.Is(decErr, io.EOF) {
+			writeErr(w, http.StatusBadRequest, "invalid JSON payload")
+			return
+		}
+		if reqBody.TTLMinutes != nil {
+			v := *reqBody.TTLMinutes
+			if v <= 0 {
+				ttlMinutes = 0
+			} else if v > rustdesk.MaxOTPTTLMinutes {
+				ttlMinutes = rustdesk.MaxOTPTTLMinutes
+			} else {
+				ttlMinutes = v
+			}
+		}
+	}
+
 	otpBytes := make([]byte, 16)
 	_, _ = rand.Read(otpBytes)
 	otp := hex.EncodeToString(otpBytes)
@@ -1293,14 +1430,40 @@ Write-Output "RUSTDESK_ID=$peerId"
 	dispatchJob := j
 	dispatchJob.Payload = liveRaw
 	_, _ = s.hub.DispatchJob(r.Context(), &dispatchJob)
+
+	var expiresAt string
+	if s.rdScrub != nil {
+		if ttlMinutes > 0 {
+			agentCopy := *ag
+			exp := s.rdScrub.Schedule(ag.ID, time.Duration(ttlMinutes)*time.Minute, func() {
+				scrubCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				if scrubJobID, scrubErr := s.dispatchRustDeskOTPScrub(scrubCtx, &agentCopy, "system:rustdesk-ttl", "ttl_expired"); scrubErr != nil {
+					if s.logger != nil {
+						s.logger.Warn("failed to auto-scrub expired RustDesk OTP", "agent_id", agentCopy.ID, "err", scrubErr)
+					}
+				} else if s.logger != nil {
+					s.logger.Info("auto-scrubbed expired RustDesk OTP", "agent_id", agentCopy.ID, "job_id", scrubJobID)
+				}
+			})
+			if !exp.IsZero() {
+				expiresAt = exp.Format(time.RFC3339)
+			}
+		} else {
+			s.rdScrub.Cancel(ag.ID)
+		}
+	}
+
 	s.store.WriteAudit(r.Context(), ag.OrgID, s.actorFromReq(r), "agent.rustdesk_jit", "agent", ag.ID, map[string]any{
 		"job_id":        jobID,
 		"relay_enabled": rdCfg.Enabled,
 		"relay_host":    rdCfg.Host,
+		"ttl_minutes":   ttlMinutes,
+		"expires_at":    expiresAt,
 	})
 
 	launchURI := rustdesk.BuildDirectLaunchURI(ag.RustDeskID, rdCfg.Host, rdCfg.Key, otp)
-	writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"job_id":        jobID,
 		"ephemeral_otp": otp,
 		"rustdesk_id":   ag.RustDeskID,
@@ -1311,7 +1474,13 @@ Write-Output "RUSTDESK_ID=$peerId"
 		"config_string": rdCfg.ConfigString,
 		"config_uri":    rdCfg.ConfigURI,
 		"cli_command":   rustdesk.BuildCLICommand(ag.RustDeskID, otp),
-	})
+		"ttl_minutes":   ttlMinutes,
+		"auto_scrub":    ttlMinutes > 0,
+	}
+	if expiresAt != "" {
+		resp["expires_at"] = expiresAt
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) actorFromReq(r *http.Request) string {
