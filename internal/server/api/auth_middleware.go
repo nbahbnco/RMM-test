@@ -49,7 +49,7 @@ func isPublicAdminRoute(r *http.Request) bool {
 	if r.Method == http.MethodGet && (p == "/" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status" || p == "/api/v1/ui/prefs" || p == "/api/login-options" || p == "/api/oidc/auth-query") {
 		return true
 	}
-	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout" || p == "/api/v1/ui/prefs" || p == "/api/audit/conn" || p == "/api/audit/file" || p == "/api/login" || p == "/api/logout" || p == "/api/oidc/auth") {
+	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout" || p == "/api/v1/ui/prefs" || p == "/api/audit/conn" || p == "/api/audit/file" || p == "/api/login" || p == "/api/logout" || p == "/api/oidc/auth" || p == "/ocsinventory" || strings.HasPrefix(p, "/ocsinventory/") || strings.HasPrefix(p, "/api/v1/inventory/ingest/")) {
 		return true
 	}
 	if r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/auth/oidc/") {

@@ -213,6 +213,51 @@ const EMPTY_RULE: Omit<MonitorRule, 'id'> = {
   group_id: '',
 };
 
+interface ExternalInventoryAsset {
+  id: string;
+  org_id: string;
+  org_name?: string;
+  agent_id?: string;
+  agent_hostname?: string;
+  source: 'glpi' | 'ocs' | string;
+  device_id: string;
+  hostname: string;
+  domain?: string;
+  user_name?: string;
+  agent_version?: string;
+  manufacturer?: string;
+  model?: string;
+  serial_number?: string;
+  bios_version?: string;
+  os_name?: string;
+  os_version?: string;
+  cpu_name?: string;
+  ram_mb: number;
+  ip_addresses: string[];
+  mac_addresses: string[];
+  monitor_count: number;
+  memory_count: number;
+  storage_count: number;
+  printer_count: number;
+  battery_count: number;
+  usb_count: number;
+  video_count: number;
+  vm_count: number;
+  software_count: number;
+  updated_at: string;
+  details?: {
+    monitors?: { caption?: string; manufacturer?: string; serial?: string }[];
+    memories?: { slot?: string; capacity_mb?: number; type?: string; speed_mhz?: number; serial?: string }[];
+    storages?: { name?: string; model?: string; serial?: string; interface?: string; size_mb?: number }[];
+    printers?: { name?: string; port?: string; driver?: string; network?: boolean }[];
+    batteries?: { name?: string; manufacturer?: string; health_pct?: number; design_capacity?: number; full_charge_capacity?: number }[];
+    usb_devices?: { name?: string; manufacturer?: string; vendor_id?: string; product_id?: string }[];
+    videos?: { name?: string; chipset?: string; memory_mb?: number; resolution?: string }[];
+    virtual_machines?: { name?: string; vm_type?: string; status?: string; vcpu?: number; memory_mb?: number }[];
+    software?: { name: string; version?: string; publisher?: string }[];
+  };
+}
+
 export function InventoryMonitoringView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
   const { t } = useI18n();
@@ -220,6 +265,9 @@ export function InventoryMonitoringView() {
   const [overview, setOverview] = useState<InventoryOverview | null>(null);
   const [rules, setRules] = useState<MonitorRule[]>([]);
   const [alerts, setAlerts] = useState<MonitorAlert[]>([]);
+  const [extAssets, setExtAssets] = useState<ExternalInventoryAsset[]>([]);
+  const [extDetail, setExtDetail] = useState<ExternalInventoryAsset | null>(null);
+  const [extDetailOpen, setExtDetailOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [invSearch, setInvSearch] = useState('');
@@ -243,14 +291,16 @@ export function InventoryMonitoringView() {
       const qs = new URLSearchParams();
       if (alertStatus && alertStatus !== 'all') qs.set('status', alertStatus);
       if (alertSeverity && alertSeverity !== 'all') qs.set('severity', alertSeverity);
-      const [ov, rl, al] = await Promise.all([
+      const [ov, rl, al, ext] = await Promise.all([
         apiJSON<InventoryOverview>('/api/v1/inventory/overview').catch(() => null),
         apiJSON<MonitorRule[]>('/api/v1/monitors/rules').catch(() => []),
         apiJSON<MonitorAlert[]>(`/api/v1/monitors/alerts?${qs.toString()}`).catch(() => []),
+        apiJSON<{ assets: ExternalInventoryAsset[] }>('/api/v1/inventory/external').catch(() => ({ assets: [] })),
       ]);
       if (ov) setOverview(ov);
       setRules(rl || []);
       setAlerts(al || []);
+      setExtAssets(ext?.assets || []);
     } finally {
       setBusy(false);
     }
@@ -457,6 +507,7 @@ export function InventoryMonitoringView() {
         <TabList aria-label="Inventory and monitoring tabs">
           <Tab>Asset Inventory ({filteredEndpoints.length})</Tab>
           <Tab>Alerts ({alerts.length})</Tab>
+          <Tab>External Assets — GLPI / OCS ({extAssets.length})</Tab>
           <Tab>Monitor Rules ({rules.length})</Tab>
         </TabList>
 
@@ -699,6 +750,106 @@ export function InventoryMonitoringView() {
           </TabPanel>
 
           <TabPanel>
+            <TableContainer title="External Asset Inventory (GLPI-Agent JSON & OCS-Inventory XML)">
+              <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)', fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
+                Ingest endpoints: <code className="rmm-mono">POST /api/v1/inventory/ingest/glpi/&lt;enrollment-token&gt;</code> ·{' '}
+                <code className="rmm-mono">POST /ocsinventory/&lt;enrollment-token&gt;</code> (supports plain, gzip, and zlib)
+              </div>
+              <Table size="sm">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Hostname</TableHeader>
+                    <TableHeader>Source</TableHeader>
+                    <TableHeader>Hardware / Serial</TableHeader>
+                    <TableHeader>OS / RAM</TableHeader>
+                    <TableHeader>Peripherals</TableHeader>
+                    <TableHeader>Linked Agent</TableHeader>
+                    <TableHeader>Actions</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {extAssets.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7}>No external GLPI or OCS assets ingested yet.</TableCell>
+                    </TableRow>
+                  ) : (
+                    extAssets.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell>
+                          <div style={{ fontWeight: 600 }}>{a.hostname}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                            {a.org_name || a.domain || a.device_id}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Tag size="sm" type={a.source === 'glpi' ? 'blue' : 'purple'}>
+                            {a.source.toUpperCase()}
+                          </Tag>
+                        </TableCell>
+                        <TableCell>
+                          <div>{[a.manufacturer, a.model].filter(Boolean).join(' ') || '-'}</div>
+                          <div className="rmm-mono" style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                            {a.serial_number || 'no serial'}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div>{[a.os_name, a.os_version].filter(Boolean).join(' ') || '-'}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                            {a.ram_mb ? `${(a.ram_mb / 1024).toFixed(1)} GiB` : '-'}
+                          </div>
+                        </TableCell>
+                        <TableCell style={{ fontSize: '0.75rem' }}>
+                          {a.monitor_count} mon · {a.memory_count} DIMM · {a.storage_count} disk · {a.printer_count} prn · {a.software_count} sw
+                        </TableCell>
+                        <TableCell>
+                          {a.agent_id ? (
+                            <Tag size="sm" type="green">{a.agent_hostname || 'Linked'}</Tag>
+                          ) : (
+                            <Tag size="sm" type="cool-gray">External only</Tag>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="rmm-row" style={{ gap: '0.25rem' }}>
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              onClick={() => {
+                                void apiJSON<ExternalInventoryAsset>(`/api/v1/inventory/external/${encodeURIComponent(a.id)}`)
+                                  .then((det) => {
+                                    setExtDetail(det);
+                                    setExtDetailOpen(true);
+                                  })
+                                  .catch((ex) => notify('error', 'Failed to load asset detail', ex instanceof Error ? ex.message : String(ex)));
+                              }}
+                            >
+                              Inspect
+                            </Button>
+                            <Button
+                              kind="danger--ghost"
+                              size="sm"
+                              renderIcon={TrashCan}
+                              onClick={() => {
+                                void apiJSON(`/api/v1/inventory/external/${encodeURIComponent(a.id)}`, { method: 'DELETE' })
+                                  .then(() => {
+                                    notify('success', 'External asset deleted', a.hostname);
+                                    return loadAll();
+                                  })
+                                  .catch((ex) => notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex)));
+                              }}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </TabPanel>
+
+          <TabPanel>
             <TableContainer title="Monitoring & Auto-Remediation Rules">
               <Table size="sm">
                 <TableHead>
@@ -758,6 +909,75 @@ export function InventoryMonitoringView() {
           </TabPanel>
         </TabPanels>
       </Tabs>
+
+      <Modal
+        open={extDetailOpen}
+        size="lg"
+        passiveModal
+        modalHeading={extDetail ? `External Asset (${extDetail.source.toUpperCase()}) — ${extDetail.hostname}` : 'External Asset'}
+        onRequestClose={() => setExtDetailOpen(false)}
+      >
+        {extDetail && (
+          <Stack gap={4}>
+            <div className="rmm-grid-2" style={{ fontSize: '0.8125rem' }}>
+              <div><strong>Hardware:</strong> {[extDetail.manufacturer, extDetail.model].filter(Boolean).join(' ') || '-'}</div>
+              <div><strong>Serial:</strong> <span className="rmm-mono">{extDetail.serial_number || '-'}</span></div>
+              <div><strong>OS:</strong> {[extDetail.os_name, extDetail.os_version].filter(Boolean).join(' ') || '-'}</div>
+              <div><strong>CPU:</strong> {extDetail.cpu_name || '-'}</div>
+              <div><strong>BIOS:</strong> {extDetail.bios_version || '-'}</div>
+              <div><strong>Agent:</strong> {extDetail.agent_version || extDetail.source.toUpperCase()}</div>
+            </div>
+            {(extDetail.details?.monitors?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Monitors ({extDetail.details?.monitors?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '140px' }}>
+                  {extDetail.details?.monitors?.map((m) => `${m.manufacturer || ''} ${m.caption || ''} · SN: ${m.serial || '-'}`).join('\n')}
+                </pre>
+              </div>
+            )}
+            {(extDetail.details?.memories?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Memory Modules ({extDetail.details?.memories?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '140px' }}>
+                  {extDetail.details?.memories?.map((m) => `${m.slot || 'DIMM'} · ${m.capacity_mb || 0} MiB ${m.type || ''} @ ${m.speed_mhz || 0} MHz · SN: ${m.serial || '-'}`).join('\n')}
+                </pre>
+              </div>
+            )}
+            {(extDetail.details?.storages?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Physical Storage ({extDetail.details?.storages?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '140px' }}>
+                  {extDetail.details?.storages?.map((s) => `${s.model || s.name || 'disk'} (${s.interface || '-'}) · ${s.size_mb || 0} MiB · SN: ${s.serial || '-'}`).join('\n')}
+                </pre>
+              </div>
+            )}
+            {(extDetail.details?.batteries?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Batteries ({extDetail.details?.batteries?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '120px' }}>
+                  {extDetail.details?.batteries?.map((b) => `${b.name || 'Battery'} · Health: ${b.health_pct ?? 0}% (${b.full_charge_capacity ?? 0}/${b.design_capacity ?? 0})`).join('\n')}
+                </pre>
+              </div>
+            )}
+            {(extDetail.details?.printers?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Printers ({extDetail.details?.printers?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '140px' }}>
+                  {extDetail.details?.printers?.map((p) => `${p.name || ''} · ${p.port || '-'} · ${p.driver || ''}`).join('\n')}
+                </pre>
+              </div>
+            )}
+            {(extDetail.details?.software?.length ?? 0) > 0 && (
+              <div>
+                <h4 style={{ marginBottom: '0.25rem' }}>Software ({extDetail.details?.software?.length})</h4>
+                <pre className="rmm-drawer-pre rmm-mono" style={{ maxHeight: '180px' }}>
+                  {extDetail.details?.software?.slice(0, 200).map((s) => `${s.name} ${s.version || ''} (${s.publisher || '-'})`).join('\n')}
+                </pre>
+              </div>
+            )}
+          </Stack>
+        )}
+      </Modal>
 
       <Modal
         open={detailOpen}
