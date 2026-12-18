@@ -66,12 +66,23 @@ echo "[2/4] Applying RMMRustDesk sidecar isolation patch..."
 python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 
 verify_vcpkg_headers() {
-  # Fail fast (with diagnostics) if vcpkg exited 0 but did not actually place
-  # the codec headers where the Rust build scripts look.
-  # VCPKG_ROOT may contain Windows backslashes, which bash test/ls cannot
-  # parse; normalize to a POSIX path via cygpath when available.
+  # Modern vcpkg (2026-11+) stages built ports under packages/<port>_<triplet>/
+  # but may not materialize the classic installed/<triplet>/ tree that Rust
+  # build scripts (scrap, magnum-opus, ...) look up via VCPKG_ROOT. Assemble
+  # it from packages/ when missing; vcpkg's per-port fixups already ran during
+  # packaging, so the copy is faithful.
   local root="$VCPKG_POSIX"
-  local inc="$root/installed/${VCPKG_TRIPLET}/include"
+  local inst="$root/installed/${VCPKG_TRIPLET}"
+  if [ ! -d "$inst" ] && [ -d "$root/packages" ]; then
+    echo "[deps] installed/${VCPKG_TRIPLET} absent; assembling from packages/"
+    local pkgdir
+    for pkgdir in "$root"/packages/*_"${VCPKG_TRIPLET}"; do
+      [ -d "$pkgdir" ] || continue
+      mkdir -p "$inst"
+      cp -a "$pkgdir"/. "$inst"/
+    done
+  fi
+  local inc="$inst/include"
   echo "[deps] triplet=${VCPKG_TRIPLET} header dir=${inc}"
   for h in opus/opus_multistream.h vpx/vp8.h aom/aom_encoder.h; do
     if [ ! -f "${inc}/${h}" ]; then
