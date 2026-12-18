@@ -14,10 +14,10 @@ if [[ "${RUSTDESK_VERSION}" == "1.5.3" ]]; then
 fi
 RUSTDESK_URL="https://github.com/rustdesk/rustdesk/releases/download/${RUSTDESK_VERSION}/rustdesk-${RUSTDESK_VERSION}-x86_64.msi"
 
-echo "[1/5] Building IBM Carbon React web console..."
+echo "[1/6] Building IBM Carbon React web console..."
 npm --prefix "${ROOT_DIR}/web" run build
 
-echo "[2/5] Staging bundled RustDesk Windows MSI..."
+echo "[2/6] Staging bundled RustDesk Windows MSI..."
 if [[ -s "${ASSETS_DIR}/rmm-rustdesk-windows-amd64.msi" ]]; then
   echo "  Using staged isolated sidecar fork: ${ASSETS_DIR}/rmm-rustdesk-windows-amd64.msi"
 elif [[ -s "${ASSETS_DIR}/rustdesk-windows-amd64.msi" ]]; then
@@ -34,19 +34,25 @@ else
   echo "  Skipping RustDesk MSI bundling (BUNDLE_RUSTDESK=${BUNDLE_RUSTDESK})"
 fi
 
-echo "[3/5] Building Windows amd64 agent binary..."
+echo "[3/6] Building Windows amd64 agent binary..."
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
   go build -trimpath -ldflags="-s -w" \
   -o "${ASSETS_DIR}/rmm-agent-windows-amd64.exe" \
   "${ROOT_DIR}/cmd/rmm-agent"
 
-echo "[4/5] Building Linux amd64 agent binary..."
+echo "[4/6] Building Windows arm64 agent binary..."
+GOOS=windows GOARCH=arm64 CGO_ENABLED=0 \
+  go build -trimpath -ldflags="-s -w" \
+  -o "${ASSETS_DIR}/rmm-agent-windows-arm64.exe" \
+  "${ROOT_DIR}/cmd/rmm-agent"
+
+echo "[5/6] Building Linux amd64 agent binary..."
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
   go build -trimpath -ldflags="-s -w" \
   -o "${ASSETS_DIR}/rmm-agent-linux-amd64" \
   "${ROOT_DIR}/cmd/rmm-agent"
 
-echo "[5/5] Building rmm-server with embedded web console, RustDesk MSI, and matching agent binaries..."
+echo "[6/6] Building rmm-server with embedded web console, RustDesk MSI, and matching agent binaries..."
 CGO_ENABLED=0 \
   go build -trimpath -ldflags="-s -w" \
   -o "${OUT_DIR}/rmm-server" \

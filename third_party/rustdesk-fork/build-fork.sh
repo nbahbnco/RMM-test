@@ -6,14 +6,32 @@
 #   - git, python3, cargo/rustup, flutter, vcpkg (VCPKG_ROOT set), WiX Toolset
 #   <env> RUSTDESK_TAG        upstream rustdesk tag to fork (default 1.5.3)
 #         RUSTDESK_HWCODEC    1 = build with --hwcodec --vram (default),
-#                             0 = software codecs only (skips vcpkg install)
+#                             0 = software codecs only (skips FFmpeg/mfx)
+#         RUSTDESK_ARCH       x64 (default) | aarch64 (experimental cross-build;
+#                             software codecs only, FFmpeg is ARM-excluded
+#                             upstream)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 RUSTDESK_TAG="${RUSTDESK_TAG:-1.5.3}"
-WORK_DIR="${WORK_DIR:-${REPO_ROOT}/.cache/rustdesk-fork-${RUSTDESK_TAG}}"
-OUT_MSI="${REPO_ROOT}/internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi"
+RUSTDESK_ARCH="${RUSTDESK_ARCH:-x64}"
+WORK_DIR="${WORK_DIR:-${REPO_ROOT}/.cache/rustdesk-fork-${RUSTDESK_TAG}-${RUSTDESK_ARCH}}"
+
+case "${RUSTDESK_ARCH}" in
+  x64)
+    VCPKG_TRIPLET=x64-windows-static
+    OUT_MSI="${REPO_ROOT}/internal/server/agentbin/assets/rmm-rustdesk-windows-amd64.msi"
+    ;;
+  aarch64)
+    VCPKG_TRIPLET=arm64-windows
+    OUT_MSI="${REPO_ROOT}/internal/server/agentbin/assets/rmm-rustdesk-windows-arm64.msi"
+    ;;
+  *)
+    echo "error: unsupported RUSTDESK_ARCH '${RUSTDESK_ARCH}' (x64 | aarch64)" >&2
+    exit 1
+    ;;
+esac
 
 for tool in git python3 cargo flutter; do
   if ! command -v "${tool}" >/dev/null 2>&1; then
@@ -34,12 +52,16 @@ fi
 echo "[2/4] Applying RMMRustDesk sidecar isolation patch..."
 python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 
-echo "[3/4] Building Windows release binary and MSI..."
+echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
 (
   cd "${WORK_DIR}"
+  if [ "${RUSTDESK_ARCH}" = "aarch64" ]; then
+    rustup target add aarch64-pc-windows-msvc
+    export CARGO_BUILD_TARGET=aarch64-pc-windows-msvc
+  fi
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
     # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
-    VCPKG_DEFAULT_TRIPLET=x64-windows-static vcpkg install
+    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
     python3 build.py --flutter --hwcodec --vram
   else
     # RUSTDESK_HWCODEC=0 (test releases): software codecs only. FFmpeg/mfx
@@ -54,7 +76,7 @@ m["dependencies"] = [d for d in m["dependencies"] if d.get("name") not in ("ffmp
 with open("vcpkg.json", "w") as f:
     json.dump(m, f, indent=2)
 '
-    VCPKG_DEFAULT_TRIPLET=x64-windows-static vcpkg install
+    VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
     python3 build.py --flutter
   fi
 )

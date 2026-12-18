@@ -1,6 +1,6 @@
-.PHONY: build build-web build-server build-agent-windows build-agent-linux build-msi test audit sbom ci-local ci-local-full up down logs
+.PHONY: build build-web build-server build-agent-windows build-agent-windows-arm64 build-agent-linux build-msi test audit sbom ci-local ci-local-full up down logs
 
-build: build-server build-agent-linux build-agent-windows
+build: build-server build-agent-linux build-agent-windows build-agent-windows-arm64
 
 build-web:
 	npm --prefix web run build
@@ -13,6 +13,9 @@ build-agent-linux:
 
 build-agent-windows:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o bin/rmm-agent.exe ./cmd/rmm-agent
+
+build-agent-windows-arm64:
+	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -o bin/rmm-agent-windows-arm64.exe ./cmd/rmm-agent
 
 build-msi:
 	./scripts/build-msi.sh

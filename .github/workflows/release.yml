@@ -178,6 +178,59 @@ jobs:
             rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
           if-no-files-found: error
 
+  rustdesk-sidecar-arm64:
+    name: RustDesk sidecar MSI (Windows ARM64, experimental)
+    needs: [rustdesk-sidecar]
+    # Experimental aarch64 cross-build: software codecs only (upstream's
+    # manifest excludes FFmpeg on ARM) and it never blocks the release.
+    continue-on-error: true
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      VCPKG_ROOT: C:\vcpkg
+      RUSTDESK_ARCH: aarch64
+      RUSTDESK_HWCODEC: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\downloads
+            C:\vcpkg\installed
+          key: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-arm64-hw0-v1
+          restore-keys: vcpkg-${{ runner.os }}-${{ env.RUSTDESK_TAG }}-arm64-
+
+      - name: Install Windows build tools (WiX, nasm)
+        run: choco install -y --no-progress wixtoolset nasm
+        shell: pwsh
+
+      - name: Ensure python3 shim
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/shim"
+            printf '#!/usr/bin/env bash\nexec python "$@"\n' > "$RUNNER_TEMP/shim/python3"
+            chmod +x "$RUNNER_TEMP/shim/python3"
+            echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Build RMMRustDesk sidecar MSI (aarch64)
+        run: ./third_party/rustdesk-fork/build-fork.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustdesk-sidecar-arm64
+          path: internal/server/agentbin/assets/rmm-rustdesk-windows-arm64.msi
+          if-no-files-found: error
+
   build:
     name: Build rmm-server + image
     needs: [test, rustdesk-sidecar]
@@ -246,6 +299,7 @@ jobs:
           mkdir -p dist
           cp bin/rmm-server                          dist/rmm-server-linux-amd64
           cp internal/server/agentbin/assets/rmm-agent-windows-amd64.exe dist/
+          cp internal/server/agentbin/assets/rmm-agent-windows-arm64.exe dist/
           cp internal/server/agentbin/assets/rmm-agent-linux-amd64      dist/
           ls -l dist
 
@@ -296,16 +350,28 @@ jobs:
           name: rustdesk-sidecar
           path: release/
 
+      - name: Download RustDesk ARM64 sidecar (optional)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: rustdesk-sidecar-arm64
+          path: release/
+
       - name: Generate checksums
         working-directory: release
         run: |
           sha256sum \
             rmm-server-linux-amd64 \
             rmm-agent-windows-amd64.exe \
+            rmm-agent-windows-arm64.exe \
             rmm-agent-linux-amd64 \
             rmm-rustdesk-windows-amd64.msi \
             "rustdesk-fork-src-${RUSTDESK_TAG}-rmm.tar.gz" \
             > checksums.txt
+          # Experimental ARM64 MSI: include when the cross-build produced one.
+          if [ -f rmm-rustdesk-windows-arm64.msi ]; then
+            sha256sum rmm-rustdesk-windows-arm64.msi >> checksums.txt
+          fi
           cat checksums.txt
 
       - name: Create release
@@ -316,7 +382,15 @@ jobs:
           files: |
             release/rmm-server-linux-amd64
             release/rmm-agent-windows-amd64.exe
+            release/rmm-agent-windows-arm64.exe
             release/rmm-agent-linux-amd64
             release/rmm-rustdesk-windows-amd64.msi
             release/rustdesk-fork-src-${{ env.RUSTDESK_TAG }}-rmm.tar.gz
             release/checksums.txt
+
+      - name: Attach ARM64 sidecar MSI (if built)
+        if: hashFiles('release/rmm-rustdesk-windows-arm64.msi') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.release_tag }}
+          files: release/rmm-rustdesk-windows-arm64.msi
