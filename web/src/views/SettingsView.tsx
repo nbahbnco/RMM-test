@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   InlineNotification,
+  Select,
+  SelectItem,
   Stack,
   Table,
   TableBody,
@@ -18,6 +20,7 @@ import { Copy, Download, Launch, Light, Moon } from '@carbon/icons-react';
 import { apiJSON, formatBytes } from '../api/client';
 import type { RustDeskRelayConfig } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
 
 export function SettingsView() {
   const {
@@ -34,6 +37,7 @@ export function SettingsView() {
   const activeToken = tokens.find((t) => !t.revoked) || tokens[0];
   const releases = builtinAgentMeta?.releases ?? [];
   const [rdConfig, setRdConfig] = useState<RustDeskRelayConfig | null>(null);
+  const { locale, enabledLocales, setLocale, t } = useI18n();
 
   useEffect(() => {
     void apiJSON<RustDeskRelayConfig>('/api/v1/rustdesk/config')
@@ -45,10 +49,8 @@ export function SettingsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Console &amp; Server Settings</h1>
-          <p className="rmm-page-subtitle">
-            IBM Carbon v11 appearance, authentication summary, PKI enrollment, and embedded agent binaries
-          </p>
+          <h1 className="rmm-page-title">{t('settings.title')}</h1>
+          <p className="rmm-page-subtitle">{t('settings.subtitle')}</p>
         </div>
       </div>
 
@@ -57,7 +59,7 @@ export function SettingsView() {
           <Stack gap={4}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                Console Appearance
+                {t('settings.appearance.title')}
               </h2>
               <Tag size="sm" type="blue">
                 IBM Carbon v11
@@ -70,23 +72,40 @@ export function SettingsView() {
                 renderIcon={Light}
                 onClick={() => setMode('light')}
               >
-                Gray 10 (Light)
+                {t('settings.appearance.light')}
               </Button>
               <Button
                 kind={mode === 'dark' ? 'primary' : 'secondary'}
                 renderIcon={Moon}
                 onClick={() => setMode('dark')}
               >
-                Gray 100 (Dark)
+                {t('settings.appearance.dark')}
               </Button>
             </div>
+
+            <Select
+              id="settings-locale-select"
+              labelText={t('settings.appearance.language_label')}
+              helperText={t('settings.appearance.language_helper')}
+              value={locale}
+              onChange={(e) => {
+                const next = e.target.value as LocaleCode;
+                void setLocale(next).then(() => {
+                  notify('success', t('app.language_switched', { label: LOCALE_LABELS[next] }));
+                });
+              }}
+            >
+              {enabledLocales.map((loc) => (
+                <SelectItem key={loc} value={loc} text={`${LOCALE_LABELS[loc]} (${loc})`} />
+              ))}
+            </Select>
 
             <InlineNotification
               kind="info"
               lowContrast
               hideCloseButton
-              title="IBM Carbon Design System (@carbon/react)"
-              subtitle="Powered by official Carbon v11 components, self-hosted IBM Plex fonts, and @xterm/xterm ConPTY."
+              title={t('settings.appearance.carbon_title')}
+              subtitle={t('settings.appearance.carbon_subtitle')}
             />
           </Stack>
         </Tile>
@@ -95,26 +114,33 @@ export function SettingsView() {
           <Stack gap={4}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                Authentication &amp; Governance
+                {t('settings.auth.title')}
               </h2>
               <Button kind="ghost" size="sm" onClick={() => setActiveView('auth')}>
-                Open OIDC &amp; Auth
+                {t('settings.auth.open_btn')}
               </Button>
             </div>
 
             <div>
               <Tag size="sm" type={authStatus?.enforce_auth ? 'green' : 'warm-gray'}>
-                {authStatus?.enforce_auth ? 'Strict RBAC Enforced' : 'Open Mode'}
+                {authStatus?.enforce_auth
+                  ? t('settings.auth.strict_rbac')
+                  : t('settings.auth.open_mode')}
               </Tag>{' '}
               <Tag size="sm" type="blue">
-                {authStatus?.enabled_providers?.length ?? 0} OIDC Provider(s)
+                {t('settings.auth.providers_count', {
+                  count: authStatus?.enabled_providers?.length ?? 0,
+                })}
               </Tag>
             </div>
 
             <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
               {authStatus?.authenticated && authStatus.user
-                ? `Signed in as ${authStatus.user.email} (${authStatus.user.role})`
-                : 'Not currently signed in.'}
+                ? t('settings.auth.signed_in_as', {
+                    email: authStatus.user.email,
+                    role: authStatus.user.role,
+                  })
+                : t('settings.auth.not_signed_in')}
             </div>
           </Stack>
         </Tile>
@@ -125,10 +151,10 @@ export function SettingsView() {
           <Stack gap={4}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                Server PKI &amp; Enrollment
+                {t('settings.pki.title')}
               </h2>
               <Button kind="ghost" size="sm" onClick={() => setActiveView('orgs')}>
-                Manage Tokens
+                {t('settings.pki.manage_tokens')}
               </Button>
             </div>
 
@@ -136,9 +162,9 @@ export function SettingsView() {
               <div style={{ flex: 1 }}>
                 <TextInput
                   id="settings-default-token"
-                  labelText="Default Active Enrollment Token"
+                  labelText={t('settings.pki.default_token')}
                   readOnly
-                  value={activeToken?.token || 'No active enrollment token'}
+                  value={activeToken?.token || t('settings.pki.no_token')}
                   className="rmm-mono"
                 />
               </div>
@@ -150,11 +176,11 @@ export function SettingsView() {
                 onClick={() => {
                   if (activeToken) {
                     void navigator.clipboard.writeText(activeToken.token);
-                    notify('success', 'Enrollment token copied');
+                    notify('success', t('app.token_copied'));
                   }
                 }}
               >
-                Copy
+                {t('common.copy')}
               </Button>
             </div>
 

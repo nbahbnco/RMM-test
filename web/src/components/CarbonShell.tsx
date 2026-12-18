@@ -37,6 +37,7 @@ import {
 } from '@carbon/icons-react';
 import type { ViewId } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
 import { AuthModal } from './AuthModal';
 import { LiveOutputDrawer } from './LiveOutputDrawer';
 
@@ -79,63 +80,73 @@ export function CarbonShell({
     clearToast,
   } = useConsole();
 
+  const { locale, enabledLocales, setLocale, t } = useI18n();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const onlineCount = agents.filter((a) => a.online).length;
   const activeToken = tokens.find((t) => !t.revoked) || tokens[0];
+  const nextLocale: LocaleCode =
+    enabledLocales.length > 1
+      ? enabledLocales[(enabledLocales.indexOf(locale) + 1) % enabledLocales.length]
+      : locale;
 
-  const navGroups: { title: string; items: NavEntry[] }[] = [
+  const navGroups: { key: string; title: string; items: NavEntry[] }[] = [
     {
-      title: 'Fleet & Tenancy',
+      key: 'fleet',
+      title: t('nav.group.fleet'),
       items: [
         {
           id: 'endpoints',
-          label: 'Endpoints & Fleet',
+          label: t('nav.endpoints'),
           icon: Laptop,
           badge: `${onlineCount}/${agents.length}`,
           badgeTone: onlineCount > 0 ? 'online' : undefined,
         },
-        { id: 'orgs', label: 'Organizations & Groups', icon: Enterprise, badge: orgs.length },
+        { id: 'orgs', label: t('nav.orgs'), icon: Enterprise, badge: orgs.length },
       ],
     },
     {
-      title: 'Automation & Policies',
+      key: 'automation',
+      title: t('nav.group.automation'),
       items: [
-        { id: 'scripts', label: 'Remote Scripting', icon: Code },
-        { id: 'apps', label: 'Software & Deployments', icon: Application },
-        { id: 'studio', label: 'YAML Template Studio', icon: Document },
-        { id: 'admx', label: 'ADMX Templates', icon: SettingsAdjust },
-        { id: 'registry', label: 'Registry Editor', icon: SettingsAdjust },
+        { id: 'scripts', label: t('nav.scripts'), icon: Code },
+        { id: 'apps', label: t('nav.apps'), icon: Application },
+        { id: 'studio', label: t('nav.studio'), icon: Document },
+        { id: 'admx', label: t('nav.admx'), icon: SettingsAdjust },
+        { id: 'registry', label: t('nav.registry'), icon: SettingsAdjust },
       ],
     },
     {
-      title: 'Security & Compliance',
+      key: 'security',
+      title: t('nav.group.security'),
       items: [
-        { id: 'baselines', label: 'Security Baselines', icon: Security },
-        { id: 'updates', label: 'Windows Updates', icon: UpdateNow },
-        { id: 'jitad', label: 'Active Directory & JIT', icon: UserMultiple },
-        { id: 'secad', label: 'Endpoint Security & AD', icon: Security },
+        { id: 'baselines', label: t('nav.baselines'), icon: Security },
+        { id: 'updates', label: t('nav.updates'), icon: UpdateNow },
+        { id: 'jitad', label: t('nav.jitad'), icon: UserMultiple },
+        { id: 'secad', label: t('nav.secad'), icon: Security },
       ],
     },
     {
-      title: 'Remote Support & Observability',
+      key: 'support',
+      title: t('nav.group.support'),
       items: [
         {
           id: 'live',
-          label: 'Live Troubleshooting',
+          label: t('nav.live'),
           icon: Terminal,
           badge: onlineCount,
           badgeTone: onlineCount > 0 ? 'accent' : undefined,
         },
-        { id: 'monitor', label: 'Inventory & Monitoring', icon: ChartColumn },
-        { id: 'jobs', label: 'Jobs & Activity', icon: Activity, badge: jobs.length },
+        { id: 'monitor', label: t('nav.monitor'), icon: ChartColumn },
+        { id: 'jobs', label: t('nav.jobs'), icon: Activity, badge: jobs.length },
       ],
     },
     {
-      title: 'Configuration',
+      key: 'config',
+      title: t('nav.group.config'),
       items: [
-        { id: 'auth', label: 'OIDC & Authentication', icon: Locked },
-        { id: 'settings', label: 'Console & Server Settings', icon: Settings },
+        { id: 'auth', label: t('nav.auth'), icon: Locked },
+        { id: 'settings', label: t('nav.settings'), icon: Settings },
       ],
     },
   ];
@@ -144,18 +155,24 @@ export function CarbonShell({
     if (!activeToken?.token) return;
     try {
       await navigator.clipboard.writeText(activeToken.token);
-      notify('success', 'Enrollment token copied', activeToken.label || activeToken.token);
+      notify('success', t('app.token_copied'), activeToken.label || activeToken.token);
     } catch {
-      notify('info', 'Enrollment token', activeToken.token);
+      notify('info', t('app.token_label'), activeToken.token);
     }
+  };
+
+  const handleCycleLocale = async () => {
+    if (nextLocale === locale) return;
+    await setLocale(nextLocale);
+    notify('info', t('app.language_switched', { label: LOCALE_LABELS[nextLocale] }));
   };
 
   return (
     <Theme theme={carbonTheme}>
       <Theme theme="g100">
-        <Header aria-label="RMM Console">
+        <Header aria-label={t('app.aria.header')}>
           <HeaderMenuButton
-            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+            aria-label={mobileNavOpen ? t('app.aria.close_nav') : t('app.aria.open_nav')}
             onClick={() => setMobileNavOpen((prev) => !prev)}
             isActive={mobileNavOpen}
           />
@@ -167,20 +184,20 @@ export function CarbonShell({
               setActiveView('endpoints');
             }}
           >
-            Console
+            {t('app.name')}
           </HeaderName>
 
           <HeaderGlobalBar>
             {selectedAgentIds.length > 0 && (
               <div className="rmm-header-pill rmm-header-pill--active">
-                <span>{selectedAgentIds.length} selected</span>
+                <span>{t('app.selected_count', { count: selectedAgentIds.length })}</span>
                 <button
                   type="button"
                   className="rmm-header-pill-btn"
                   style={{ height: 'auto', padding: '0 0.35rem', textDecoration: 'underline' }}
                   onClick={clearSelectedAgents}
                 >
-                  Clear
+                  {t('app.clear')}
                 </button>
               </div>
             )}
@@ -190,7 +207,7 @@ export function CarbonShell({
                 type="button"
                 className="rmm-header-pill rmm-header-pill-btn rmm-mono"
                 onClick={() => void handleCopyToken()}
-                title={`Copy enrollment token: ${activeToken.token}`}
+                title={t('app.copy_token_title', { token: activeToken.token })}
               >
                 <Copy size={14} />
                 <span>{activeToken.token.slice(0, 14)}…</span>
@@ -210,13 +227,26 @@ export function CarbonShell({
                 onClick={() => setAuthModalOpen(true)}
               >
                 <Locked size={14} />
-                <span>{authStatus?.enforce_auth ? 'Sign In' : 'Open Mode · Sign In'}</span>
+                <span>{authStatus?.enforce_auth ? t('app.sign_in') : t('app.open_mode_sign_in')}</span>
+              </button>
+            )}
+
+            {enabledLocales.length > 1 && (
+              <button
+                type="button"
+                data-testid="locale-switcher"
+                className="rmm-header-pill rmm-header-pill-btn rmm-mono"
+                onClick={() => void handleCycleLocale()}
+                aria-label={t('app.switch_language', { locale: nextLocale.toUpperCase() })}
+                title={t('app.switch_language', { locale: LOCALE_LABELS[nextLocale] })}
+              >
+                <span>{locale.toUpperCase()}</span>
               </button>
             )}
 
             {authStatus?.authenticated && (
               <HeaderGlobalAction
-                aria-label="Sign out"
+                aria-label={t('app.sign_out')}
                 tooltipAlignment="end"
                 onClick={() => void logout()}
               >
@@ -225,7 +255,7 @@ export function CarbonShell({
             )}
 
             <HeaderGlobalAction
-              aria-label={mode === 'dark' ? 'Switch to Carbon g10 Light' : 'Switch to Carbon g100 Dark'}
+              aria-label={mode === 'dark' ? t('app.theme_to_light') : t('app.theme_to_dark')}
               tooltipAlignment="end"
               onClick={toggleMode}
             >
@@ -233,7 +263,7 @@ export function CarbonShell({
             </HeaderGlobalAction>
 
             <HeaderGlobalAction
-              aria-label="Toggle Live Output Drawer"
+              aria-label={t('app.toggle_drawer')}
               tooltipAlignment="end"
               isActive={drawerOpen}
               onClick={() => setDrawerOpen(!drawerOpen)}
@@ -242,7 +272,7 @@ export function CarbonShell({
             </HeaderGlobalAction>
 
             <HeaderGlobalAction
-              aria-label="Refresh console data"
+              aria-label={t('app.refresh')}
               tooltipAlignment="end"
               onClick={() => void refreshAll()}
             >
@@ -251,14 +281,14 @@ export function CarbonShell({
           </HeaderGlobalBar>
 
           <SideNav
-            aria-label="Side navigation"
+            aria-label={t('app.aria.sidenav')}
             expanded={mobileNavOpen}
             isPersistent
             onOverlayClick={() => setMobileNavOpen(false)}
           >
             <SideNavItems>
               {navGroups.map((group, gi) => (
-                <React.Fragment key={group.title}>
+                <React.Fragment key={group.key}>
                   {gi > 0 && <SideNavDivider />}
                   <div className="rmm-nav-section">{group.title}</div>
                   {group.items.map((item) => {

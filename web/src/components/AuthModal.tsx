@@ -13,9 +13,11 @@ import {
 import { Login } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 export function AuthModal() {
   const { authModalOpen, setAuthModalOpen, authStatus, refreshAll, notify } = useConsole();
+  const { t } = useI18n();
   const [email, setEmail] = useState('admin@rmm.local');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -29,7 +31,7 @@ export function AuthModal() {
     if (e) e.preventDefault();
     setErr('');
     if (!email.trim() || !password) {
-      setErr('Email and password are required.');
+      setErr(t('auth.modal.required_fields'));
       return;
     }
     setSubmitting(true);
@@ -40,10 +42,10 @@ export function AuthModal() {
       });
       setPassword('');
       setAuthModalOpen(false);
-      notify('success', 'Signed in', `Authenticated as ${email.trim()}`);
+      notify('success', t('auth.modal.signed_in'), t('auth.modal.authenticated_as', { email: email.trim() }));
       await refreshAll();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Login failed');
+      setErr(ex instanceof Error ? ex.message : t('auth.modal.login_failed'));
     } finally {
       setSubmitting(false);
     }
@@ -59,8 +61,8 @@ export function AuthModal() {
       size="sm"
     >
       <ModalHeader
-        label="RMM Console Authentication"
-        title="Sign in to RMM Console"
+        label={t('auth.modal.label')}
+        title={t('auth.modal.title')}
         closeModal={required ? undefined : () => setAuthModalOpen(false)}
       />
       <ModalBody>
@@ -68,7 +70,7 @@ export function AuthModal() {
           {err && (
             <InlineNotification
               kind="error"
-              title="Authentication failed"
+              title={t('auth.modal.failed')}
               subtitle={err}
               lowContrast
               hideCloseButton
@@ -78,7 +80,7 @@ export function AuthModal() {
           {providers.length > 0 && (
             <Stack gap={3}>
               <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                Single Sign-On (OIDC)
+                {t('auth.modal.oidc_heading')}
               </div>
               {providers.map((p) => (
                 <Button
@@ -89,7 +91,7 @@ export function AuthModal() {
                     window.location.href = `/api/v1/auth/oidc/${encodeURIComponent(p.slug)}/login`;
                   }}
                 >
-                  Continue with {p.name}
+                  {t('auth.modal.continue_with', { provider: p.name })}
                 </Button>
               ))}
             </Stack>
@@ -100,14 +102,14 @@ export function AuthModal() {
               <Stack gap={4}>
                 <TextInput
                   id="auth-email"
-                  labelText="Operator Email"
+                  labelText={t('auth.modal.email')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="username"
                 />
                 <PasswordInput
                   id="auth-password"
-                  labelText="Password"
+                  labelText={t('auth.modal.password')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
@@ -121,11 +123,11 @@ export function AuthModal() {
         <ModalFooter>
           {!required && (
             <Button kind="secondary" onClick={() => setAuthModalOpen(false)}>
-              Cancel
+              {t('auth.modal.cancel')}
             </Button>
           )}
           <Button kind="primary" disabled={submitting} onClick={() => void handleSubmit()}>
-            {submitting ? 'Signing in…' : 'Sign In'}
+            {submitting ? t('auth.modal.signing_in') : t('auth.modal.submit')}
           </Button>
         </ModalFooter>
       )}

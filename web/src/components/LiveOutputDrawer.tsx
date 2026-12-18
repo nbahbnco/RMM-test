@@ -1,6 +1,7 @@
 import { Button, Tag } from '@carbon/react';
 import { ChevronDown, ChevronUp, Terminal, TrashCan } from '@carbon/icons-react';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 export function statusTagType(
   status: string,
@@ -30,17 +31,18 @@ export function statusTagType(
 export function LiveOutputDrawer() {
   const { drawerOpen, setDrawerOpen, drawerJob, drawerOutput, drawerStreaming, clearDrawer } =
     useConsole();
+  const { t, tStatus } = useI18n();
 
   return (
-    <div className="rmm-drawer" role="region" aria-label="Live Job Output Drawer">
+    <div className="rmm-drawer" role="region" aria-label={t('drawer.aria')}>
       <div className="rmm-drawer-bar" onClick={() => setDrawerOpen(!drawerOpen)}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', minWidth: 0 }}>
           <Terminal size={16} />
-          <strong style={{ fontSize: '0.8125rem' }}>Live Job Output</strong>
+          <strong style={{ fontSize: '0.8125rem' }}>{t('drawer.title')}</strong>
           {drawerJob ? (
             <>
               <Tag size="sm" type={statusTagType(drawerJob.status)}>
-                {drawerStreaming ? 'streaming' : drawerJob.status}
+                {drawerStreaming ? tStatus('streaming') : tStatus(drawerJob.status)}
               </Tag>
               <span
                 className="rmm-mono"
@@ -54,13 +56,13 @@ export function LiveOutputDrawer() {
               >
                 {drawerJob.agent_hostname || drawerJob.agent_id.slice(0, 8)} ·{' '}
                 {drawerJob.summary || drawerJob.kind}
-                {drawerJob.exit_code !== undefined ? ` · exit ${drawerJob.exit_code}` : ''}
+                {drawerJob.exit_code !== undefined
+                  ? ` · ${t('drawer.exit_code', { code: drawerJob.exit_code })}`
+                  : ''}
               </span>
             </>
           ) : (
-            <span style={{ fontSize: '0.75rem', color: '#8d8d8d' }}>
-              Select a job or run a script to stream real-time output
-            </span>
+            <span style={{ fontSize: '0.75rem', color: '#8d8d8d' }}>{t('drawer.empty_hint')}</span>
           )}
         </div>
         <div
@@ -73,7 +75,7 @@ export function LiveOutputDrawer() {
               size="sm"
               hasIconOnly
               renderIcon={TrashCan}
-              iconDescription="Clear output"
+              iconDescription={t('drawer.clear')}
               onClick={clearDrawer}
             />
           )}
@@ -82,7 +84,7 @@ export function LiveOutputDrawer() {
             size="sm"
             hasIconOnly
             renderIcon={drawerOpen ? ChevronDown : ChevronUp}
-            iconDescription={drawerOpen ? 'Collapse drawer' : 'Expand drawer'}
+            iconDescription={drawerOpen ? t('drawer.collapse') : t('drawer.expand')}
             onClick={() => setDrawerOpen(!drawerOpen)}
           />
         </div>
@@ -91,7 +93,7 @@ export function LiveOutputDrawer() {
       {drawerOpen && (
         <div className="rmm-drawer-body">
           <pre className="rmm-drawer-pre rmm-mono">
-            {drawerOutput || (drawerStreaming ? 'Waiting for endpoint output…' : 'No job selected.')}
+            {drawerOutput || (drawerStreaming ? t('drawer.waiting') : t('drawer.no_job'))}
           </pre>
         </div>
       )}

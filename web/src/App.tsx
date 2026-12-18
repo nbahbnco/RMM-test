@@ -1,5 +1,6 @@
 import { CarbonShell } from './components/CarbonShell';
 import { ConsoleProvider, useConsole } from './context/ConsoleContext';
+import { I18nProvider } from './i18n';
 import { AdmxTemplatesView } from './views/AdmxTemplatesView';
 import { AuthGovernanceView } from './views/AuthGovernanceView';
 import { EndpointSecurityAdView } from './views/EndpointSecurityAdView';
@@ -44,8 +45,10 @@ function ConsoleRouter() {
 
 export function App() {
   return (
-    <ConsoleProvider>
-      <ConsoleRouter />
-    </ConsoleProvider>
+    <I18nProvider>
+      <ConsoleProvider>
+        <ConsoleRouter />
+      </ConsoleProvider>
+    </I18nProvider>
   );
 }
