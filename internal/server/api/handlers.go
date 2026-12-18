@@ -235,15 +235,6 @@ func (s *Server) AdminMux() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/inventory/overview", s.handleInventoryOverview)
 	mux.HandleFunc("POST /api/v1/inventory/scan", s.handleScanInventory)
-	mux.HandleFunc("POST /api/v1/inventory/ingest/glpi", s.handleIngestGLPI)
-	mux.HandleFunc("POST /api/v1/inventory/ingest/glpi/{token}", s.handleIngestGLPI)
-	mux.HandleFunc("POST /api/v1/inventory/ingest/ocs", s.handleIngestOCS)
-	mux.HandleFunc("POST /api/v1/inventory/ingest/ocs/{token}", s.handleIngestOCS)
-	mux.HandleFunc("POST /ocsinventory", s.handleIngestOCS)
-	mux.HandleFunc("POST /ocsinventory/{token}", s.handleIngestOCS)
-	mux.HandleFunc("GET /api/v1/inventory/external", s.handleListExternalInventory)
-	mux.HandleFunc("GET /api/v1/inventory/external/{id}", s.handleGetExternalInventoryAsset)
-	mux.HandleFunc("DELETE /api/v1/inventory/external/{id}", s.handleDeleteExternalInventoryAsset)
 
 	mux.HandleFunc("GET /api/v1/monitors/rules", s.handleListMonitorRules)
 	mux.HandleFunc("POST /api/v1/monitors/rules", s.handleCreateMonitorRule)

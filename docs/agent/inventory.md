@@ -90,6 +90,23 @@ and null-from-empty.
 - `inventory_other.go` provides reduced Unix parity (no CIM/Defender/etc.)
   for dev; the Windows path is the product surface.
 
+## Planned WMI / CIM Extensions (Future)
+
+Instead of maintaining a separate GLPI/OCS parser/ingestion pipeline (removed after evaluation), future deep physical asset discovery should extend `inventory_windows.go` directly using native WMI/CIM queries (filtering bogus OEM serials such as `"To be filled by O.E.M."`, `"Default string"`, `"System Serial Number"`, and all-zero strings):
+
+| Asset Category | WMI / CIM Class & Namespace | Key Fields to Collect |
+|---|---|---|
+| **RAM Modules (DIMMs)** | `Win32_PhysicalMemory`, `Win32_PhysicalMemoryArray` (`root/cimv2`) | `DeviceLocator`, `Capacity`, `ConfiguredClockSpeed`/`Speed`, `SMBIOSMemoryType`, `Manufacturer`, `SerialNumber`, `MemoryDevices` (for empty slot count) |
+| **Physical Disks & SMART** | `MSFT_PhysicalDisk` (`root/Microsoft/Windows/Storage`), `Win32_DiskDrive` (`root/cimv2`) | `FriendlyName`/`Model`, `SerialNumber`, `FirmwareVersion`, `BusType`, `MediaType` (NVMe/SSD/HDD), `Size`, `HealthStatus`, `OperationalStatus` |
+| **Monitors / Displays (EDID)** | `WmiMonitorID`, `WmiMonitorBasicDisplayParams` (`root/wmi`) | Decoded `ManufacturerName`, `UserFriendlyName`, `SerialNumberID`, `YearOfManufacture`, `WeekOfManufacture` |
+| **Network Adapter Details** | `Win32_NetworkAdapterConfiguration` (`IPEnabled=True`), `MSFT_NetAdapter` (`root/StandardCimv2`) | `Description`, `MACAddress`, `IPAddress`, `IPSubnet`, `DefaultIPGateway`, `DNSServerSearchOrder`, `DHCPEnabled`, `LinkSpeed`, `Status` |
+| **GPUs / Video Adapters** | `Win32_VideoController` (`root/cimv2`) | `Name`, `AdapterCompatibility`, `AdapterRAM`, `DriverVersion`, `CurrentHorizontalResolution` × `CurrentVerticalResolution` |
+| **Laptop Batteries** | `Win32_Battery` (`root/cimv2`), `BatteryStaticData`, `BatteryFullChargedCapacity` (`root/wmi`) | `Name`, `Manufacturer`, `SerialNumber`, `Chemistry`, `DesignedCapacity`, `FullChargedCapacity`, wear/health % |
+| **Printers** | `Win32_Printer` (`root/cimv2`) | `Name`, `DriverName`, `PortName`, `Network`, `Shared`, `ShareName`, `PrinterStatus` |
+| **USB / Peripherals** | `Win32_PnPEntity` (`PNPClass IN ('USB','Monitor','DiskDrive')`) / `Win32_USBControllerDevice` | `Name`, `Manufacturer`, `DeviceID` (VID/PID extraction), `PNPClass`, `Status` |
+| **Motherboard & BIOS Detail** | `Win32_BaseBoard`, `Win32_BIOS`, `Win32_SystemEnclosure` (`root/cimv2`) | `Product`, `SerialNumber`, `SMBIOSAssetTag`, `ReleaseDate`, `ChassisTypes` |
+| **Local VMs / Hyper-V** | `Msvm_ComputerSystem` (`root/virtualization/v2`, when Hyper-V role is present) | `ElementName`, `EnabledState`, `Name` (VM GUID) |
+
 ## See also
 
 `docs/agent/client` (the two loops + `invMu`), `docs/agent/winupdate`
