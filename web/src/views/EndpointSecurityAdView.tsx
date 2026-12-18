@@ -444,7 +444,17 @@ export function EndpointSecurityAdView() {
                   <TableBody>
                     {blRows.map((b) => (
                       <TableRow key={b.agent_id}>
-                        <TableCell><strong>{b.hostname || b.agent_id.slice(0, 8)}</strong></TableCell>
+                        <TableCell>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <strong>{b.hostname || b.agent_id.slice(0, 8)}</strong>
+                            {b.os_encrypted && (
+                              <DiskEncryptionBadge
+                                compact
+                                title={`BitLocker / Disk Encryption enabled (${b.compliance_state || 'encrypted'})`}
+                              />
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>
                           {!b.tpm_ready ? (
                             <Tag size="sm" type="warm-gray">
@@ -456,10 +466,9 @@ export function EndpointSecurityAdView() {
                         </TableCell>
                         <TableCell>
                           {b.os_encrypted ? (
-                            <DiskEncryptionBadge
-                              label={b.compliance_state || 'Encrypted'}
-                              title={`Disk Encryption active (${b.compliance_state || 'encrypted'})`}
-                            />
+                            <span style={{ fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
+                              {b.compliance_state || 'encrypted'}
+                            </span>
                           ) : (
                             <Tag size="sm" type="warm-gray">⚠ {b.compliance_state || 'unencrypted'}</Tag>
                           )}

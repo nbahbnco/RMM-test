@@ -546,7 +546,12 @@ export function InventoryMonitoringView() {
                     filteredEndpoints.map((ep) => (
                       <TableRow key={ep.agent_id}>
                         <TableCell>
-                          <div style={{ fontWeight: 600 }}>{ep.agent_hostname}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}>
+                            <span>{ep.agent_hostname}</span>
+                            {ep.bitlocker_encrypted && (
+                              <DiskEncryptionBadge compact title="BitLocker / Disk Encryption enabled" />
+                            )}
+                          </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
                             {ep.org_name || 'Default'} ·{' '}
                             <Tag size="sm" type={ep.agent_online ? 'green' : 'red'}>
@@ -572,28 +577,31 @@ export function InventoryMonitoringView() {
                         </TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem', flexWrap: 'wrap' }}>
-                            {ep.bitlocker_encrypted && (
-                              <DiskEncryptionBadge label="BitLocker" title="BitLocker / Disk Encryption enabled" />
-                            )}
-                            {ep.has_inventory ? (
-                              <>
-                                {!ep.bitlocker_encrypted && (
-                                  <Tag size="sm" type="warm-gray">Unencrypted</Tag>
-                                )}
-                                {!ep.defender_enabled && (
-                                  <Tag size="sm" type="red">Defender Off</Tag>
-                                )}
-                                {!ep.realtime_protection && (
-                                  <Tag size="sm" type="red">Realtime AV Off</Tag>
-                                )}
-                                {!ep.tpm_ready && (
-                                  <Tag size="sm" type="warm-gray">No TPM</Tag>
-                                )}
-                                {!ep.secure_boot && (
-                                  <Tag size="sm" type="warm-gray">Secure Boot Off</Tag>
-                                )}
-                              </>
-                            ) : (
+                            {ep.has_inventory ? (() => {
+                              const hasDev = !ep.bitlocker_encrypted || !ep.defender_enabled || !ep.realtime_protection || !ep.tpm_ready || !ep.secure_boot;
+                              if (!hasDev && ep.open_alert_count === 0) {
+                                return <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>—</span>;
+                              }
+                              return (
+                                <>
+                                  {!ep.bitlocker_encrypted && (
+                                    <Tag size="sm" type="warm-gray">Unencrypted</Tag>
+                                  )}
+                                  {!ep.defender_enabled && (
+                                    <Tag size="sm" type="red">Defender Off</Tag>
+                                  )}
+                                  {!ep.realtime_protection && (
+                                    <Tag size="sm" type="red">Realtime AV Off</Tag>
+                                  )}
+                                  {!ep.tpm_ready && (
+                                    <Tag size="sm" type="warm-gray">No TPM</Tag>
+                                  )}
+                                  {!ep.secure_boot && (
+                                    <Tag size="sm" type="warm-gray">Secure Boot Off</Tag>
+                                  )}
+                                </>
+                              );
+                            })() : (
                               <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>—</span>
                             )}
                             {ep.open_alert_count > 0 && (
@@ -1046,20 +1054,15 @@ export function InventoryMonitoringView() {
                       }
                       return (
                         <div style={{ marginBottom: '0.75rem' }}>
-                          <div className="rmm-row" style={{ flexWrap: 'wrap', gap: '0.375rem', marginBottom: warnings.length === 0 ? '0.35rem' : 0 }}>
-                            {detailData.inventory.bitlocker_encrypted && (
-                              <DiskEncryptionBadge
-                                label="BitLocker Enabled"
-                                title={detailData.inventory.bitlocker_os_status || 'BitLocker / Disk Encryption enabled'}
-                              />
-                            )}
-                            {warnings.map((w) => (
-                              <Tag key={w.label} type={w.kind}>
-                                ⚠ {w.label}
-                              </Tag>
-                            ))}
-                          </div>
-                          {warnings.length === 0 && (
+                          {warnings.length > 0 ? (
+                            <div className="rmm-row" style={{ flexWrap: 'wrap', gap: '0.375rem' }}>
+                              {warnings.map((w) => (
+                                <Tag key={w.label} type={w.kind}>
+                                  ⚠ {w.label}
+                                </Tag>
+                              ))}
+                            </div>
+                          ) : (
                             <div style={{ fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
                               No deviations from sane defaults (Defender, Realtime AV, TPM, Secure Boot, UAC).
                             </div>
