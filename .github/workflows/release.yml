@@ -100,7 +100,7 @@ jobs:
         run: go test -p 1 ./...
 
   rustdesk-sidecar:
-    name: RustDesk sidecar MSI (Windows)
+    name: RustDesk Sidecar (x64)
     runs-on: windows-latest
     # Cold runs compile FFmpeg (static, amf/nvcodec/qsv) via vcpkg from source
     # on top of the full RustDesk build; warm-cache runs are far faster.
@@ -179,7 +179,7 @@ jobs:
           if-no-files-found: error
 
   rustdesk-sidecar-arm64:
-    name: RustDesk sidecar MSI (Windows ARM64, experimental)
+    name: RustDesk Sidecar (ARM64)
     # Experimental aarch64 cross-build: software codecs only (upstream's
     # manifest excludes FFmpeg on ARM) and it never blocks the release.
     continue-on-error: true
@@ -231,7 +231,7 @@ jobs:
           if-no-files-found: error
 
   build:
-    name: Build rmm-server + image
+    name: Build Server & Image
     needs: [test, rustdesk-sidecar]
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -330,7 +330,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   release:
-    name: GitHub Release
+    name: Release
     needs: [build]
     if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
