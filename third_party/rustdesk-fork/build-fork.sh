@@ -174,15 +174,6 @@ with open("vcpkg.json", "w") as f:
   fi
 )
 
-BUILT_MSI="$(find "${WORK_DIR}/res/msi/Package/bin" -type f -name 'Package.msi' 2>/dev/null | head -n 1 || true)"
-if [[ -z "${BUILT_MSI}" ]]; then
-  BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 6 -type f -iname '*.msi' 2>/dev/null | head -n 1 || true)"
-fi
-if [[ -z "${BUILT_MSI}" || ! -s "${BUILT_MSI}" ]]; then
-  echo "error: no .msi artifact produced under ${WORK_DIR}; verify WiX packaging in build.py" >&2
-  exit 1
-fi
-
 echo "[4/5] Packaging MSI (WiX v4 solution, like upstream's 'Build msi' CI step)..."
 (
   cd "${WORK_DIR}/res/msi"
@@ -213,6 +204,15 @@ echo "[4/5] Packaging MSI (WiX v4 solution, like upstream's 'Build msi' CI step)
   MSYS2_ARG_CONV_EXCL='*' "$msbuild" msi.sln \
     -p:Configuration=Release -p:Platform="$msi_platform" -p:TargetVersion=Windows10
 )
+
+BUILT_MSI="$(find "${WORK_DIR}/res/msi/Package/bin" -type f -name 'Package.msi' 2>/dev/null | head -n 1 || true)"
+if [[ -z "${BUILT_MSI}" ]]; then
+  BUILT_MSI="$(find "${WORK_DIR}" -maxdepth 6 -type f -iname '*.msi' 2>/dev/null | head -n 1 || true)"
+fi
+if [[ -z "${BUILT_MSI}" || ! -s "${BUILT_MSI}" ]]; then
+  echo "error: no .msi artifact produced under ${WORK_DIR}; verify WiX packaging" >&2
+  exit 1
+fi
 
 echo "[5/5] Staging isolated sidecar MSI -> ${OUT_MSI}"
 mkdir -p "$(dirname "${OUT_MSI}")"
