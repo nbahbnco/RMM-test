@@ -8,7 +8,7 @@
 - Agent Peer ID discovery: `internal/agent/sysinfo/sysinfo_windows.go`, `internal/agent/sysinfo/sysinfo_other.go`
 - Control plane API & storage: `internal/server/api/handlers.go` (`handleGetRustDeskConfig`, `handleDownloadRustDeskInstaller`, `handleEnroll`, `handleRustDeskJIT`), `internal/server/db/store.go`
 - Isolated sidecar fork recipe (AGPL-3.0): `third_party/rustdesk-fork/README.md`, `apply-rmm-sidecar.py`, `build-fork.sh`
-- Console UI: `web/src/views/LiveTroubleshootingView.tsx`, `web/src/views/SettingsView.tsx` (and legacy `internal/server/api/ui.html`)
+- Console UI: `web/src/views/LiveTroubleshootingView.tsx`, `web/src/views/SettingsView.tsx`
 - Live CI verification: `ci/run-vm-ci.py`, `ci/smoke_api.py` (`--verify-rustdesk`)
 
 ---

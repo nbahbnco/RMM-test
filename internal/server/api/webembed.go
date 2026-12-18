@@ -12,20 +12,14 @@ import (
 var embeddedWebDist embed.FS
 
 func (s *Server) serveWebIndex(w http.ResponseWriter, r *http.Request) {
-	if data, err := embeddedWebDist.ReadFile("webdist/index.html"); err == nil && len(data) > 0 {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write(data)
+	data, err := embeddedWebDist.ReadFile("webdist/index.html")
+	if err != nil || len(data) == 0 {
+		http.Error(w, "web console assets are not embedded in this build (run npm --prefix web run build)", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(uiHTML)
-}
-
-func (s *Server) serveLegacyConsole(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(uiHTML)
+	_, _ = w.Write(data)
 }
 
 func (s *Server) serveWebAsset(w http.ResponseWriter, r *http.Request) {

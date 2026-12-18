@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -30,9 +29,6 @@ import (
 	"github.com/ivan/rmm/pkg/pki"
 	"github.com/ivan/rmm/pkg/protocol"
 )
-
-//go:embed ui.html
-var uiHTML []byte
 
 type Server struct {
 	store      *db.Store
@@ -101,7 +97,6 @@ func (s *Server) AgentMux() http.Handler {
 func (s *Server) AdminMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.serveWebIndex)
-	mux.HandleFunc("GET /legacy", s.serveLegacyConsole)
 	mux.HandleFunc("GET /favicon.svg", s.serveWebAsset)
 	mux.HandleFunc("GET /assets/", s.serveWebAsset)
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)

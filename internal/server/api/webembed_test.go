@@ -25,20 +25,8 @@ func TestWebEmbedAndPublicRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("legacy route serves legacy console", func(t *testing.T) {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/legacy", nil)
-		srv.serveLegacyConsole(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d", rec.Code)
-		}
-		if !strings.Contains(rec.Body.String(), "data-theme=\"carbon\"") {
-			t.Fatalf("expected Carbon theme marker in legacy HTML")
-		}
-	})
-
 	t.Run("static SPA routes are public", func(t *testing.T) {
-		for _, p := range []string{"/", "/legacy", "/favicon.svg", "/assets/index.js"} {
+		for _, p := range []string{"/", "/favicon.svg", "/assets/index.js"} {
 			req := httptest.NewRequest(http.MethodGet, p, nil)
 			if !isPublicAdminRoute(req) {
 				t.Errorf("expected %s to be public", p)
