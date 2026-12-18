@@ -180,7 +180,6 @@ jobs:
 
   rustdesk-sidecar-arm64:
     name: RustDesk sidecar MSI (Windows ARM64, experimental)
-    needs: [rustdesk-sidecar]
     # Experimental aarch64 cross-build: software codecs only (upstream's
     # manifest excludes FFmpeg on ARM) and it never blocks the release.
     continue-on-error: true
