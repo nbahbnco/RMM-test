@@ -26,6 +26,7 @@ import { Play, Renew, Search, TrashCan, View } from '@carbon/icons-react';
 import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface WinUpdateItem {
   update_id: string;
@@ -93,6 +94,7 @@ interface WinUpdateDeployment {
 
 export function WindowsUpdatesView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [overview, setOverview] = useState<OverviewRes | null>(null);
   const [deployments, setDeployments] = useState<WinUpdateDeployment[]>([]);
@@ -214,10 +216,8 @@ export function WindowsUpdatesView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Windows Updates &amp; Patching</h1>
-          <p className="rmm-page-subtitle">
-            Native WUA COM scanning, compliance dashboards, selective KB installation, and reboot governance
-          </p>
+          <h1 className="rmm-page-title">{t('updates.title')}</h1>
+          <p className="rmm-page-subtitle">{t('updates.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Play} onClick={() => setDeployOpen(true)}>

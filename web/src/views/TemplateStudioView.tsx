@@ -13,6 +13,7 @@ import {
 import { Add, Checkmark, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface TemplateRec {
   slug: string;
@@ -43,6 +44,7 @@ timeout_seconds: 600
 
 export function TemplateStudioView() {
   const { notify } = useConsole();
+  const { t } = useI18n();
 
   const [templates, setTemplates] = useState<TemplateRec[]>([]);
   const [kindFilter, setKindFilter] = useState('all');
@@ -194,10 +196,8 @@ export function TemplateStudioView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">YAML Template Studio</h1>
-          <p className="rmm-page-subtitle">
-            Author, inherit, validate, and instantiate declarative software installer blueprints
-          </p>
+          <h1 className="rmm-page-title">{t('studio.title')}</h1>
+          <p className="rmm-page-subtitle">{t('studio.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Add} onClick={handleNew}>

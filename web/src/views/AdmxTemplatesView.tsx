@@ -27,6 +27,7 @@ import { CloudUpload, Code, Play, Renew, Save, TrashCan } from '@carbon/icons-re
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface AdmxTemplateSummary {
   slug: string;
@@ -90,6 +91,7 @@ interface RegDeployment {
 
 export function AdmxTemplatesView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [templates, setTemplates] = useState<AdmxTemplateSummary[]>([]);
   const [activeSlug, setActiveSlug] = useState('');
@@ -302,10 +304,8 @@ export function AdmxTemplatesView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">ADMX Policy Templates</h1>
-          <p className="rmm-page-subtitle">
-            Native Windows Group Policy ADMX/ADML compiler to direct registry enforcement without requiring Active Directory GPO
-          </p>
+          <h1 className="rmm-page-title">{t('admx.title')}</h1>
+          <p className="rmm-page-subtitle">{t('admx.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="secondary" size="md" renderIcon={CloudUpload} onClick={() => setUploadOpen(true)}>

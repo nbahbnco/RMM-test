@@ -184,6 +184,38 @@ export const en = {
   'live.rustdesk_configure_client': 'Configure Local Client',
   'live.rustdesk_launch_direct': 'Launch Direct (Host + Key + OTP)',
   'live.rustdesk_open_uri': 'Open rustdesk://',
+
+  // Remaining 10 views
+  'apps.title': 'Software & Deployments',
+  'apps.subtitle':
+    'SeaweedFS-backed software repository, built-in catalog instantiation, upstream auto-upgrades, and stateful rollout tracking',
+  'studio.title': 'YAML Template Studio',
+  'studio.subtitle':
+    'Author, inherit, validate, and instantiate declarative software installer blueprints',
+  'admx.title': 'ADMX Policy Templates',
+  'admx.subtitle':
+    'Native Windows Group Policy ADMX/ADML compiler to direct registry enforcement without requiring Active Directory GPO',
+  'registry.title': 'Registry Editor & Policies',
+  'registry.subtitle':
+    'Declarative Windows Registry operations, .reg import/export, and signed fleet enforcement',
+  'baselines.title': 'Security Baselines',
+  'baselines.subtitle':
+    'CIS/Microsoft-aligned Windows hardening profiles compiled cleanly into auditable ADMX registry operations',
+  'updates.title': 'Windows Updates & Patching',
+  'updates.subtitle':
+    'Native WUA COM scanning, compliance dashboards, selective KB installation, and reboot governance',
+  'jitad.title': 'Active Directory & JIT Access',
+  'jitad.subtitle':
+    'Ephemeral time-bound AD accounts for RDP/RPC administration with Tier-0 four-eyes approval and automatic teardown',
+  'secad.title': 'Endpoint Security, Local LAPS & AD Management',
+  'secad.subtitle':
+    'Local account & LAPS vaulting, BitLocker encryption & AD key escrow, and Active Directory directory operations',
+  'monitor.title': 'Inventory & Monitoring',
+  'monitor.subtitle':
+    'Hardware/software asset discovery, live resource telemetry, alerting rules, and automated remediation',
+  'authgov.title': 'OIDC, RBAC & Governance',
+  'authgov.subtitle':
+    'OIDC/SSO identity providers, local break-glass accounts, two-person script approvals, and immutable audit trail',
 } as const;
 
 export type TranslationKey = keyof typeof en;

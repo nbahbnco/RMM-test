@@ -29,6 +29,7 @@ import { Add, Checkmark, Close, Edit, Renew, Save, TrashCan } from '@carbon/icon
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface OIDCProvider {
   id: string;
@@ -99,6 +100,7 @@ interface AuditLogEntry {
 
 export function AuthGovernanceView() {
   const { openJobInDrawer, refreshAll, notify } = useConsole();
+  const { t } = useI18n();
 
   const [settings, setSettings] = useState<AuthSettings>({
     enforce_auth: false,
@@ -381,10 +383,8 @@ export function AuthGovernanceView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">OIDC, RBAC &amp; Governance</h1>
-          <p className="rmm-page-subtitle">
-            OIDC/SSO identity providers, local break-glass accounts, two-person script approvals, and immutable audit trail
-          </p>
+          <h1 className="rmm-page-title">{t('authgov.title')}</h1>
+          <p className="rmm-page-subtitle">{t('authgov.subtitle')}</p>
         </div>
         <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
           Refresh

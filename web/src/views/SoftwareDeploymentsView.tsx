@@ -27,6 +27,7 @@ import { Add, CloudUpload, Play, Renew, TrashCan, Upgrade } from '@carbon/icons-
 import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface PackageParam {
   key: string;
@@ -84,6 +85,7 @@ interface CatalogTemplate {
 
 export function SoftwareDeploymentsView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [packages, setPackages] = useState<PackageRec[]>([]);
   const [deployments, setDeployments] = useState<AgentDeployment[]>([]);
@@ -308,10 +310,8 @@ export function SoftwareDeploymentsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Software &amp; Deployments</h1>
-          <p className="rmm-page-subtitle">
-            SeaweedFS-backed software repository, built-in catalog instantiation, upstream auto-upgrades, and stateful rollout tracking
-          </p>
+          <h1 className="rmm-page-title">{t('apps.title')}</h1>
+          <p className="rmm-page-subtitle">{t('apps.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={CloudUpload} onClick={() => setUploadOpen(true)}>

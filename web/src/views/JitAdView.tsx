@@ -28,6 +28,7 @@ import { Add, Checkmark, Close, Copy, Password, Renew, Save, Search } from '@car
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface RolePreset {
   id: string;
@@ -97,6 +98,7 @@ interface RevealedCred {
 
 export function JitAdView() {
   const { orgs, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [presets, setPresets] = useState<RolePreset[]>([]);
   const [sessions, setSessions] = useState<JITADSession[]>([]);
@@ -236,10 +238,8 @@ export function JitAdView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Active Directory &amp; JIT Access</h1>
-          <p className="rmm-page-subtitle">
-            Ephemeral time-bound AD accounts for RDP/RPC administration with Tier-0 four-eyes approval and automatic teardown
-          </p>
+          <h1 className="rmm-page-title">{t('jitad.title')}</h1>
+          <p className="rmm-page-subtitle">{t('jitad.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Add} onClick={() => setReqOpen(true)}>

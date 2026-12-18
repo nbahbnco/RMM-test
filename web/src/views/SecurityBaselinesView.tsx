@@ -26,6 +26,7 @@ import { Code, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface BaselineRole {
   id: string;
@@ -91,6 +92,7 @@ interface RegDeployment {
 
 export function SecurityBaselinesView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [catalog, setCatalog] = useState<BaselineCatalog | null>(null);
   const [roleId, setRoleId] = useState('');
@@ -227,10 +229,8 @@ export function SecurityBaselinesView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Security Baselines</h1>
-          <p className="rmm-page-subtitle">
-            CIS/Microsoft-aligned Windows hardening profiles compiled cleanly into auditable ADMX registry operations
-          </p>
+          <h1 className="rmm-page-title">{t('baselines.title')}</h1>
+          <p className="rmm-page-subtitle">{t('baselines.subtitle')}</p>
         </div>
         <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
           Refresh

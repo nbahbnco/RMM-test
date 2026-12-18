@@ -26,6 +26,7 @@ import { Add, CloudUpload, Code, Play, Renew, Save, TrashCan } from '@carbon/ico
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface RegistryOperation {
   action: 'set_value' | 'create_key' | 'delete_value' | 'delete_key';
@@ -58,6 +59,7 @@ interface RegDeployment {
 
 export function RegistryEditorView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [ops, setOps] = useState<RegistryOperation[]>([
     {
@@ -196,10 +198,8 @@ export function RegistryEditorView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Registry Editor &amp; Policies</h1>
-          <p className="rmm-page-subtitle">
-            Declarative Windows Registry operations, .reg import/export, and signed fleet enforcement
-          </p>
+          <h1 className="rmm-page-title">{t('registry.title')}</h1>
+          <p className="rmm-page-subtitle">{t('registry.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="secondary" size="md" renderIcon={CloudUpload} onClick={() => setImportOpen(true)}>

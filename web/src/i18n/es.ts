@@ -186,4 +186,36 @@ export const es: Record<TranslationKey, string> = {
   'live.rustdesk_configure_client': 'Configurar cliente local',
   'live.rustdesk_launch_direct': 'Abrir directo (Host + Clave + OTP)',
   'live.rustdesk_open_uri': 'Abrir rustdesk://',
+
+  // Remaining 10 views
+  'apps.title': 'Software y Despliegues',
+  'apps.subtitle':
+    'Repositorio de software en SeaweedFS, catálogo integrado, actualizaciones automáticas y seguimiento de despliegues',
+  'studio.title': 'Estudio de Plantillas YAML',
+  'studio.subtitle':
+    'Crea, hereda, valida e instancia plantillas declarativas de instalación de software',
+  'admx.title': 'Plantillas de Políticas ADMX',
+  'admx.subtitle':
+    'Compilador nativo de ADMX/ADML de Windows a registro directo sin depender de GPO en Active Directory',
+  'registry.title': 'Editor de Registro y Políticas',
+  'registry.subtitle':
+    'Operaciones declarativas sobre el Registro de Windows, importación/exportación .reg y aplicación firmada',
+  'baselines.title': 'Líneas Base de Seguridad',
+  'baselines.subtitle':
+    'Perfiles de endurecimiento CIS/Microsoft compilados en operaciones auditables de registro ADMX',
+  'updates.title': 'Actualizaciones de Windows y Parches',
+  'updates.subtitle':
+    'Escaneo nativo WUA COM, panel de cumplimiento, instalación selectiva de KB y control de reinicios',
+  'jitad.title': 'Active Directory y Acceso JIT',
+  'jitad.subtitle':
+    'Cuentas AD efímeras con límite de tiempo para RDP/RPC, aprobación de cuatro ojos Nivel 0 y eliminación automática',
+  'secad.title': 'Seguridad de Equipos, LAPS Local y Gestión AD',
+  'secad.subtitle':
+    'Cuentas locales y bóveda LAPS, cifrado BitLocker con respaldo en AD y operaciones de directorio',
+  'monitor.title': 'Inventario y Monitorización',
+  'monitor.subtitle':
+    'Descubrimiento de hardware/software, telemetría en vivo, reglas de alerta y remediación automática',
+  'authgov.title': 'OIDC, RBAC y Gobernanza',
+  'authgov.subtitle':
+    'Proveedores OIDC/SSO, cuentas locales de emergencia, aprobaciones dobles de scripts y auditoría inmutable',
 };

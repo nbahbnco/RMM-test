@@ -38,6 +38,7 @@ import {
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface TelemetryPayload {
   collected_at?: string;
@@ -214,6 +215,7 @@ const EMPTY_RULE: Omit<MonitorRule, 'id'> = {
 
 export function InventoryMonitoringView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [overview, setOverview] = useState<InventoryOverview | null>(null);
   const [rules, setRules] = useState<MonitorRule[]>([]);
@@ -408,10 +410,8 @@ export function InventoryMonitoringView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Inventory &amp; Monitoring</h1>
-          <p className="rmm-page-subtitle">
-            Hardware/software asset discovery, live resource telemetry, alerting rules, and automated remediation
-          </p>
+          <h1 className="rmm-page-title">{t('monitor.title')}</h1>
+          <p className="rmm-page-subtitle">{t('monitor.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={SearchIcon} onClick={() => void handleScanFleet()}>

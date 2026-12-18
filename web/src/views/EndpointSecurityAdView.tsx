@@ -28,6 +28,7 @@ import { Add, Copy, Download, Locked, Password, Renew, Save, Search } from '@car
 import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 
 interface LocalUsersOverviewRow {
   agent_id: string;
@@ -115,6 +116,7 @@ interface ADGPOBackup {
 
 export function EndpointSecurityAdView() {
   const { orgs, openJobInDrawer, notify } = useConsole();
+  const { t } = useI18n();
 
   const [selectedOrgId, setSelectedOrgId] = useState(() => orgs[0]?.id || '');
   const [luRows, setLuRows] = useState<LocalUsersOverviewRow[]>([]);
@@ -334,10 +336,8 @@ export function EndpointSecurityAdView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">Endpoint Security, Local LAPS &amp; AD Management</h1>
-          <p className="rmm-page-subtitle">
-            Local account &amp; LAPS vaulting, BitLocker encryption &amp; AD key escrow, and Active Directory directory operations
-          </p>
+          <h1 className="rmm-page-title">{t('secad.title')}</h1>
+          <p className="rmm-page-subtitle">{t('secad.subtitle')}</p>
         </div>
         <div className="rmm-row">
           <Select id="secad-org" labelText="" hideLabel size="md" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
