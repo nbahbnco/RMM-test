@@ -162,6 +162,8 @@ func (s *Server) AdminMux() http.Handler {
 	mux.HandleFunc("GET /api/login-options", s.handleRustDeskLoginOptions)
 	mux.HandleFunc("POST /api/login", s.handleRustDeskLogin)
 	mux.HandleFunc("POST /api/logout", s.handleRustDeskLogout)
+	mux.HandleFunc("POST /api/oidc/auth", s.handleRustDeskOIDCAuth)
+	mux.HandleFunc("GET /api/oidc/auth-query", s.handleRustDeskOIDCAuthQuery)
 	mux.HandleFunc("GET /api/currentUser", s.handleRustDeskCurrentUser)
 	mux.HandleFunc("POST /api/currentUser", s.handleRustDeskCurrentUser)
 	mux.HandleFunc("GET /api/ab", s.handleRustDeskABLegacyGet)

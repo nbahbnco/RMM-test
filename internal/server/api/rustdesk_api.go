@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"sort"
 	"strconv"
@@ -292,8 +293,214 @@ func (s *Server) handleRustDeskAuditFile(w http.ResponseWriter, r *http.Request)
 // --- Tier 2: RustDesk Client Auth & Read-Only RBAC Address Book ---
 
 // GET /api/login-options (public)
+// Advertises enabled console OIDC providers in RustDesk's common-oidc format so
+// desktop/mobile clients can pass through corporate SSO even when local login is disabled.
 func (s *Server) handleRustDeskLoginOptions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, []string{})
+	if s.store == nil {
+		writeJSON(w, http.StatusOK, []string{})
+		return
+	}
+	providers, err := s.store.ListOIDCProviders(r.Context(), true)
+	if err != nil || len(providers) == 0 {
+		writeJSON(w, http.StatusOK, []string{})
+		return
+	}
+	type rdOIDCOption struct {
+		Name string `json:"name"`
+		Op   string `json:"op"`
+	}
+	opts := make([]rdOIDCOption, 0, len(providers))
+	for _, p := range providers {
+		opts = append(opts, rdOIDCOption{
+			Name: p.Name,
+			Op:   p.Slug,
+		})
+	}
+	raw, err := json.Marshal(opts)
+	if err != nil {
+		writeJSON(w, http.StatusOK, []string{})
+		return
+	}
+	writeJSON(w, http.StatusOK, []string{"common-oidc/" + string(raw)})
+}
+
+// POST /api/oidc/auth (public)
+// Initiates an OIDC Authorization Code + PKCE S256 flow for a RustDesk client,
+// reusing the control plane's existing /api/v1/auth/oidc/callback redirect URI.
+func (s *Server) handleRustDeskOIDCAuth(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Op   string `json:"op"`
+		ID   string `json:"id"`
+		UUID string `json:"uuid"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	op := strings.TrimSpace(req.Op)
+	var prov *db.OIDCProvider
+	var err error
+	if op != "" {
+		prov, err = s.store.GetOIDCProviderBySlug(r.Context(), op)
+		if err != nil {
+			prov, err = s.store.GetOIDCProvider(r.Context(), op)
+		}
+	} else {
+		providers, lerr := s.store.ListOIDCProviders(r.Context(), true)
+		if lerr != nil || len(providers) == 0 {
+			writeErr(w, http.StatusNotFound, "no enabled OIDC provider configured")
+			return
+		}
+		prov = &providers[0]
+	}
+	if err != nil || prov == nil || !prov.Enabled {
+		writeErr(w, http.StatusNotFound, "OIDC provider not found or disabled")
+		return
+	}
+
+	doc, err := s.oidc.Discover(r.Context(), prov.IssuerURL, false)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "OIDC discovery failed: "+err.Error())
+		return
+	}
+	state, err := auth.RandomToken(24)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to generate OIDC state")
+		return
+	}
+	nonce, err := auth.RandomToken(24)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to generate OIDC nonce")
+		return
+	}
+	verifier, err := auth.RandomToken(32)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to generate PKCE verifier")
+		return
+	}
+	rdCode, err := auth.RandomToken(24)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to generate RustDesk OIDC correlation code")
+		return
+	}
+
+	redirectURI := strings.TrimSpace(prov.RedirectURL)
+	if redirectURI == "" {
+		redirectURI = requestBaseURL(r) + "/api/v1/auth/oidc/callback"
+	}
+
+	if err := s.vk.SaveRustDeskOIDCResult(r.Context(), rdCode, valkey.RustDeskOIDCResult{
+		Status:    "pending",
+		CreatedAt: time.Now().UTC(),
+	}, 5*time.Minute); err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to persist OIDC handoff state")
+		return
+	}
+	if err := s.vk.SaveOIDCState(r.Context(), valkey.OIDCAuthState{
+		State:            state,
+		Nonce:            nonce,
+		CodeVerifier:     verifier,
+		ProviderID:       prov.ID,
+		RedirectURI:      redirectURI,
+		RustDeskCode:     rdCode,
+		RustDeskClientID: strings.TrimSpace(req.ID),
+		CreatedAt:        time.Now().UTC(),
+	}, 10*time.Minute); err != nil {
+		_ = s.vk.DeleteRustDeskOIDCResult(r.Context(), rdCode)
+		writeErr(w, http.StatusInternalServerError, "failed to save OIDC state")
+		return
+	}
+
+	authURL, err := s.oidc.BuildAuthURL(doc, toAuthProviderConfig(*prov), redirectURI, state, nonce, verifier)
+	if err != nil {
+		_ = s.vk.DeleteRustDeskOIDCResult(r.Context(), rdCode)
+		writeErr(w, http.StatusInternalServerError, "failed to build authorization URL: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"code": rdCode,
+		"url":  authURL,
+	})
+}
+
+// GET /api/oidc/auth-query?code=... (public polling endpoint for RustDesk client)
+func (s *Server) handleRustDeskOIDCAuthQuery(w http.ResponseWriter, r *http.Request) {
+	code := strings.TrimSpace(r.URL.Query().Get("code"))
+	if code == "" {
+		writeErr(w, http.StatusBadRequest, "code is required")
+		return
+	}
+	if s.vk == nil {
+		writeErr(w, http.StatusServiceUnavailable, "session store unavailable")
+		return
+	}
+	res, err := s.vk.GetRustDeskOIDCResult(r.Context(), code)
+	if err != nil || res == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"error": "No authed oidc is found",
+		})
+		return
+	}
+	switch res.Status {
+	case "pending":
+		writeJSON(w, http.StatusOK, map[string]any{
+			"error": "No authed oidc is found",
+		})
+	case "ready":
+		_ = s.vk.DeleteRustDeskOIDCResult(r.Context(), code)
+		if res.User == nil || res.AccessToken == "" {
+			writeErr(w, http.StatusInternalServerError, "invalid completed OIDC session")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"type":         "access_token",
+			"access_token": res.AccessToken,
+			"user":         formatRustDeskUser(res.User),
+		})
+	case "error":
+		_ = s.vk.DeleteRustDeskOIDCResult(r.Context(), code)
+		msg := res.Error
+		if msg == "" {
+			msg = "OIDC authentication failed"
+		}
+		writeErr(w, http.StatusUnauthorized, msg)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{
+			"error": "No authed oidc is found",
+		})
+	}
+}
+
+func renderRustDeskOIDCResultPage(w http.ResponseWriter, ok bool, message string) {
+	title := "Sign-in complete"
+	accent := "#0f62fe"
+	if !ok {
+		title = "Sign-in failed"
+		accent = "#da1e28"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+	}
+	_, _ = fmt.Fprintf(w, `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RMM Console — %s</title>
+  <style>
+    body { margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif; background: #161616; color: #f4f4f4; display: grid; place-items: center; min-height: 100vh; }
+    .card { max-width: 440px; padding: 2rem; background: #262626; border-top: 3px solid %s; }
+    h1 { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 500; }
+    p { margin: 0; color: #c6c6c6; line-height: 1.5; font-size: 0.9375rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>%s</h1>
+    <p>%s</p>
+  </div>
+</body>
+</html>`, html.EscapeString(title), accent, html.EscapeString(title), html.EscapeString(message))
 }
 
 // POST /api/login (public)

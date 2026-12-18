@@ -268,7 +268,17 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 
 	prov, err := s.store.GetOIDCProvider(r.Context(), st.ProviderID)
 	if err != nil || !prov.Enabled {
-		redirectAuthError(w, r, "OIDC provider is no longer enabled")
+		msg := "OIDC provider is no longer enabled"
+		if st.RustDeskCode != "" {
+			_ = s.vk.SaveRustDeskOIDCResult(r.Context(), st.RustDeskCode, valkey.RustDeskOIDCResult{
+				Status:    "error",
+				Error:     msg,
+				CreatedAt: time.Now().UTC(),
+			}, 2*time.Minute)
+			renderRustDeskOIDCResultPage(w, false, msg)
+			return
+		}
+		redirectAuthError(w, r, msg)
 		return
 	}
 
@@ -277,6 +287,15 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.store.WriteAudit(r.Context(), s.defaultOrg, "oidc:"+prov.Slug, "auth.oidc_login_failed", "oidc_provider", prov.ID, map[string]any{
 			"error": err.Error(),
 		})
+		if st.RustDeskCode != "" {
+			_ = s.vk.SaveRustDeskOIDCResult(r.Context(), st.RustDeskCode, valkey.RustDeskOIDCResult{
+				Status:    "error",
+				Error:     err.Error(),
+				CreatedAt: time.Now().UTC(),
+			}, 2*time.Minute)
+			renderRustDeskOIDCResultPage(w, false, err.Error())
+			return
+		}
 		redirectAuthError(w, r, err.Error())
 		return
 	}
@@ -287,6 +306,15 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 			"error":  err.Error(),
 			"groups": ident.Groups,
 		})
+		if st.RustDeskCode != "" {
+			_ = s.vk.SaveRustDeskOIDCResult(r.Context(), st.RustDeskCode, valkey.RustDeskOIDCResult{
+				Status:    "error",
+				Error:     err.Error(),
+				CreatedAt: time.Now().UTC(),
+			}, 2*time.Minute)
+			renderRustDeskOIDCResultPage(w, false, err.Error())
+			return
+		}
 		redirectAuthError(w, r, err.Error())
 		return
 	}
@@ -299,6 +327,15 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 
 	rawToken, err := auth.RandomToken(32)
 	if err != nil {
+		if st.RustDeskCode != "" {
+			_ = s.vk.SaveRustDeskOIDCResult(r.Context(), st.RustDeskCode, valkey.RustDeskOIDCResult{
+				Status:    "error",
+				Error:     "failed to issue session token",
+				CreatedAt: time.Now().UTC(),
+			}, 2*time.Minute)
+			renderRustDeskOIDCResultPage(w, false, "Failed to issue session token.")
+			return
+		}
 		redirectAuthError(w, r, "failed to issue session token")
 		return
 	}
@@ -317,9 +354,34 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:     now.Add(ttl),
 	}
 	if err := s.vk.SaveSession(r.Context(), rawToken, sess, ttl); err != nil {
+		if st.RustDeskCode != "" {
+			renderRustDeskOIDCResultPage(w, false, "Failed to store session.")
+			return
+		}
 		redirectAuthError(w, r, "failed to store session in Valkey")
 		return
 	}
+
+	if st.RustDeskCode != "" {
+		s.store.WriteAudit(r.Context(), s.defaultOrg, user.Email, "auth.rustdesk_oidc_login", "user", user.ID, map[string]any{
+			"provider":  prov.Name,
+			"role":      user.Role,
+			"groups":    ident.Groups,
+			"client_id": st.RustDeskClientID,
+		})
+		if err := s.vk.SaveRustDeskOIDCResult(r.Context(), st.RustDeskCode, valkey.RustDeskOIDCResult{
+			Status:      "ready",
+			AccessToken: rawToken,
+			User:        &sess,
+			CreatedAt:   now,
+		}, 2*time.Minute); err != nil {
+			renderRustDeskOIDCResultPage(w, false, "Failed to complete RustDesk handoff.")
+			return
+		}
+		renderRustDeskOIDCResultPage(w, true, "Authenticated as "+user.Email+". You may close this window and return to RustDesk.")
+		return
+	}
+
 	setSessionCookie(w, r, rawToken, int(ttl.Seconds()))
 	s.store.WriteAudit(r.Context(), s.defaultOrg, user.Email, "auth.oidc_login", "user", user.ID, map[string]any{
 		"provider": prov.Name,
