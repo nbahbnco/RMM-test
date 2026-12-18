@@ -182,7 +182,8 @@ jobs:
 
       - name: Package patched RustDesk source (AGPL-3.0 obligation)
         run: |
-          src=".cache/rustdesk-fork-${RUSTDESK_TAG}"
+          # build-fork.sh names the workdir with an arch suffix since rc7.
+          src=".cache/rustdesk-fork-${RUSTDESK_TAG}-x64"
           # Distributing the compiled sidecar MSI requires shipping the exact
           # patched source alongside it (third_party/rustdesk-fork/README.md).
           cp third_party/rustdesk-fork/apply-rmm-sidecar.py \
