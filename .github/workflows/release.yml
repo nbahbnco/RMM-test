@@ -107,9 +107,11 @@ jobs:
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          # Image tags: versioned (or branch-named) always; :latest only for real releases.
-          IMAGES="ghcr.io/${{ github.repository }}:$TAG"
-          [ "$PUBLISH" = "true" ] && IMAGES="$IMAGES"$'\n'"ghcr.io/${{ github.repository }}:latest"
+          # Image tags: versioned (or branch-named) always; :latest only for
+          # real releases. GHCR requires a lowercase repository name.
+          image_repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          IMAGES="ghcr.io/${image_repo}:$TAG"
+          [ "$PUBLISH" = "true" ] && IMAGES="$IMAGES"$'\n'"ghcr.io/${image_repo}:latest"
           echo "publish_image=$PUBLISH" >> "$GITHUB_ENV"
           echo "image_tags<<EOF" >> "$GITHUB_ENV"
           echo "$IMAGES" >> "$GITHUB_ENV"
