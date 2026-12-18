@@ -67,5 +67,9 @@ RUN go build -trimpath -ldflags="-s -w" \
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=builder /out/rmm-server /usr/local/bin/rmm-server
+# Run unprivileged (trivy DS-0002); both ports are >1024 and the server
+# writes no files at runtime (certs/config come from env or mounts).
+RUN adduser -D -u 10001 rmm
+USER rmm
 EXPOSE 8090 8443
 ENTRYPOINT ["/usr/local/bin/rmm-server"]

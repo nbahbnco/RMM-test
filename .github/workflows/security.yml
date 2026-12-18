@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: google/osv-scanner-action@v2
+      - uses: google/osv-scanner-action@v2.8.0
         with:
           scan-args: |-
             --lockfile=go.mod
