@@ -980,6 +980,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash    TEXT NOT NULL DEFAULT '',
     allowed_org_ids  JSONB NOT NULL DEFAULT '[]'::jsonb,
     enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+    locale           TEXT NOT NULL DEFAULT '',
     last_login_at    TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -988,6 +989,8 @@ CREATE TABLE IF NOT EXISTS users (
         AND auth_source IN ('local', 'oidc')
     )
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locale TEXT NOT NULL DEFAULT '';
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oidc_sub ON users (oidc_provider_id, oidc_subject)

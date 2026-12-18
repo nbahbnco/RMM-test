@@ -55,6 +55,7 @@ type User struct {
 	PasswordHash     string     `json:"-"`
 	AllowedOrgIDs    []string   `json:"allowed_org_ids"`
 	Enabled          bool       `json:"enabled"`
+	Locale           string     `json:"locale,omitempty"`
 	LastLoginAt      *time.Time `json:"last_login_at,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -395,7 +396,7 @@ func scanUser(row pgx.Row) (*User, error) {
 	err := row.Scan(
 		&u.ID, &u.Email, &u.DisplayName, &u.Role, &u.AuthSource,
 		&provID, &provName, &u.OIDCSubject, &u.PasswordHash,
-		&allowedOrgsJSON, &u.Enabled, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt,
+		&allowedOrgsJSON, &u.Enabled, &u.Locale, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -416,7 +417,7 @@ func scanUser(row pgx.Row) (*User, error) {
 const userSelectQuery = `
 	SELECT u.id, u.email, u.display_name, u.role, u.auth_source,
 	       u.oidc_provider_id::text, p.name, u.oidc_subject, u.password_hash,
-	       u.allowed_org_ids, u.enabled, u.last_login_at, u.created_at, u.updated_at
+	       u.allowed_org_ids, u.enabled, u.locale, u.last_login_at, u.created_at, u.updated_at
 	FROM users u
 	LEFT JOIN oidc_providers p ON p.id = u.oidc_provider_id
 `
@@ -450,6 +451,11 @@ func (s *Store) GetUser(ctx context.Context, id string) (*User, error) {
 
 func (s *Store) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	return scanUser(s.pool.QueryRow(ctx, userSelectQuery+` WHERE LOWER(u.email) = LOWER($1)`, strings.TrimSpace(email)))
+}
+
+func (s *Store) UpdateUserLocale(ctx context.Context, userID, locale string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET locale = $2, updated_at = NOW() WHERE id = $1`, strings.TrimSpace(userID), strings.TrimSpace(locale))
+	return err
 }
 
 func normalizeUserRole(role string) string {

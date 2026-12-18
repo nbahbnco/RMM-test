@@ -106,6 +106,8 @@ func (s *Server) AdminMux() http.Handler {
 	mux.HandleFunc("GET /assets/", s.serveWebAsset)
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/ca.pem", s.handleGetCA)
+	mux.HandleFunc("GET /api/v1/ui/prefs", s.handleGetUIPrefs)
+	mux.HandleFunc("POST /api/v1/ui/prefs", s.handleUpdateUIPrefs)
 
 	mux.HandleFunc("GET /api/v1/organizations", s.handleListOrganizations)
 	mux.HandleFunc("POST /api/v1/organizations", s.handleCreateOrganization)
