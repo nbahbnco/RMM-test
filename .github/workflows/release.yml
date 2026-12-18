@@ -78,6 +78,19 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # internal/server/api embeds the built SPA (//go:embed all:webdist) and
+      # agentbin embeds assets/; without a built webdist a fresh checkout fails
+      # to compile, so vet/test need the console built first (same as
+      # scripts/build-server.sh does locally).
+      - name: Build web console
+        run: npm --prefix web ci && npm --prefix web run build
+
       - name: go vet
         run: go vet ./...
 
@@ -197,6 +210,9 @@ jobs:
         run: |
           mkdir -p internal/server/agentbin/assets
           mv rmm-rustdesk-windows-amd64.msi internal/server/agentbin/assets/
+
+      - name: Install web dependencies
+        run: npm --prefix web ci
 
       - name: Build web console, agents and rmm-server
         run: ./scripts/build-server.sh
