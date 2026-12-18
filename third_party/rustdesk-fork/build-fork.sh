@@ -52,6 +52,23 @@ fi
 echo "[2/4] Applying RMMRustDesk sidecar isolation patch..."
 python3 "${SCRIPT_DIR}/apply-rmm-sidecar.py" --src "${WORK_DIR}"
 
+verify_vcpkg_headers() {
+  # Fail fast (with diagnostics) if vcpkg exited 0 but did not actually place
+  # the codec headers where the Rust build scripts look.
+  inc="${VCPKG_ROOT:-C:/vcpkg}/installed/${VCPKG_TRIPLET}/include"
+  echo "[deps] triplet=${VCPKG_TRIPLET} header dir=${inc}"
+  for h in opus/opus_multistream.h vpx/vp8.h aom/aom_encoder.h; do
+    if [ ! -f "${inc}/${h}" ]; then
+      echo "error: ${h} missing after vcpkg install" >&2
+      vcpkg list || true
+      ls "${VCPKG_ROOT:-C:/vcpkg}/installed" || true
+      ls "${inc}" || true
+      exit 1
+    fi
+  done
+  echo "[deps] vcpkg headers OK"
+}
+
 echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
 (
   cd "${WORK_DIR}"
@@ -62,6 +79,7 @@ echo "[3/4] Building Windows release binary and MSI (${RUSTDESK_ARCH})..."
   if [ "${RUSTDESK_HWCODEC:-1}" = "1" ]; then
     # Full manifest install (build.py at tag 1.5.3 has no --vcpkg flag).
     VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
+    verify_vcpkg_headers
     python3 build.py --flutter --hwcodec --vram
   else
     # RUSTDESK_HWCODEC=0 (test releases): software codecs only. FFmpeg/mfx
@@ -77,6 +95,7 @@ with open("vcpkg.json", "w") as f:
     json.dump(m, f, indent=2)
 '
     VCPKG_DEFAULT_TRIPLET="${VCPKG_TRIPLET}" vcpkg install
+    verify_vcpkg_headers
     python3 build.py --flutter
   fi
 )
