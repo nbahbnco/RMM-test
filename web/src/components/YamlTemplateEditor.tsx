@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Tag } from '@carbon/react';
+import { useI18n } from '../i18n';
 import { YamlHighlightedText } from './YamlHighlight';
 import {
   getYamlCompletions,
@@ -27,6 +28,7 @@ export function YamlTemplateEditor({
   readOnly?: boolean;
   onDiagnosticsChange?: (diags: YamlDiagnostic[]) => void;
 }) {
+  const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
