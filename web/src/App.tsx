@@ -17,6 +17,7 @@ import { SecurityBaselinesView } from './views/SecurityBaselinesView';
 import { SettingsView } from './views/SettingsView';
 import { SoftwareDeploymentsView } from './views/SoftwareDeploymentsView';
 import { TemplateStudioView } from './views/TemplateStudioView';
+import { UserManagementView } from './views/UserManagementView';
 import { WindowsUpdatesView } from './views/WindowsUpdatesView';
 
 function ConsoleRouter() {
@@ -38,6 +39,7 @@ function ConsoleRouter() {
       {activeView === 'live' && <LiveTroubleshootingView />}
       {activeView === 'monitor' && <InventoryMonitoringView />}
       {activeView === 'jobs' && <JobsView />}
+      {activeView === 'users' && <UserManagementView />}
       {activeView === 'auth' && <AuthGovernanceView />}
       {activeView === 'settings' && <SettingsView />}
       {activeView === 'docs' && <DocsView />}

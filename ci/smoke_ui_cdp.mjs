@@ -165,6 +165,7 @@ const VIEWS = [
   { id: 'live', title: 'Live Troubleshooting' },
   { id: 'monitor', title: 'Inventory & Monitoring' },
   { id: 'jobs', title: 'Jobs & Activity' },
+  { id: 'users', title: 'User Management & Audit Reports' },
   { id: 'auth', title: 'OIDC, RBAC & Governance' },
   { id: 'settings', title: 'Console & Server Settings' },
   { id: 'docs', title: 'User Manual' },
@@ -370,6 +371,43 @@ async function main() {
       'ui.interactive.scripts_targeting',
       scriptsOk ? 'pass' : 'fail',
       JSON.stringify(scriptsCheck),
+    );
+
+    // 4c. Interactive check: User Management & ISO 27001 Audit Report exports (CSV + PDF)
+    await cdp.eval(`document.querySelector('a[href="#users"]')?.click()`);
+    await sleep(300);
+    await cdp.eval(`(() => {
+      const tab = Array.from(document.querySelectorAll('[role="tab"]')).find((t) => t.textContent.includes('ISO 27001'));
+      if (tab) tab.click();
+    })()`);
+    await sleep(400);
+    if (args.screenshotsDir) {
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(args.screenshotsDir, 'users-audit-iso27001.png'), Buffer.from(shot.data, 'base64'));
+    }
+    const exportCheck = await cdp.eval(`(async () => {
+      const csvRes = await fetch('/api/v1/audit-logs/export?format=csv&lang=es', { credentials: 'same-origin' });
+      const csvText = await csvRes.text();
+      const csvHash = csvRes.headers.get('X-Audit-Payload-SHA256') || '';
+      const pdfRes = await fetch('/api/v1/audit-logs/export?format=pdf&lang=es', { credentials: 'same-origin' });
+      const pdfBuf = new Uint8Array(await pdfRes.arrayBuffer());
+      const pdfHead = String.fromCharCode(...pdfBuf.slice(0, 8));
+      const pdfHash = pdfRes.headers.get('X-Audit-Payload-SHA256') || '';
+      const hasBtns = Boolean(document.querySelector('#audit-export-csv') && document.querySelector('#audit-export-pdf'));
+      return {
+        hasBtns,
+        csvStatus: csvRes.status,
+        csvOk: csvRes.ok && csvText.includes('iso_control') && csvHash.length === 64,
+        pdfStatus: pdfRes.status,
+        pdfType: pdfRes.headers.get('Content-Type') || '',
+        pdfBytes: pdfBuf.length,
+        pdfOk: pdfRes.ok && pdfHead.startsWith('%PDF-1.4') && pdfHash.length === 64,
+      };
+    })()`);
+    record(
+      'ui.interactive.iso27001_audit_export',
+      exportCheck?.hasBtns && exportCheck?.csvOk && exportCheck?.pdfOk ? 'pass' : 'fail',
+      JSON.stringify(exportCheck),
     );
 
     // 5. Interactive check: Security Baselines compiler preview

@@ -147,6 +147,7 @@ export function CarbonShell({
       key: 'config',
       title: t('nav.group.config'),
       items: [
+        { id: 'users', label: t('nav.users'), icon: UserAdmin },
         { id: 'auth', label: t('nav.auth'), icon: Locked },
         { id: 'settings', label: t('nav.settings'), icon: Settings },
         { id: 'docs', label: t('nav.docs'), icon: Book },

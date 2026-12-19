@@ -106,7 +106,10 @@ type AuditLogFilter struct {
 	Action     string
 	TargetType string
 	Query      string
+	From       *time.Time
+	To         *time.Time
 	Limit      int
+	Ascending  bool
 }
 
 var slugSanitizer = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -738,14 +741,7 @@ func (s *Store) DecideScriptApproval(
 
 // --- Immutable Audit Logs ---
 
-func (s *Store) ListAuditLogs(ctx context.Context, f AuditLogFilter) ([]AuditLogEntry, error) {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
-	if f.Limit > 500 {
-		f.Limit = 500
-	}
-
+func buildAuditLogWhere(f AuditLogFilter) (string, []any, int) {
 	var conds []string
 	var args []any
 	idx := 1
@@ -775,16 +771,59 @@ func (s *Store) ListAuditLogs(ctx context.Context, f AuditLogFilter) ([]AuditLog
 		args = append(args, "%"+strings.ToLower(v)+"%")
 		idx++
 	}
+	if f.From != nil {
+		conds = append(conds, fmt.Sprintf("a.created_at >= $%d", idx))
+		args = append(args, f.From.UTC())
+		idx++
+	}
+	if f.To != nil {
+		conds = append(conds, fmt.Sprintf("a.created_at <= $%d", idx))
+		args = append(args, f.To.UTC())
+		idx++
+	}
 
+	if len(conds) == 0 {
+		return "", args, idx
+	}
+	return " WHERE " + strings.Join(conds, " AND "), args, idx
+}
+
+func (s *Store) CountAuditLogs(ctx context.Context, f AuditLogFilter) (int, error) {
+	where, args, _ := buildAuditLogWhere(f)
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM audit_logs a`+where, args...).Scan(&n)
+	return n, err
+}
+
+func (s *Store) ListAuditLogs(ctx context.Context, f AuditLogFilter) ([]AuditLogEntry, error) {
+	if f.Limit <= 0 {
+		f.Limit = 100
+	}
+	if f.Limit > 500 {
+		f.Limit = 500
+	}
+	return s.queryAuditLogs(ctx, f)
+}
+
+// ListAuditLogsForExport fetches up to 10,000 matching audit records for compliance reports.
+func (s *Store) ListAuditLogsForExport(ctx context.Context, f AuditLogFilter) ([]AuditLogEntry, error) {
+	if f.Limit <= 0 || f.Limit > 10000 {
+		f.Limit = 10000
+	}
+	return s.queryAuditLogs(ctx, f)
+}
+
+func (s *Store) queryAuditLogs(ctx context.Context, f AuditLogFilter) ([]AuditLogEntry, error) {
+	where, args, idx := buildAuditLogWhere(f)
+	order := "DESC"
+	if f.Ascending {
+		order = "ASC"
+	}
 	q := `
 		SELECT a.id, a.org_id::text, o.name, a.actor, a.action, a.target_type, a.target_id, a.details, a.created_at
 		FROM audit_logs a
 		LEFT JOIN organizations o ON o.id = a.org_id
-	`
-	if len(conds) > 0 {
-		q += " WHERE " + strings.Join(conds, " AND ")
-	}
-	q += fmt.Sprintf(" ORDER BY a.created_at DESC LIMIT $%d", idx)
+	` + where + fmt.Sprintf(" ORDER BY a.created_at %s, a.id %s LIMIT $%d", order, order, idx)
 	args = append(args, f.Limit)
 
 	rows, err := s.pool.Query(ctx, q, args...)

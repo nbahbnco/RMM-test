@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -815,16 +814,12 @@ func (s *Server) handleRejectScriptRequest(w http.ResponseWriter, r *http.Reques
 // --- Immutable Audit Logs ---
 
 func (s *Server) handleListAuditLogs(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	logs, err := s.store.ListAuditLogs(r.Context(), db.AuditLogFilter{
-		OrgID:      q.Get("org_id"),
-		Actor:      q.Get("actor"),
-		Action:     q.Get("action"),
-		TargetType: q.Get("target_type"),
-		Query:      q.Get("q"),
-		Limit:      limit,
-	})
+	filter, err := parseAuditFilterFromReq(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	logs, err := s.store.ListAuditLogs(r.Context(), filter)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

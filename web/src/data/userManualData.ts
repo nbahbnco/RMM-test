@@ -1206,6 +1206,37 @@ detection_rule:
     ],
   },
   {
+    id: 'users',
+    group: 'config',
+    title: 'User Management & Audit Reports',
+    purpose:
+      'Create, edit, enable, disable, and delete operator accounts, scope access by organization, and export ISO/IEC 27001:2022 audit evidence reports in CSV or PDF format with SHA-256 integrity hashes.',
+    procedures: [
+      {
+        title: 'Create or update a console user',
+        steps: [
+          'Open User Management and click Create Local User (or Edit on an existing row).',
+          'Set Email, Display Name, and Role (Admin, Operator, or Viewer).',
+          'Optionally select specific Allowed Organizations. Leave empty to grant access across every organization.',
+          'Provide an initial Password (or reset password when editing) and click Save User.',
+        ],
+      },
+      {
+        title: 'Download an ISO/IEC 27001:2022 audit report (CSV or PDF)',
+        steps: [
+          'Open the ISO 27001 Audit Reports tab inside User Management.',
+          'Select a Date Range (or click a quick preset: 24h, 7d, 30d, 90d, All time) and optionally filter by Organization, Actor, Action, Target Type, or free-text search.',
+          'Choose the Report Language (English or Español) and keep Include User Access Rights Review (ISO 27001 A.5.18) enabled for PDF compliance reviews.',
+          'Click Download PDF (ISO 27001) for a formatted A4 landscape report with executive summary, Annex A control mapping, access inventory, chronological event log, SHA-256 digest, and auditor sign-off block—or click Download CSV for spreadsheet/SIEM ingestion.',
+        ],
+      },
+    ],
+    tips: [
+      'Every exported report records an audit.report.export event in the immutable audit log for ISO/IEC 27001:2022 A.8.15 accountability.',
+      'CSV exports include a UTF-8 BOM for clean accent rendering in Excel and neutralize spreadsheet formula prefixes.',
+    ],
+  },
+  {
     id: 'auth',
     group: 'config',
     title: 'OIDC & Authentication',

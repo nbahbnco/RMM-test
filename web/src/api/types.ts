@@ -13,6 +13,7 @@ export type ViewId =
   | 'live'
   | 'monitor'
   | 'jobs'
+  | 'users'
   | 'auth'
   | 'settings'
   | 'docs';

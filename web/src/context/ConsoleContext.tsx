@@ -109,6 +109,7 @@ const VALID_VIEWS = new Set<ViewId>([
   'live',
   'monitor',
   'jobs',
+  'users',
   'auth',
   'settings',
   'docs',
