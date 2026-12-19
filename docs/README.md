@@ -155,6 +155,7 @@ mapping and the audit trail (`server/auth`, `server/api` middleware):
 | [versionutil.md](shared/versionutil.md) | `pkg/versionutil` | version parsing/comparison & "does target satisfy?" rules |
 | [entrypoints.md](shared/entrypoints.md) | `cmd/rmm-server`, `cmd/rmm-agent` | mains, subcommands, env vars, startup wiring |
 | [operations.md](shared/operations.md) | `Makefile`, `deploy/`, `ci/` | build matrix, compose stack, S3 config, Windows smoke harness |
+| [deployment.md](shared/deployment.md) | Docker / OCI, Podman, Kubernetes, Swarm | production deployment guide, GHCR registry, env vars, reverse proxy, URL migration, backups |
 | [rustdesk.md](shared/rustdesk.md) | `catalog/builtin/rustdesk.yaml`, `api/handlers.go`, `agent/sysinfo` | managed RustDesk MSI deployment, 25s Peer ID discovery, and Ed25519-signed JIT OTP brokering |
 | [console-tabs.md](shared/console-tabs.md) | `web/src/views/*` | tab-by-tab guide explaining how every view, sub-tab, and key action works end-to-end |
 

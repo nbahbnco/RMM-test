@@ -124,6 +124,7 @@ The Console tour in `docs/README.md` is powered by real captures, not mocks:
 
 ## See also
 
+`docs/shared/deployment.md` (production Docker Compose, Podman/Quadlet, Kubernetes, Swarm, GHCR & URL migration),
 `docs/shared/entrypoints` (server/agent env vars + subcommands),
 `docs/server/storage` (S3 buckets/presign), `docs/server/db` (migrations),
 `docs/shared/pki` (what lives in the state dir).
