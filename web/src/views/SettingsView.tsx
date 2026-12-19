@@ -19,6 +19,7 @@ import {
 import { Copy, Download, Launch, Light, Moon } from '@carbon/icons-react';
 import { apiJSON, formatBytes } from '../api/client';
 import type { RustDeskRelayConfig } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
 
@@ -49,7 +50,10 @@ export function SettingsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('settings.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('settings.title')}</h1>
+            <PageHelpLink viewId="settings" />
+          </div>
           <p className="rmm-page-subtitle">{t('settings.subtitle')}</p>
         </div>
       </div>

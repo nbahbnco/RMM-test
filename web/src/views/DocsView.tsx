@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Accordion,
   AccordionItem,
   Button,
+  InlineNotification,
   Search,
   Stack,
   Tab,
@@ -18,24 +19,22 @@ import type { ViewId } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
-interface DocSubSection {
+interface ManualProcedure {
   title: string;
-  description: string;
+  steps: string[];
 }
 
-interface DocTabEntry {
+interface ManualPageEntry {
   id: Exclude<ViewId, 'docs'>;
   group: 'fleet' | 'automation' | 'security' | 'support' | 'config';
   title: string;
-  summary: string;
-  subSections: DocSubSection[];
-  mechanics: string[];
-  endpoints: string[];
-  modules: string[];
+  purpose: string;
+  procedures: ManualProcedure[];
+  tips: string[];
 }
 
-const GROUP_META: { key: 'all' | DocTabEntry['group']; label: string }[] = [
-  { key: 'all', label: 'All Tabs (16)' },
+const GROUP_META: { key: 'all' | ManualPageEntry['group']; label: string }[] = [
+  { key: 'all', label: 'All Pages (16)' },
   { key: 'fleet', label: 'Fleet & Tenancy' },
   { key: 'automation', label: 'Automation & Policies' },
   { key: 'security', label: 'Security & Compliance' },
@@ -43,484 +42,638 @@ const GROUP_META: { key: 'all' | DocTabEntry['group']; label: string }[] = [
   { key: 'config', label: 'Configuration' },
 ];
 
-const DOC_ENTRIES: DocTabEntry[] = [
+const MANUAL_ENTRIES: ManualPageEntry[] = [
   {
     id: 'endpoints',
     group: 'fleet',
     title: 'Endpoints & Fleet',
-    summary: 'Live roster of enrolled devices with tenant filtering, batch targeting, and quick jump actions.',
-    subSections: [
+    purpose:
+      'Your central list of enrolled computers. Use it to see which machines are online, organize them by customer or group, and select devices for bulk actions.',
+    procedures: [
       {
-        title: 'Filtering & Search',
-        description:
-          'Filter endpoints by organization, online/offline status, or search by hostname, OS version, active user, or agent ID.',
+        title: 'Find specific computers',
+        steps: [
+          'Use the Organization dropdown to focus on one customer, or leave it on All Organizations.',
+          'Use the Status dropdown to filter between Online and Offline devices.',
+          'Type in the search box to match a hostname, operating system version, signed-in user, or device ID.',
+        ],
       },
       {
-        title: 'Classify / Edit Modal',
-        description:
-          'Move an endpoint between organizations and update its Global Computer Group and Org Group memberships so targeting updates immediately.',
+        title: 'Move a computer or change its groups',
+        steps: [
+          'Click the Edit (pencil) button on the computer row.',
+          'Choose the target Organization.',
+          'Check or uncheck the Global Computer Groups (e.g., Laptops, Servers) and Organization Groups (e.g., Finance).',
+          'Click Save. Policies, updates, and targeting rules immediately reflect the new assignment.',
+        ],
       },
       {
-        title: 'Batch Selection & Quick Actions',
-        description:
-          'Select multiple devices to carry them into Remote Scripting, Software & Deployments, Windows Updates, or Inventory & Monitoring. Row buttons launch Live Troubleshooting directly.',
+        title: 'Run an action on multiple computers at once',
+        steps: [
+          'Tick the checkboxes next to the computers you want to target (or tick the header box to select all visible rows).',
+          'Use the batch action bar at the top of the table to jump straight to Remote Scripting, Software & Deployments, Windows Updates, or Inventory & Monitoring with those computers pre-selected.',
+          'To clear the selection, click Clear in the top header bar.',
+        ],
+      },
+      {
+        title: 'Open live support for one computer',
+        steps: [
+          'Click the Terminal icon on the right side of an online computer row to jump straight into Live Troubleshooting pre-connected to that machine.',
+        ],
       },
     ],
-    mechanics: [
-      'Online presence is tracked via Valkey heartbeats; durable host metadata lives in PostgreSQL.',
-      'Users restricted by allowed_org_ids only see devices inside their permitted organizations.',
+    tips: [
+      'A computer shows Online as soon as it checks in. If a machine appears Offline after a restart, wait up to a minute or click the Refresh button in the top bar.',
+      'If your account is restricted to specific organizations, only computers in those organizations appear in this list.',
     ],
-    endpoints: ['PATCH /api/v1/agents/{id}'],
-    modules: ['server/hub', 'server/db', 'agent/client', 'agent/sysinfo'],
   },
   {
     id: 'orgs',
     group: 'fleet',
     title: 'Organizations & Groups',
-    summary: 'Multi-tenant organization hierarchy, device grouping, and agent enrollment bootstrap tokens.',
-    subSections: [
+    purpose:
+      'Set up customers (Organizations), organize devices into reusable groups, and create Enrollment Tokens used when installing the agent on new computers.',
+    procedures: [
       {
-        title: 'Organizations',
-        description: 'Create, edit, and remove MSP customer tenants. Deletion is blocked while enrolled agents remain attached.',
+        title: 'Create a customer organization',
+        steps: [
+          'Open the Organizations tab.',
+          'Click New Organization, enter the customer name (and optional description), and save.',
+          'Note: You cannot delete an organization while computers are still enrolled in it—move or remove those devices first.',
+        ],
       },
       {
-        title: 'Global Computer Groups',
-        description: 'Cross-tenant device classes (Workstations, Laptops, Servers, Virtual Machines, Kiosks) for uniform targeting.',
+        title: 'Create Global Computer Groups',
+        steps: [
+          'Open the Global Computer Groups tab to define device types shared across all customers (such as Workstations, Laptops, Servers, or Kiosks).',
+          'Click New Group, pick a name and color badge, and save.',
+        ],
       },
       {
-        title: 'Organization Groups',
-        description: 'Tenant-scoped sub-groups belonging to a single organization (e.g., Finance, Branch offices).',
+        title: 'Create Organization Groups',
+        steps: [
+          'Open the Organization Groups tab to create department or site groups belonging to a single customer (for example, Branch-North or Accounting).',
+          'Select the Organization, enter the group name, and save.',
+        ],
       },
       {
-        title: 'Enrollment Tokens',
-        description:
-          'Mint and revoke bootstrap tokens bound to an organization and optional default groups. Used during rmm-agent.exe install to sign the CSR and pin the Ed25519 key.',
+        title: 'Create and use an Enrollment Token',
+        steps: [
+          'Open the Enrollment Tokens tab.',
+          'Click New Token, pick the Organization, and optionally choose default Global or Organization Groups so newly installed computers are classified automatically.',
+          'Copy the generated token and provide it when installing the Windows MSI or running the agent installer.',
+          'To stop a token from enrolling new machines, click Revoke next to it.',
+        ],
       },
     ],
-    mechanics: [
-      'Tokens establish trust-on-first-use enrollment against the internal Root CA.',
-      'Group assignments automatically drive script, software, update, and policy targeting.',
+    tips: [
+      'The Copy icon in the top header bar always copies the first active (non-revoked) enrollment token so you do not have to switch tabs during onboarding.',
     ],
-    endpoints: ['POST/PATCH/DELETE /api/v1/organizations', 'POST /api/v1/groups', 'POST /api/v1/tokens'],
-    modules: ['server/db', 'agent/config', 'shared/pki'],
   },
   {
     id: 'scripts',
     group: 'automation',
     title: 'Remote Scripting',
-    summary: 'Dispatch ad-hoc or saved Ed25519-signed scripts across endpoints, orgs, or groups with live output streaming.',
-    subSections: [
+    purpose:
+      'Run PowerShell, Command Prompt, or Bash scripts on one or many computers, save reusable scripts in a library, and watch output stream in real time.',
+    procedures: [
       {
-        title: 'Saved Script Library',
-        description: 'Create and reuse versioned scripts stored as TEXT in PostgreSQL with atomic Ed25519 signing.',
+        title: 'Run an ad-hoc script right now',
+        steps: [
+          'Choose the target computers (pre-filled if you selected rows in Endpoints & Fleet) or target by Organization/Group.',
+          'Pick the shell (PowerShell 5.1, PowerShell 7, CMD, or Bash).',
+          'Choose who the script runs as: SYSTEM (full administrator background context) or Active User (the desktop user currently logged in).',
+          'Enter or paste your script code and optionally add any secret environment variables needed only for this run.',
+          'Click Run Script. The Live Job Output drawer opens at the bottom and displays results line by line.',
+        ],
       },
       {
-        title: 'Shell & Execution Context',
-        description:
-          'Supports PowerShell 5.1, PowerShell 7 (pwsh), cmd.exe, and bash running as SYSTEM or active_user (WTSQueryUserToken + CreateProcessAsUser).',
+        title: 'Save and reuse a script',
+        steps: [
+          'Click Save to Library after writing a script, give it a clear name, and save.',
+          'Next time, pick it from the Saved Scripts list to load its code into the editor before running.',
+        ],
       },
       {
-        title: 'Ephemeral Secret Env Vars',
-        description: 'Secret environment variables are delivered only in the live job envelope and redacted from jobs.payload in PostgreSQL.',
-      },
-      {
-        title: 'Four-Eyes Approval & Offline Queue',
-        description:
-          'High-risk runs pause in pending state until approved by a second operator. Offline agents receive queued jobs on reconnect.',
+        title: 'Handle Four-Eyes approval (when enabled)',
+        steps: [
+          'If your environment requires two-person approval for scripts, clicking Run places the job in Pending Approval instead of running immediately.',
+          'A second authorized operator must open OIDC & Authentication → Script Approvals and click Approve before the script executes.',
+        ],
       },
     ],
-    mechanics: [
-      'Live stdout/stderr streams via Valkey Pub/Sub -> SSE into the bottom Live Job Output Drawer.',
-      'Windows executions run inside a Job Object so timeouts terminate the full process tree.',
+    tips: [
+      'If a targeted computer is currently offline, the script is queued and executes automatically the next time the computer connects.',
+      'Secret environment variables are stripped from job history after dispatch so passwords or tokens are never left in plain sight.',
+      'Set a sensible timeout—if a script hangs on Windows, the entire process tree it launched is cleaned up automatically.',
     ],
-    endpoints: ['POST /api/v1/jobs/script', 'GET/POST /api/v1/scripts'],
-    modules: ['server/api', 'shared/protocol', 'shared/pki', 'agent/executor'],
   },
   {
     id: 'apps',
     group: 'automation',
     title: 'Software & Deployments',
-    summary: 'Desired-state application deployment with SeaweedFS S3 artifact hosting, upstream checks, and version pinning.',
-    subSections: [
+    purpose:
+      'Install, pin, monitor, and upgrade applications across your fleet from either your own uploaded installers or the built-in software catalog.',
+    procedures: [
       {
-        title: 'Packages',
-        description:
-          'Upload .msi/.exe/.zip installers directly to SeaweedFS S3 via presigned URLs, track SHA-256 digests, pin versions, check upstream releases, and launch one-click upgrades.',
+        title: 'Deploy an app from the Built-in Catalog',
+        steps: [
+          'Open the Built-in Catalog tab.',
+          'Browse or search for an application and click Add / Import to copy it into your Packages list.',
+          'Switch to the Packages tab, select target computers or groups, and click Deploy.',
+        ],
       },
       {
-        title: 'Deployments',
-        description:
-          'Monitors the per-endpoint state machine (pending -> downloading -> installing -> installed/failed) with up to 3 automatic retries plus manual Retry and Delete controls.',
+        title: 'Upload your own installer package',
+        steps: [
+          'Open the Packages tab and click New Package (or Upload).',
+          'Select your .msi, .exe, or .zip installer file and provide the silent install flags and detection rule.',
+          'Once uploaded, assign it to organizations, groups, or individual devices.',
+        ],
       },
       {
-        title: 'Built-in Catalog',
-        description: 'Browse pre-configured YAML blueprints bundled with the server and instantiate them into Packages in one click.',
+        title: 'Pin a version or roll out an upgrade',
+        steps: [
+          'In the Packages tab, switch a package between Latest and Pinned mode if you need to hold a specific version.',
+          'When a newer upstream version is detected, click Upgrade to roll the new version out to all assigned machines.',
+        ],
+      },
+      {
+        title: 'Track and retry deployments',
+        steps: [
+          'Open the Deployments tab to monitor progress (Pending, Downloading, Installing, Installed, Failed).',
+          'Failed deployments automatically retry up to 3 times. After fixing the root cause, click Retry to run an entry again or Delete to remove the assignment.',
+        ],
       },
     ],
-    mechanics: [
-      'Heavy installer binaries never flow through PostgreSQL or the Go API; agents download directly from SeaweedFS S3 via short-lived presigned URLs.',
-      'Newly enrolled or offline endpoints automatically converge on desired-state assignments when they connect.',
+    tips: [
+      'Installers are delivered directly from artifact storage, so rolling out a large package to many computers does not slow down the console.',
+      'New computers joining a group with assigned packages receive those apps automatically on check-in.',
     ],
-    endpoints: ['GET/POST /api/v1/packages', 'POST /api/v1/packages/{id}/upgrade', 'POST /api/v1/deployments/{id}/retry'],
-    modules: ['server/catalog', 'server/storage', 'agent/installer', 'shared/versionutil'],
   },
   {
     id: 'studio',
     group: 'automation',
     title: 'YAML Template Studio',
-    summary: 'Author, validate, and preview reusable YAML package blueprints with inheritance.',
-    subSections: [
+    purpose:
+      'Create and test reusable YAML recipes for installing applications, including inheriting common defaults from built-in base templates.',
+    procedures: [
       {
-        title: 'Inheritance & Validation',
-        description:
-          'Templates can extend base blueprints (e.g., extends: msi). Preview/Validate resolves inheritance chains, silent flags, detection rules, and installer types without saving.',
+        title: 'Inspect an existing template',
+        steps: [
+          'Filter by template type or search in the left-hand list.',
+          'Click any template to view its YAML definition. Built-in templates are read-only reference examples.',
+        ],
       },
       {
-        title: 'Built-in vs. Custom Templates',
-        description:
-          'Built-in templates are read-only. Custom templates are saved atomically in PostgreSQL and can automatically infer upstream version checks.',
+        title: 'Create and validate a custom template',
+        steps: [
+          'Click New Template to start from a working MSI example.',
+          'Change the slug, name, version, download URL, and silent arguments (or use extends to inherit from another template).',
+          'Click Preview / Validate to verify the YAML syntax and see the resolved installer settings before saving.',
+          'Click Save once validation succeeds. Your template becomes available for package creation.',
+        ],
+      },
+      {
+        title: 'Edit or delete a custom template',
+        steps: [
+          'Select your custom template from the list, edit the YAML, validate, and click Save.',
+          'Click Delete if you no longer need a custom template.',
+        ],
       },
     ],
-    mechanics: ['Templates live as plain YAML text in PostgreSQL for atomic updates and search.'],
-    endpoints: ['GET /api/v1/templates', 'POST /api/v1/templates/preview', 'POST/PUT /api/v1/templates'],
-    modules: ['server/catalog', 'shared/versionutil'],
+    tips: [
+      'Always click Preview / Validate before saving so inheritance overrides and missing fields are caught immediately.',
+    ],
   },
   {
     id: 'admx',
     group: 'automation',
     title: 'ADMX Templates',
-    summary: 'Parse, configure, preview, and enforce authentic Windows Group Policy (.admx/.adml) bundles.',
-    subSections: [
+    purpose:
+      'Configure Windows and browser Group Policy settings (Chrome, Edge, Firefox, Brave, or your own vendor .admx/.adml files) and enforce them on endpoints without Active Directory.',
+    procedures: [
       {
-        title: 'ADMX Policy Builder',
-        description:
-          'Select built-in bundles (Chrome, Edge, Firefox, Brave, Windows Security Baseline) or upload custom .admx/.adml XML pairs, configure options, and export .reg previews.',
+        title: 'Configure policies using a built-in bundle',
+        steps: [
+          'Open the ADMX Policy Builder tab.',
+          'Choose a template bundle (such as Google Chrome or Microsoft Edge).',
+          'Search or browse categories, enable/disable individual policies, and fill in their option fields.',
+          'Use Preview to inspect the exact registry changes that will be applied (or export a .reg file).',
+        ],
       },
       {
-        title: 'Saved Policies',
-        description: 'Store reusable configured policy profiles in PostgreSQL for consistent org/group rollouts.',
+        title: 'Import a custom vendor ADMX/ADML template',
+        steps: [
+          'Click Upload Custom ADMX in the Policy Builder.',
+          'Provide both the .admx definition file and its matching .adml language file, then save.',
+          'Select the newly uploaded template from the dropdown to configure its settings.',
+        ],
       },
       {
-        title: 'Deployments',
-        description: 'Tracks per-endpoint enforcement status with bounded 3-attempt retries and read-back verification.',
+        title: 'Save and deploy a policy profile',
+        steps: [
+          'Save your configured selections as a named profile so it appears in Saved Policies.',
+          'From Saved Policies, click Deploy and choose target endpoints, organizations, or groups.',
+          'Check the Deployments tab to verify each computer applied and read back the expected values.',
+        ],
       },
     ],
-    mechanics: [
-      'The Windows agent writes keys natively via golang.org/x/sys/windows/registry (zero reg.exe shelling), supporting WOW6432 views and HKCU-from-Session-0 SID mapping.',
+    tips: [
+      'User-scoped policies automatically target the currently signed-in Windows user profile—even though the agent runs in the background.',
     ],
-    endpoints: ['GET/POST /api/v1/admx/templates', 'POST /api/v1/admx/templates/{slug}'],
-    modules: ['server/admx', 'agent/winreg'],
   },
   {
     id: 'registry',
     group: 'automation',
     title: 'Registry Editor',
-    summary: 'Compose declarative Windows Registry key/value operations without authoring ADMX XML.',
-    subSections: [
+    purpose:
+      'Push specific Windows Registry additions, updates, or deletions to endpoints in repeatable, auditable batches without needing ADMX files.',
+    procedures: [
       {
-        title: 'Operation Builder',
-        description:
-          'Build set/delete batches across HKLM, HKCU, HKCR, and HKU supporting REG_SZ, REG_EXPAND_SZ, REG_DWORD, REG_QWORD, REG_MULTI_SZ, REG_BINARY, WOW6432 targeting, and subkey clearing.',
+        title: 'Build a registry operation batch',
+        steps: [
+          'Open the Operation Builder tab.',
+          'Add an operation: choose the hive (HKLM, HKCU, HKCR, HKU), key path, value name, data type (String, DWORD, QWORD, Multi-String, Binary), and action (Set or Delete).',
+          'Enable the 32-bit WOW64 option only when targeting legacy 32-bit application keys.',
+          'Repeat to add as many entries as needed, then preview or export as a .reg file to double-check.',
+        ],
       },
       {
-        title: 'Saved Policies',
-        description: 'Save named operation bundles in PostgreSQL and generate .reg exports.',
-      },
-      {
-        title: 'Deployments',
-        description: 'Push profiles to endpoints or groups and inspect verification outcomes per device.',
+        title: 'Save and enforce on endpoints',
+        steps: [
+          'Give the batch a descriptive name and save it to Saved Policies.',
+          'Deploy it to selected endpoints, organizations, or groups.',
+          'Open the Deployments tab to confirm every machine applied the changes cleanly.',
+        ],
       },
     ],
-    mechanics: ['Uses the same native winreg agent executor and read-back compliance check as ADMX Templates.'],
-    endpoints: ['GET/POST /api/v1/registry/policies'],
-    modules: ['server/admx', 'agent/winreg'],
+    tips: [
+      'Double-check registry paths before deploying Delete operations—always review the .reg preview first.',
+    ],
   },
   {
     id: 'baselines',
     group: 'security',
     title: 'Security Baselines',
-    summary: 'CIS/Microsoft-aligned Windows hardening profiles compiled directly into auditable ADMX registry operations.',
-    subSections: [
+    purpose:
+      'Harden Windows computers quickly using the built-in Microsoft Windows Security Baseline (61 settings across 10 domains) and one-click presets.',
+    procedures: [
       {
-        title: 'Baseline Configurator',
-        description:
-          'Loads the built-in Microsoft Windows Security Baseline (61 policies across 10 SCT domains) and one-click presets. Compile produces the exact .reg preview before rollout.',
+        title: 'Choose and customize a hardening preset',
+        steps: [
+          'Open the Baseline Configurator tab.',
+          'Pick a starting preset (or keep the recommended defaults) and review each domain section.',
+          'Toggle individual settings on/off if a specific customer app requires an exception.',
+        ],
       },
       {
-        title: 'Saved Baselines',
-        description: 'Store customized hardening profiles in PostgreSQL for fleet standardization.',
+        title: 'Preview before applying',
+        steps: [
+          'Click Compile / Preview to generate the exact .reg output for your baseline.',
+          'Confirm every setting matches your intended change before pushing to production.',
+        ],
       },
       {
-        title: 'Deployments',
-        description: 'Track stateful enforcement and compliance across targeted endpoints.',
+        title: 'Save and roll out to computers',
+        steps: [
+          'Save the baseline so it appears under Saved Baselines.',
+          'Deploy to a pilot group first, confirm results in the Deployments tab, and then roll out to the rest of the organization.',
+        ],
       },
     ],
-    mechanics: ['Compiles cleanly through the server ADMX compiler into verifiable winreg operations.'],
-    endpoints: ['GET /api/v1/baselines/catalog', 'POST /api/v1/baselines/compile'],
-    modules: ['server/admx', 'agent/winreg'],
+    tips: [
+      'Always test a strict baseline on one pilot machine first—hardening rules such as legacy protocol disables can affect older line-of-business software.',
+    ],
   },
   {
     id: 'updates',
     group: 'security',
     title: 'Windows Updates',
-    summary: 'Native Windows Update Agent (WUA) COM compliance scanning, KB rollouts, and reboot control.',
-    subSections: [
+    purpose:
+      'Monitor missing Windows patches across your fleet, inspect per-computer pending updates, and schedule KB installations with controlled reboot behavior.',
+    procedures: [
       {
-        title: 'Endpoint Compliance',
-        description:
-          'Shows last scan time, pending update counts, critical/security breakdown, and reboot-pending status. Click any endpoint for Pending Updates and Recent History modals.',
+        title: 'Check patch compliance across computers',
+        steps: [
+          'Open the Endpoint Compliance tab to see pending total, security, and critical update counts alongside reboot-pending indicators.',
+          'Click Scan Now to request a fresh update check from selected computers.',
+          'Click any computer row to open its detail window with the Pending Updates and Recent History tabs.',
+        ],
       },
       {
-        title: 'Rollout Deployments',
-        description:
-          'Dispatch stateful 3-attempt patch installations by KB, UpdateID, or category with opt-in auto_reboot.',
+        title: 'Install updates and manage reboots',
+        steps: [
+          'Choose the target computers or updates to install (by specific KB number, Update ID, or category).',
+          'Decide whether to enable Automatic Reboot when an update requires a restart.',
+          'Launch the rollout and monitor progress under Rollout Deployments.',
+        ],
       },
     ],
-    mechanics: ['Executes Microsoft.Update.Session via an isolated embedded PowerShell runner and reports structured JSON compliance snapshots.'],
-    endpoints: ['GET /api/v1/agents/{id}/windows-updates'],
-    modules: ['server/api', 'agent/winupdate'],
+    tips: [
+      'Leave Automatic Reboot unchecked for servers or user-facing laptops during business hours; you can trigger a restart later during a maintenance window.',
+    ],
   },
   {
     id: 'jitad',
     group: 'security',
     title: 'Active Directory & JIT',
-    summary: 'Zero-standing-privilege ephemeral Active Directory accounts over outbound-mTLS DC agents.',
-    subSections: [
+    purpose:
+      'Grant temporary, automatically expiring Active Directory accounts for server or domain administration—eliminating permanent shared admin passwords.',
+    procedures: [
       {
-        title: 'JIT Sessions',
-        description:
-          'Provision time-bound AD accounts from role presets (Remote Desktop Users, Server Operators, DNSAdmins, DHCP Administrators, Domain Admins) with native AccountExpirationDate and optional LogonWorkstations scoping.',
+        title: 'Connect an organization to Active Directory (one-time setup)',
+        steps: [
+          'Open the Tenant AD Connector Config tab and pick the Organization.',
+          'Select an enrolled domain controller or domain-joined server agent as the connector.',
+          'Click Discover to detect the forest, domain, organizational units (OUs), and groups automatically.',
+          'Choose the default OU where temporary accounts should be created and save.',
+        ],
       },
       {
-        title: 'Tenant AD Connector Config',
-        description:
-          'Bind an outbound-mTLS domain controller/member-server agent per organization and run Discover to enumerate forest, domain DN, OUs, and groups automatically.',
+        title: 'Create a temporary JIT admin account',
+        steps: [
+          'Open the JIT Sessions tab and click New JIT Session.',
+          'Pick a role preset (such as Remote Desktop Users, Server Operators, DNSAdmins, DHCP Administrators, or Domain Admins).',
+          'Set the duration (and optionally limit Logon Workstations to specific servers), then submit.',
+          'For high-privilege Tier-0 roles, wait for a second operator to approve the request in Script Approvals.',
+        ],
+      },
+      {
+        title: 'Reveal and burn the one-time password',
+        steps: [
+          'Once the session is active, click Reveal Password to view the generated credentials.',
+          'Use the credentials to complete your administrative task.',
+          'When finished early, click Burn Password (or Revoke Session) to remove access immediately. Otherwise, the account expires automatically when the timer ends.',
+        ],
       },
     ],
-    mechanics: [
-      'Zero inbound LDAP ports and zero stored domain admin passwords.',
-      'Tier-0 requests require Four-Eyes approval; passwords are served once from Valkey with audited Reveal & Burn actions.',
+    tips: [
+      'Credentials can only be revealed once and every reveal is recorded in the Audit Log.',
+      'No inbound firewall ports or stored domain administrator passwords are required—everything runs through the enrolled connector agent.',
     ],
-    endpoints: [
-      'GET /api/v1/jit-ad/presets',
-      'POST /api/v1/jit-ad/sessions/{id}/reveal',
-      'POST /api/v1/organizations/{id}/ad-config/discover',
-    ],
-    modules: ['server/ad', 'server/valkey', 'agent/executor'],
   },
   {
     id: 'secad',
     group: 'security',
     title: 'Endpoint Security & AD',
-    summary: 'Local account & LAPS vaulting, BitLocker AD recovery key escrow, and AD directory administration.',
-    subSections: [
+    purpose:
+      'Manage standalone local Windows accounts and Local LAPS passwords, track BitLocker disk encryption and AD recovery key escrow, and administer Active Directory users and GPO backups.',
+    procedures: [
       {
-        title: 'Local Users & LAPS',
-        description:
-          'Scan local Windows accounts, perform lifecycle actions (create, enable/disable, reset password, group membership), configure per-org Local LAPS policies, rotate passwords, and reveal sealed credentials once.',
+        title: 'Manage local accounts and rotate Local LAPS passwords',
+        steps: [
+          'Open the Local Users & LAPS tab and click Scan on a computer to list its local users and group memberships.',
+          'Click Manage to create, enable, disable, reset passwords, or update group membership for local accounts.',
+          'Configure your per-organization LAPS policy (target admin account, length, rotation schedule).',
+          'Click Rotate to generate a new random password immediately, or Reveal to view the current password (audited one-time view).',
+        ],
       },
       {
-        title: 'BitLocker & Escrow',
-        description:
-          'Inspect per-volume encryption status (encrypted hosts show a compact DiskEncryptionBadge next to the hostname), trigger enable/scan/rotation, sync msFVE-RecoveryInformation AD escrow records, and perform audited recovery-key reveals.',
+        title: 'Audit BitLocker encryption and retrieve recovery keys',
+        steps: [
+          'Open the BitLocker & Escrow tab. Encrypted computers display a compact encryption badge directly beside the hostname.',
+          'Trigger a scan, enable BitLocker, or rotate keys on selected devices as needed.',
+          'Click Sync AD Escrow to pull recovery keys stored in Active Directory.',
+          'Use Reveal Recovery Key only when unlocking a device—every reveal is audit-logged.',
+        ],
       },
       {
-        title: 'Active Directory Directory',
-        description:
-          'Sync and browse Users, Groups, OUs, Computers, and privileged baselines, run user actions, and download GPO Backups.',
+        title: 'Browse Active Directory users and GPO backups',
+        steps: [
+          'Open the Active Directory Directory tab and click Sync to refresh users, groups, OUs, and computers.',
+          'Review privileged group membership baselines and perform account actions (enable, disable, unlock, reset) directly from the user list.',
+          'Download stored GPO backups whenever you need an offline copy or recovery point.',
+        ],
       },
     ],
-    mechanics: [
-      'All endpoints enforce allowed_org_ids RBAC scoping.',
-      'Passwords and recovery keys are AES-GCM sealed at rest and exposed only via audited Valkey one-time reveals.',
+    tips: [
+      'Encrypted disks are highlighted with the disk encryption badge next to the computer name so you can verify coverage at a glance.',
     ],
-    endpoints: [
-      'POST /api/v1/agents/{id}/local-laps/rotate',
-      'POST /api/v1/ad/bitlocker/sync',
-      'GET /api/v1/ad/directory',
-      'GET /api/v1/ad/gpo-backups',
-    ],
-    modules: ['server/localusers', 'server/bitlocker', 'server/ad', 'server/valkey'],
   },
   {
     id: 'live',
     group: 'support',
     title: 'Live Troubleshooting',
-    summary: 'Zero-interruption ConPTY terminal, Backstage system tools, and RustDesk JIT remote desktop.',
-    subSections: [
+    purpose:
+      'Fix issues on an online computer in real time—without interrupting the signed-in user—using an interactive terminal, task manager, services control, file browser, and RustDesk remote desktop.',
+    procedures: [
       {
-        title: 'Interactive Terminal (ConPTY)',
-        description: 'Full-duplex @xterm/xterm shell bridged over WebSocket to Windows CreatePseudoConsole (PowerShell 5.1, cmd.exe, PowerShell 7, Bash).',
+        title: 'Open an interactive terminal',
+        steps: [
+          'Select an online computer from the picker at the top (or jump here from Endpoints & Fleet).',
+          'Stay on the Interactive Terminal tab, pick your shell (PowerShell 5.1, CMD, PowerShell 7, or Bash), and click Connect.',
+          'Type commands directly inside the terminal as if you were sitting at the console.',
+        ],
       },
       {
-        title: 'Task Manager',
-        description: 'Live process list with memory/CPU usage and remote Kill Process actions.',
+        title: 'Inspect processes or restart a stuck service',
+        steps: [
+          'Open Task Manager to see running processes, sort by memory or CPU, and click Kill to stop a frozen process.',
+          'Open Services to search Windows services and click Start, Stop, or Restart (the RMMAgent service itself is protected from accidental shutdown).',
+        ],
       },
       {
-        title: 'Services',
-        description: 'Windows SCM service manager supporting start/stop/restart with safeguards protecting RMMAgent.',
+        title: 'Transfer or inspect files remotely',
+        steps: [
+          'Open the File Browser tab, pick a drive letter, and browse folders.',
+          'Click a small text/log file to preview it, click Download to save it locally, use Upload (up to 8 MB) to send a file, or create/delete folders.',
+        ],
       },
       {
-        title: 'File Browser',
-        description: 'Browse drives and directories, preview/download files, upload up to 8 MiB, create folders, and delete non-protected paths.',
-      },
-      {
-        title: 'RustDesk JIT Panel',
-        description: 'Generate short-lived Ed25519-signed OTP credentials, launch rustdesk:// directly with the relay key, and scrub OTP immediately after disconnect.',
+        title: 'Start a remote desktop session with RustDesk',
+        steps: [
+          'In the RustDesk panel, click Generate One-Time Session to create a temporary password.',
+          'Click Launch RustDesk to connect directly using the relay server key.',
+          'When you disconnect, the temporary password is automatically scrubbed (or you can click Scrub immediately).',
+        ],
       },
     ],
-    mechanics: [
-      'All Backstage operations run request-response over the persistent outbound-mTLS WebSocket.',
-      'RustDesk /api/audit/conn triggers atomic single-fire post-disconnect OTP scrubbing.',
+    tips: [
+      'Always prefer Backstage Task Manager, Services, or Terminal for quick fixes so you do not interrupt the end user’s screen.',
+      'Only online computers can be used with Live Troubleshooting.',
     ],
-    endpoints: [
-      'WS /api/v1/agents/{id}/terminal/ws',
-      'GET /api/v1/agents/{id}/backstage/*',
-      'POST /api/v1/agents/{id}/rustdesk-jit',
-    ],
-    modules: ['agent/terminal', 'agent/backstage', 'server/hub', 'shared/rustdesk'],
   },
   {
     id: 'monitor',
     group: 'support',
     title: 'Inventory & Monitoring',
-    summary: 'Live 30 s telemetry, 6 h/24 h-cached WMI hardware discovery, exception-based security posture, and auto-remediation.',
-    subSections: [
+    purpose:
+      'Inspect live CPU/RAM/disk health, full hardware and software assets (including 24-hour cached deep physical hardware), exception-based security posture, alerts, and automated remediation rules.',
+    procedures: [
       {
-        title: 'Asset Inventory & Detail Modal (5 tabs)',
-        description:
-          'Encrypted hosts display a compact DiskEncryptionBadge beside the hostname. Security Posture hides healthy defaults (TPM, UAC, Defender, Realtime AV, Secure Boot) and warns only on deviations. Click any endpoint to open Hardware & Security, Deep Hardware, Disks, Software, and Events.',
+        title: 'Inspect a computer’s full inventory',
+        steps: [
+          'Open the Asset Inventory tab. Encrypted machines show a compact encryption badge right beside the hostname.',
+          'Click any computer row to open its 5-tab detail window:',
+          '• Hardware & Security: Core model, serial, CPU, OS, domain, local administrators, and deviation-only security warnings (healthy defaults such as TPM, UAC, Defender, Realtime AV, and Secure Boot are hidden to keep focus on real issues).',
+          '• Deep Hardware: Motherboard, BIOS date, asset tag, RAM sticks and empty slots, physical disks & SMART health, network adapters (gateway/DNS/DHCP/link speed), GPUs, monitors, battery health %, printers, USB devices (VID/PID), and local Hyper-V VMs.',
+          '• Disks: Volume capacities and BitLocker state.',
+          '• Software: Searchable list of installed programs.',
+          '• Events: Recent critical and error Windows Event Log entries.',
+        ],
       },
       {
-        title: 'Deep Hardware (24 h cache)',
-        description:
-          'Collects 10 WMI/CIM classes: motherboard/BIOS/asset tag, RAM DIMMs & empty slots, physical disks & SMART health, IP-enabled NICs (gateway/DNS/DHCP/link speed), GPUs, EDID monitors, battery wear %, printers, USB peripherals (VID/PID), and Hyper-V local VMs. Bogus OEM serials are filtered automatically.',
+        title: 'Force a fresh hardware scan',
+        steps: [
+          'Click Scan Now to collect up-to-date hardware, software, security, and deep physical asset data immediately.',
+          'Note: Routine background scans reuse cached deep hardware data for 24 hours to avoid unnecessary system load; clicking Scan Now always refreshes it immediately.',
+        ],
       },
       {
-        title: 'Alerts',
-        description: 'Track triggered monitor_alerts with acknowledge, resolve, and auto-recovery status.',
-      },
-      {
-        title: 'Monitor Rules',
-        description: 'Create org/group-scoped alert rules with cooldowns and auto-remediation (restart_service, signed script, or package deployment).',
+        title: 'Manage alerts and auto-remediation rules',
+        steps: [
+          'Open the Alerts tab to review triggered warnings/critical issues and click Acknowledge or Resolve.',
+          'Open the Monitor Rules tab to create or edit rules scoped to an organization or group, set a cooldown timer, and optionally choose an automatic fix (restart a service, run a saved script, or deploy a package).',
+        ],
       },
     ],
-    mechanics: [
-      '30 s telemetry loop uses native Win32 syscalls only (zero WMI PowerShell).',
-      'Background 6 h scans reuse the persisted 24 h deep_hw_cache.json; explicit on-demand scans (POST /api/v1/inventory/scan) always force a fresh WMI/CIM capture.',
+    tips: [
+      'A blank Security Posture warning section is good news—it means the computer meets all healthy baseline defaults.',
+      'Placeholder OEM serial numbers (like "Default string" or "To be filled by O.E.M.") are automatically filtered out so asset reports stay clean.',
     ],
-    endpoints: ['GET /api/v1/inventory/overview', 'POST /api/v1/inventory/scan', 'GET/POST /api/v1/monitors/rules'],
-    modules: ['agent/inventory', 'server/valkey', 'server/db'],
   },
   {
     id: 'jobs',
     group: 'support',
     title: 'Jobs & Activity',
-    summary: 'Searchable ledger of every dispatched job across the fleet with live or persisted log playback.',
-    subSections: [
+    purpose:
+      'Review a complete history of every task sent to your computers—scripts, software installs, updates, policies, scans, and security actions.',
+    procedures: [
       {
-        title: 'Job Ledger',
-        description: 'Inspect job kind, target endpoint, summary, status, exit code, and timestamps across all automation modules.',
+        title: 'Find a specific task',
+        steps: [
+          'Type in the search box to filter by computer name, task type, summary, status (Queued, Running, Succeeded, Failed), or job ID.',
+          'Click column headers to sort by time, computer, or status.',
+        ],
       },
       {
-        title: 'Live Output Replay',
-        description: 'Click any job row to open its full stdout/stderr stream in the bottom Live Job Output Drawer.',
+        title: 'Read the full output log',
+        steps: [
+          'Click any row to open its full output inside the bottom Live Job Output drawer.',
+          'For completed jobs, the saved log replays immediately. For running jobs, output streams live until completion.',
+        ],
       },
     ],
-    mechanics: ['Completed outputs persist in PostgreSQL; active jobs attach seamlessly to the live Valkey Pub/Sub SSE stream.'],
-    endpoints: ['GET /api/v1/jobs'],
-    modules: ['server/hub', 'server/api', 'server/valkey', 'server/db'],
+    tips: [
+      'Use this page whenever a deployment or policy shows Failed—the output drawer usually shows the exact exit code and error line.',
+    ],
   },
   {
     id: 'auth',
     group: 'config',
     title: 'OIDC & Authentication',
-    summary: 'RBAC governance, OIDC/SSO providers, RustDesk SSO passthrough, Four-Eyes approvals, and immutable audit logs.',
-    subSections: [
+    purpose:
+      'Control who can sign into the console, connect your company Single Sign-On (SSO), enforce two-person approvals for sensitive actions, and inspect the audit trail.',
+    procedures: [
       {
-        title: 'Settings & OIDC',
-        description:
-          'Toggle strict RBAC vs. Open Mode, configure OIDC/SSO providers (PKCE S256, JWKS RS*/ES*, claim/group -> role mapping), and run Test Discovery. Configured providers also power RustDesk SSO passthrough.',
+        title: 'Connect an OIDC / SSO provider',
+        steps: [
+          'Open the Settings & OIDC tab and click Add Provider.',
+          'Enter the Issuer URL, Client ID, Client Secret, and group-to-role mapping.',
+          'Click Test Discovery to confirm the console can reach your identity provider.',
+          'Enable Strict RBAC when you are ready to require login for every operator. Configured SSO providers can also be used for RustDesk sign-in.',
+        ],
       },
       {
-        title: 'Users',
-        description: 'Manage local PBKDF2-SHA256 and JIT OIDC accounts, roles (admin/operator/viewer), and allowed_org_ids scoping.',
+        title: 'Manage operator accounts and organization access',
+        steps: [
+          'Open the Users tab to add local accounts (including break-glass admin) or review SSO users.',
+          'Assign a role: Admin (full access), Operator (day-to-day actions), or Viewer (read-only).',
+          'Optionally restrict a user to specific Allowed Organizations so they only see those customers.',
+        ],
       },
       {
-        title: 'Script Approvals',
-        description: 'Two-person approval queue for pending high-risk script runs and Tier-0 JIT AD sessions.',
+        title: 'Approve or reject sensitive requests',
+        steps: [
+          'Open the Script Approvals tab to see pending high-risk script runs and Tier-0 JIT AD requests.',
+          'Review the target computers, command, and requester, then click Approve or Reject with an optional comment.',
+        ],
       },
       {
-        title: 'Audit Logs',
-        description: 'Immutable, searchable log of authentication, approval, reveal, and configuration events.',
+        title: 'Review the Audit Log',
+        steps: [
+          'Open the Audit Logs tab to search sign-ins, approvals, password/recovery-key reveals, policy changes, and administrative actions.',
+        ],
       },
     ],
-    mechanics: ['Sessions live in Valkey behind HttpOnly cookies (or Bearer tokens for API automation).'],
-    endpoints: [
-      'GET/POST /api/v1/auth/providers',
-      'POST /api/v1/auth/providers/test-discovery',
-      'GET/POST /api/v1/approvals',
-      'GET /api/v1/audit-logs',
+    tips: [
+      'Always keep at least one local break-glass Admin account so you can sign in even if your external SSO provider is unreachable.',
     ],
-    modules: ['server/auth', 'server/api', 'server/valkey'],
   },
   {
     id: 'settings',
     group: 'config',
     title: 'Console & Server Settings',
-    summary: 'Appearance/locale preferences, PKI/enrollment artifacts, bundled agent installers, and RustDesk relay config.',
-    subSections: [
+    purpose:
+      'Personalize your display theme and language, copy enrollment details, download agent installers, and configure your local RustDesk client for the self-hosted relay.',
+    procedures: [
       {
-        title: 'Appearance & Language',
-        description: 'Switch IBM Carbon Light (g10) / Dark (g100) and UI language (en / es, persisted via /api/v1/ui/prefs).',
+        title: 'Switch theme or language',
+        steps: [
+          'Under Appearance, choose Carbon g10 Light or Carbon g100 Dark.',
+          'Use the Language dropdown to switch between English and Spanish (saved automatically to your profile when signed in).',
+        ],
       },
       {
-        title: 'PKI & Enrollment',
-        description: 'Copy the default active enrollment token and download the internal Root CA certificate (ca.pem).',
+        title: 'Download installers or the Root CA certificate',
+        steps: [
+          'Under Enrollment & PKI, copy the active enrollment token or download the Root CA certificate (ca.pem).',
+          'Under Built-in Server Agent Binaries, download the Windows WiX MSI installer or standalone Windows/Linux agent binaries and compare their SHA-256 checksums if needed.',
+        ],
       },
       {
-        title: 'Built-in Agent Binaries & WiX MSI',
-        description: 'Verify SHA-256 digests and download the bundled WiX Windows MSI and matching Windows/Linux agent binaries.',
-      },
-      {
-        title: 'Self-Hosted RustDesk Relay',
-        description:
-          'Copy the hbbs Ed25519 public key, --config string, API Server URL, launch rustdesk://config/..., or download the bundled RustDesk sidecar MSI.',
+        title: 'Configure your local RustDesk client',
+        steps: [
+          'Under Self-Hosted RustDesk Relay, click Configure Local RustDesk Client to apply the relay address and public key automatically.',
+          'Or copy the Relay Public Key, --config string, or API Server URL manually if setting up a separate workstation.',
+          'Optionally download the bundled RustDesk Windows MSI installer.',
+        ],
       },
     ],
-    mechanics: ['Server metadata is served dynamically from the embedded binaries and live compose environment.'],
-    endpoints: [
-      'POST /api/v1/ui/prefs',
-      'GET /api/v1/ca.pem',
-      'GET /api/v1/agent-installer/windows/amd64',
-      'GET /api/v1/rustdesk/config',
+    tips: [
+      'When installing the Windows agent MSI on a new computer, the bundled RustDesk sidecar is configured automatically to point to your self-hosted relay.',
     ],
-    modules: ['shared/rustdesk', 'shared/pki', 'server/api'],
   },
 ];
 
 export function DocsView() {
-  const { setActiveView } = useConsole();
+  const { setActiveView, docTarget, clearDocTarget } = useConsole();
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [activeGroupIdx, setActiveGroupIdx] = useState(0);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!docTarget) return;
+    setActiveGroupIdx(0);
+    setSearch('');
+    setHighlightedId(docTarget);
+    const timer = window.setTimeout(() => {
+      const el = cardRefs.current[docTarget];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      clearDocTarget();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [docTarget, clearDocTarget]);
 
   const selectedGroup = GROUP_META[activeGroupIdx]?.key ?? 'all';
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return DOC_ENTRIES.filter((entry) => {
+    return MANUAL_ENTRIES.filter((entry) => {
       if (selectedGroup !== 'all' && entry.group !== selectedGroup) {
         return false;
       }
       if (!q) return true;
       const hay = [
         entry.title,
-        entry.summary,
-        ...entry.subSections.map((s) => `${s.title} ${s.description}`),
-        ...entry.mechanics,
-        ...entry.endpoints,
-        ...entry.modules,
+        entry.purpose,
+        ...entry.procedures.map((p) => `${p.title} ${p.steps.join(' ')}`),
+        ...entry.tips,
       ]
         .join(' ')
         .toLowerCase();
@@ -542,22 +695,34 @@ export function DocsView() {
           <h2 className="rmm-section-title" style={{ marginBottom: '0.5rem' }}>
             {t('docs.global_chrome.title')}
           </h2>
-          <div style={{ fontSize: '0.875rem', lineHeight: 1.65, color: 'var(--cds-text-secondary)' }}>
-            <strong>Header Bar:</strong> Copy active enrollment token, toggle IBM Carbon{' '}
-            <span className="rmm-mono">g10</span>/<span className="rmm-mono">g100</span> theme, switch UI language (
-            <span className="rmm-mono">en</span>/<span className="rmm-mono">es</span>, persisted via{' '}
-            <span className="rmm-mono">/api/v1/ui/prefs</span>), refresh fleet data, open the SSE{' '}
-            <strong>Live Job Output Drawer</strong>, and sign in via local credentials or OIDC SSO.{' '}
-            <strong>Trust Boundaries:</strong> Agents trust only the pinned Root CA and Ed25519 signing key; console access
-            is scoped by RBAC roles and <span className="rmm-mono">allowed_org_ids</span>.
+          <div style={{ fontSize: '0.875rem', lineHeight: 1.65 }}>
+            <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
+              <li>
+                <strong>Top Bar Shortcuts:</strong> Copy the active enrollment token, switch between Light (g10) and Dark
+                (g100) mode, switch language (English / Español), refresh all live lists, open the bottom{' '}
+                <strong>Live Job Output</strong> drawer, and sign in or out.
+              </li>
+              <li>
+                <strong>Direct Page Manuals:</strong> Every console page has a <strong>Manual</strong> button in its
+                header that jumps straight to that page&apos;s instructions here.
+              </li>
+              <li>
+                <strong>Sidebar Badges:</strong> Live numbers next to navigation items show online/total computers,
+                number of organizations, computers ready for live support, and recent job count.
+              </li>
+              <li>
+                <strong>Getting Help on Safety Gates:</strong> If a sensitive action (high-risk script or Tier-0 admin
+                session) does not run immediately, check <strong>OIDC &amp; Authentication → Script Approvals</strong>.
+              </li>
+            </ul>
           </div>
         </Tile>
 
         <Search
           id="docs-search"
           size="md"
-          labelText="Search console documentation"
-          placeholder="Search tabs, features, API endpoints, security rules, or modules…"
+          labelText="Search user manual"
+          placeholder="Search tasks, guides, or how to do something (e.g., BitLocker, install app, terminal)…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -566,7 +731,7 @@ export function DocsView() {
           selectedIndex={activeGroupIdx}
           onChange={({ selectedIndex }) => setActiveGroupIdx(selectedIndex)}
         >
-          <TabList aria-label="Documentation groups" contained>
+          <TabList aria-label="User manual sections" contained>
             {GROUP_META.map((g) => (
               <Tab key={g.key}>{g.label}</Tab>
             ))}
@@ -577,82 +742,105 @@ export function DocsView() {
                 {filteredEntries.length === 0 ? (
                   <Tile>
                     <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
-                      No documentation entries match &ldquo;{search}&rdquo;.
+                      No manual pages match &ldquo;{search}&rdquo;.
                     </div>
                   </Tile>
                 ) : (
                   <Stack gap={4}>
-                    {filteredEntries.map((entry) => (
-                      <Tile key={entry.id}>
+                    {filteredEntries.map((entry) => {
+                      const isHighlighted = highlightedId === entry.id;
+                      return (
                         <div
+                          key={entry.id}
+                          id={`manual-${entry.id}`}
+                          data-manual-section={entry.id}
+                          ref={(el) => {
+                            cardRefs.current[entry.id] = el;
+                          }}
                           style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'flex-start',
-                            gap: '1rem',
-                            flexWrap: 'wrap',
-                            marginBottom: '0.75rem',
+                            scrollMarginTop: '4rem',
+                            borderRadius: '2px',
+                            outline: isHighlighted ? '2px solid var(--cds-focus)' : 'none',
                           }}
                         >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>{entry.title}</h3>
-                              <Tag size="sm" type="cool-gray">
-                                {GROUP_META.find((m) => m.key === entry.group)?.label}
-                              </Tag>
-                            </div>
-                            <p style={{ margin: '0.35rem 0 0', fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
-                              {entry.summary}
-                            </p>
-                          </div>
-                          <Button
-                            kind="tertiary"
-                            size="sm"
-                            renderIcon={Launch}
-                            onClick={() => setActiveView(entry.id)}
-                          >
-                            Open tab
-                          </Button>
-                        </div>
-
-                        <Accordion align="start">
-                          <AccordionItem title={`Functions & sub-tabs (${entry.subSections.length})`} open>
-                            <Stack gap={3}>
-                              {entry.subSections.map((sub) => (
-                                <div key={sub.title} style={{ fontSize: '0.875rem', lineHeight: 1.55 }}>
-                                  <strong>{sub.title}:</strong> {sub.description}
+                          <Tile>
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'flex-start',
+                                gap: '1rem',
+                                flexWrap: 'wrap',
+                                marginBottom: '0.75rem',
+                              }}
+                            >
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600 }}>{entry.title}</h3>
+                                  <Tag size="sm" type="cool-gray">
+                                    {GROUP_META.find((m) => m.key === entry.group)?.label}
+                                  </Tag>
+                                  {isHighlighted && (
+                                    <Tag size="sm" type="blue">
+                                      Selected page
+                                    </Tag>
+                                  )}
                                 </div>
+                                <p
+                                  style={{
+                                    margin: '0.4rem 0 0',
+                                    fontSize: '0.9rem',
+                                    lineHeight: 1.5,
+                                    color: 'var(--cds-text-secondary)',
+                                  }}
+                                >
+                                  {entry.purpose}
+                                </p>
+                              </div>
+                              <Button
+                                kind="tertiary"
+                                size="sm"
+                                renderIcon={Launch}
+                                onClick={() => setActiveView(entry.id)}
+                              >
+                                Open this page
+                              </Button>
+                            </div>
+
+                            <Accordion align="start">
+                              {entry.procedures.map((proc, idx) => (
+                                <AccordionItem key={proc.title} title={proc.title} open={isHighlighted || idx === 0}>
+                                  <ol
+                                    style={{
+                                      margin: 0,
+                                      paddingLeft: '1.35rem',
+                                      fontSize: '0.875rem',
+                                      lineHeight: 1.7,
+                                    }}
+                                  >
+                                    {proc.steps.map((step) => (
+                                      <li key={step}>{step}</li>
+                                    ))}
+                                  </ol>
+                                </AccordionItem>
                               ))}
-                            </Stack>
-                          </AccordionItem>
-                          <AccordionItem title="How it works under the hood">
-                            <Stack gap={3}>
-                              <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.875rem', lineHeight: 1.6 }}>
-                                {entry.mechanics.map((m) => (
-                                  <li key={m}>{m}</li>
-                                ))}
-                              </ul>
-                              <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                                <strong style={{ fontSize: '0.8125rem' }}>Endpoints:</strong>
-                                {entry.endpoints.map((ep) => (
-                                  <Tag key={ep} size="sm" type="blue" className="rmm-mono">
-                                    {ep}
-                                  </Tag>
-                                ))}
+                            </Accordion>
+
+                            {entry.tips.length > 0 && (
+                              <div style={{ marginTop: '0.75rem' }}>
+                                <InlineNotification
+                                  kind="info"
+                                  lowContrast
+                                  hideCloseButton
+                                  title="Good to know"
+                                  subtitle={entry.tips.join(' ')}
+                                />
                               </div>
-                              <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                                <strong style={{ fontSize: '0.8125rem' }}>Modules:</strong>
-                                {entry.modules.map((mod) => (
-                                  <Tag key={mod} size="sm" type="gray" className="rmm-mono">
-                                    {mod}
-                                  </Tag>
-                                ))}
-                              </div>
-                            </Stack>
-                          </AccordionItem>
-                        </Accordion>
-                      </Tile>
-                    ))}
+                            )}
+                          </Tile>
+                        </div>
+                      );
+                    })}
                   </Stack>
                 )}
               </TabPanel>

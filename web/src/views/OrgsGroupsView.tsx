@@ -28,6 +28,7 @@ import {
 } from '@carbon/react';
 import { Add, Copy, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -153,7 +154,10 @@ export function OrgsGroupsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('orgs.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('orgs.title')}</h1>
+            <PageHelpLink viewId="orgs" />
+          </div>
           <p className="rmm-page-subtitle">{t('orgs.subtitle')}</p>
         </div>
       </div>

@@ -219,8 +219,9 @@ export const es: Record<TranslationKey, string> = {
   'authgov.title': 'OIDC, RBAC y Gobernanza',
   'authgov.subtitle':
     'Proveedores OIDC/SSO, cuentas locales de emergencia, aprobaciones dobles de scripts y auditoría inmutable',
-  'docs.title': 'Documentación de la Consola',
+  'docs.title': 'Manual de Usuario',
   'docs.subtitle':
-    'Cómo funciona cada pestaña, subpestaña, control de seguridad y módulo API/agente en la consola RMM',
-  'docs.global_chrome.title': 'Interfaz Global y Límites de Confianza',
+    'Instrucciones paso a paso para cada página y tarea en la consola RMM',
+  'docs.global_chrome.title': 'Primeros Pasos y Controles Comunes',
+  'docs.open_manual': 'Manual',
 };

@@ -26,6 +26,7 @@ import {
 import { CloudUpload, Code, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -304,7 +305,10 @@ export function AdmxTemplatesView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('admx.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('admx.title')}</h1>
+            <PageHelpLink viewId="admx" />
+          </div>
           <p className="rmm-page-subtitle">{t('admx.subtitle')}</p>
         </div>
         <div className="rmm-row">

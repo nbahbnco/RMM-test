@@ -28,6 +28,7 @@ import { Add, Copy, Download, Locked, Password, Renew, Save, Search } from '@car
 import { apiJSON, formatBytes, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
 import { DiskEncryptionBadge } from '../components/DiskEncryptionBadge';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -337,7 +338,10 @@ export function EndpointSecurityAdView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('secad.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('secad.title')}</h1>
+            <PageHelpLink viewId="secad" />
+          </div>
           <p className="rmm-page-subtitle">{t('secad.subtitle')}</p>
         </div>
         <div className="rmm-row">

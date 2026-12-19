@@ -25,6 +25,7 @@ import {
 import { Code, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -229,7 +230,10 @@ export function SecurityBaselinesView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('baselines.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('baselines.title')}</h1>
+            <PageHelpLink viewId="baselines" />
+          </div>
           <p className="rmm-page-subtitle">{t('baselines.subtitle')}</p>
         </div>
         <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>

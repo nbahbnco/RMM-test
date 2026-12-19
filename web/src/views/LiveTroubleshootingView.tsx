@@ -48,6 +48,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { apiJSON, formatBytes } from '../api/client';
 import type { FileEntry, ProcessInfo, RustDeskJITResponse, ServiceInfo } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -470,7 +471,10 @@ export function LiveTroubleshootingView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('live.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('live.title')}</h1>
+            <PageHelpLink viewId="live" />
+          </div>
           <p className="rmm-page-subtitle">{t('live.subtitle')}</p>
         </div>
       </div>

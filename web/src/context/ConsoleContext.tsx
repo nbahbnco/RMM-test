@@ -29,6 +29,9 @@ interface ConsoleContextValue {
 
   activeView: ViewId;
   setActiveView: (v: ViewId) => void;
+  docTarget: Exclude<ViewId, 'docs'> | null;
+  openDocsFor: (viewId: Exclude<ViewId, 'docs'>) => void;
+  clearDocTarget: () => void;
   liveAgentId: string;
   setLiveAgentId: (id: string) => void;
   openLiveForAgent: (agentId: string) => void;
@@ -89,6 +92,7 @@ function resolveInitialMode(): CarbonMode {
 export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<CarbonMode>(resolveInitialMode);
   const [activeView, setActiveView] = useState<ViewId>('endpoints');
+  const [docTarget, setDocTarget] = useState<Exclude<ViewId, 'docs'> | null>(null);
   const [liveAgentId, setLiveAgentId] = useState<string>('');
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
 
@@ -152,6 +156,15 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     return () => {
       delete (window as unknown as { switchView?: (v: ViewId) => void }).switchView;
     };
+  }, []);
+
+  const openDocsFor = useCallback((viewId: Exclude<ViewId, 'docs'>) => {
+    setDocTarget(viewId);
+    setActiveView('docs');
+  }, []);
+
+  const clearDocTarget = useCallback(() => {
+    setDocTarget(null);
   }, []);
 
   const notify = useCallback((kind: ToastMessage['kind'], title: string, subtitle?: string) => {
@@ -348,6 +361,9 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         toggleMode,
         activeView,
         setActiveView,
+        docTarget,
+        openDocsFor,
+        clearDocTarget,
         liveAgentId,
         setLiveAgentId,
         openLiveForAgent,

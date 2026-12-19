@@ -21,6 +21,7 @@ import {
 import { Play, Save } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import type { DispatchScriptResponse, Script } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -148,7 +149,10 @@ export function ScriptsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('scripts.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('scripts.title')}</h1>
+            <PageHelpLink viewId="scripts" />
+          </div>
           <p className="rmm-page-subtitle">{t('scripts.subtitle')}</p>
         </div>
       </div>

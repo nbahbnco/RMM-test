@@ -25,6 +25,7 @@ import {
 import { Add, CloudUpload, Code, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -198,7 +199,10 @@ export function RegistryEditorView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('registry.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('registry.title')}</h1>
+            <PageHelpLink viewId="registry" />
+          </div>
           <p className="rmm-page-subtitle">{t('registry.subtitle')}</p>
         </div>
         <div className="rmm-row">

@@ -27,6 +27,7 @@ import {
 import { Add, Checkmark, Close, Copy, Password, Renew, Save, Search } from '@carbon/icons-react';
 import { apiJSON, formatRelativeTime } from '../api/client';
 import type { Job } from '../api/types';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -238,7 +239,10 @@ export function JitAdView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('jitad.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('jitad.title')}</h1>
+            <PageHelpLink viewId="jitad" />
+          </div>
           <p className="rmm-page-subtitle">{t('jitad.subtitle')}</p>
         </div>
         <div className="rmm-row">

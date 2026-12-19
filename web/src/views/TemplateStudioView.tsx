@@ -12,6 +12,7 @@ import {
 } from '@carbon/react';
 import { Add, Checkmark, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -196,7 +197,10 @@ export function TemplateStudioView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('studio.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('studio.title')}</h1>
+            <PageHelpLink viewId="studio" />
+          </div>
           <p className="rmm-page-subtitle">{t('studio.subtitle')}</p>
         </div>
         <div className="rmm-row">

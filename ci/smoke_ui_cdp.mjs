@@ -167,7 +167,7 @@ const VIEWS = [
   { id: 'jobs', title: 'Jobs & Activity' },
   { id: 'auth', title: 'OIDC, RBAC & Governance' },
   { id: 'settings', title: 'Console & Server Settings' },
-  { id: 'docs', title: 'Console Documentation' },
+  { id: 'docs', title: 'User Manual' },
 ];
 
 async function main() {
@@ -414,6 +414,29 @@ async function main() {
       await cdp.eval(`document.querySelector('button[data-testid="locale-switcher"]')?.click()`);
       await sleep(300);
     }
+
+    // 6c. Interactive check: Direct per-page Manual link deep-links to User Manual section
+    await cdp.eval(`document.querySelector('a[href="#monitor"]')?.click()`);
+    await sleep(300);
+    const clickedHelp = await cdp.eval(`(() => {
+      const btn = document.querySelector('[data-help-link="monitor"]');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`);
+    await sleep(350);
+    const manualJump = await cdp.eval(`(() => {
+      const h1 = document.querySelector('h1.rmm-page-title')?.textContent?.trim() || '';
+      const sec = document.querySelector('[data-manual-section="monitor"]');
+      const highlighted = Boolean(sec && sec.textContent.includes('Selected page'));
+      return { h1, hasSec: Boolean(sec), highlighted };
+    })()`);
+    const manualOk = clickedHelp && manualJump?.h1.includes('User Manual') && manualJump?.hasSec && manualJump?.highlighted;
+    record(
+      'ui.interactive.manual_deeplink',
+      manualOk ? 'pass' : 'fail',
+      `monitor -> "${manualJump?.h1}" (section=${manualJump?.hasSec}, selected=${manualJump?.highlighted})`,
+    );
     if (args.expectMsi) {
       record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
     } else {

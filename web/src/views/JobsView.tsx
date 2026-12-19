@@ -17,6 +17,7 @@ import {
 import { Terminal } from '@carbon/icons-react';
 import { formatRelativeTime } from '../api/client';
 import { statusTagType } from '../components/LiveOutputDrawer';
+import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -72,7 +73,10 @@ export function JobsView() {
     <div>
       <div className="rmm-page-header">
         <div>
-          <h1 className="rmm-page-title">{t('jobs.title')}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 className="rmm-page-title">{t('jobs.title')}</h1>
+            <PageHelpLink viewId="jobs" />
+          </div>
           <p className="rmm-page-subtitle">{t('jobs.subtitle')}</p>
         </div>
       </div>

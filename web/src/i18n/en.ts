@@ -217,10 +217,11 @@ export const en = {
   'authgov.title': 'OIDC, RBAC & Governance',
   'authgov.subtitle':
     'OIDC/SSO identity providers, local break-glass accounts, two-person script approvals, and immutable audit trail',
-  'docs.title': 'Console Documentation',
+  'docs.title': 'User Manual',
   'docs.subtitle':
-    'How every tab, sub-tab, security control, and underlying API/agent module works inside the RMM console',
-  'docs.global_chrome.title': 'Global Chrome & Trust Boundaries',
+    'Step-by-step instructions for every page and task in the RMM console',
+  'docs.global_chrome.title': 'Getting Started & Common Controls',
+  'docs.open_manual': 'Manual',
 } as const;
 
 export type TranslationKey = keyof typeof en;
