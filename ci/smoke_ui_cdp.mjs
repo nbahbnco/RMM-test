@@ -484,8 +484,9 @@ async function main() {
     const reloadCheck = await cdp.eval(`(() => {
       const search = window.location.search;
       const h2 = document.querySelector('[data-manual-section="studio"] h2')?.textContent?.trim() || '';
-      const exTitle = document.querySelector('[data-manual-section="studio"] h3')?.textContent?.trim() || '';
-      return { search, h2, exTitle };
+      const activeTab = document.querySelector('[data-manual-section="studio"] button[role="tab"][aria-selected="true"]')?.textContent?.trim() || '';
+      const exTitle = document.querySelector('[data-manual-section="studio"] [role="tabpanel"]:not([hidden]) h3')?.textContent?.trim() || '';
+      return { search, h2, activeTab, exTitle };
     })()`);
     const reloadOk =
       reloadCheck?.search.includes('view=docs') &&
@@ -493,11 +494,12 @@ async function main() {
       reloadCheck?.search.includes('tab=examples') &&
       reloadCheck?.search.includes('ex=innosetup') &&
       reloadCheck?.h2.includes('YAML Template Studio') &&
+      reloadCheck?.activeTab.includes('Examples') &&
       reloadCheck?.exTitle.toLowerCase().includes('innosetup');
     record(
       'ui.interactive.url_reload_persistence',
       reloadOk ? 'pass' : 'fail',
-      `${reloadCheck?.search} | "${reloadCheck?.h2}" | "${reloadCheck?.exTitle}"`,
+      `${reloadCheck?.search} | "${reloadCheck?.h2}" | tab="${reloadCheck?.activeTab}" | "${reloadCheck?.exTitle}"`,
     );
     if (args.expectMsi) {
       record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
