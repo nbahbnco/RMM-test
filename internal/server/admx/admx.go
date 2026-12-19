@@ -116,6 +116,7 @@ type Policy struct {
 
 var builtinVendors = map[string]string{
 	"windows-security-baseline": "Microsoft",
+	"common-browser-baseline":   "RMM",
 	"google-chrome":             "Google",
 	"microsoft-edge":            "Microsoft",
 	"mozilla-firefox":           "Mozilla",
@@ -124,6 +125,7 @@ var builtinVendors = map[string]string{
 
 var builtinGroups = map[string]string{
 	"windows-security-baseline": "windows",
+	"common-browser-baseline":   "browser",
 	"google-chrome":             "browser",
 	"microsoft-edge":            "browser",
 	"mozilla-firefox":           "browser",
@@ -132,10 +134,11 @@ var builtinGroups = map[string]string{
 
 var builtinOrder = map[string]int{
 	"windows-security-baseline": 0,
-	"google-chrome":             1,
-	"microsoft-edge":            2,
-	"mozilla-firefox":           3,
-	"brave-browser":             4,
+	"common-browser-baseline":   1,
+	"google-chrome":             2,
+	"microsoft-edge":            3,
+	"mozilla-firefox":           4,
+	"brave-browser":             5,
 }
 
 func resolveTemplateGroup(slug string, readOnly bool) string {

@@ -1,0 +1,151 @@
+<?xml version='1.0' encoding='utf-8'?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0">
+  <displayName>Common Browser Baseline</displayName>
+  <description>Cross-browser baseline: shared concerns (password manager, DoH, private browsing, homepage/startup, URL blocklist, developer tools) with one entry per browser that supports the concern.</description>
+  <resources>
+    <stringTable>
+      <string id="DNSOverHTTPS_Explain_Firefox">Enables or disables DNS-over-HTTPS in Firefox and optionally locks a custom DoH resolver URL.</string>
+      <string id="DNSOverHTTPS_Firefox">DNS-over-HTTPS (Firefox)</string>
+      <string id="DevTools_Allowed_Chrome">Always allow Developer Tools (1)</string>
+      <string id="DevTools_DisallowedForForceInstalled_Chrome">Disallow on force-installed extensions (0)</string>
+      <string id="DevTools_Disallowed_Chrome">Never allow Developer Tools (2)</string>
+      <string id="DeveloperToolsAvailability_Chrome">Developer tools availability (Chrome)</string>
+      <string id="DeveloperToolsAvailability_Explain_Chrome">Controls access to Chrome DevTools (F12 / Inspect Element).</string>
+      <string id="DisableDeveloperTools_Explain_Firefox">Blocks access to Web Developer Tools in Mozilla Firefox.</string>
+      <string id="DisableDeveloperTools_Firefox">Developer tools (Firefox)</string>
+      <string id="DisablePrivateBrowsing_Explain_Firefox">Removes the ability to open Private Browsing windows in Firefox.</string>
+      <string id="DisablePrivateBrowsing_Firefox">Private browsing (Firefox)</string>
+      <string id="DnsOverHttpsMode_Chrome">DNS-over-HTTPS mode (Chrome)</string>
+      <string id="DnsOverHttpsMode_Explain_Chrome">Controls how DNS-over-HTTPS (DoH) queries are resolved and optionally sets a custom DoH URI template.</string>
+      <string id="DoH_Automatic_Chrome">Enable DoH with insecure fallback (automatic)</string>
+      <string id="DoH_Off_Chrome">Disable DNS-over-HTTPS (off)</string>
+      <string id="DoH_Secure_Chrome">Enable DoH without fallback (secure)</string>
+      <string id="HomepageLocation_Brave">Homepage URL (Brave)</string>
+      <string id="HomepageLocation_Chrome">Homepage URL (Chrome)</string>
+      <string id="HomepageLocation_Edge">Homepage URL (Edge)</string>
+      <string id="HomepageLocation_Explain_Brave">Sets the default corporate home page URL in Brave Browser.</string>
+      <string id="HomepageLocation_Explain_Chrome">Configures the default home page URL in Google Chrome when users click the Home button (e.g. https://intranet.corp.example.com).</string>
+      <string id="HomepageLocation_Explain_Edge">Sets the default home page URL in Microsoft Edge.</string>
+      <string id="Homepage_Explain_Firefox">Sets the Firefox Homepage URL and controls startup session behavior.</string>
+      <string id="Homepage_Firefox">Homepage URL (Firefox)</string>
+      <string id="InPrivateModeAvailability_Edge">InPrivate mode availability (Edge)</string>
+      <string id="InPrivateModeAvailability_Explain_Edge">Controls whether users can open InPrivate browsing windows in Microsoft Edge.</string>
+      <string id="InPrivate_Available_Edge">InPrivate mode available (0)</string>
+      <string id="InPrivate_Disabled_Edge">InPrivate mode disabled (1)</string>
+      <string id="InPrivate_Forced_Edge">InPrivate mode forced (2)</string>
+      <string id="IncognitoModeAvailability_Brave">Incognito mode availability (Brave)</string>
+      <string id="IncognitoModeAvailability_Chrome">Incognito mode availability (Chrome)</string>
+      <string id="IncognitoModeAvailability_Explain_Brave">Controls whether users can open Private browsing windows in Brave.</string>
+      <string id="IncognitoModeAvailability_Explain_Chrome">Controls whether the user may open pages in Incognito mode (0 = Available, 1 = Disabled, 2 = Forced).</string>
+      <string id="IncognitoMode_Available_Chrome">Incognito mode available (0)</string>
+      <string id="IncognitoMode_Disabled_Chrome">Incognito mode disabled (1)</string>
+      <string id="IncognitoMode_Forced_Chrome">Incognito mode forced (2)</string>
+      <string id="Incognito_Available_Brave">Private mode available (0)</string>
+      <string id="Incognito_Disabled_Brave">Private mode disabled (1)</string>
+      <string id="Incognito_Forced_Brave">Private mode forced (2)</string>
+      <string id="OfferToSaveLogins_Explain_Firefox">Controls whether Firefox prompts users to save usernames and passwords.</string>
+      <string id="OfferToSaveLogins_Firefox">Offer to save logins (Firefox)</string>
+      <string id="PasswordManagerEnabled_Brave">Password manager (Brave)</string>
+      <string id="PasswordManagerEnabled_Chrome">Password manager (Chrome)</string>
+      <string id="PasswordManagerEnabled_Edge">Password manager (Edge)</string>
+      <string id="PasswordManagerEnabled_Explain_Brave">Controls Brave's built-in password manager.</string>
+      <string id="PasswordManagerEnabled_Explain_Chrome">When Disabled, prevents Chrome from offering to save credentials in the built-in Password Manager (recommended when using an enterprise password vault).</string>
+      <string id="PasswordManagerEnabled_Explain_Edge">Allows or disables Edge's built-in password manager.</string>
+      <string id="PasswordManagerEnabled_Explain_Firefox">When Disabled, completely disables access to about:logins and Firefox's built-in password store.</string>
+      <string id="PasswordManagerEnabled_Firefox">Password manager (Firefox)</string>
+      <string id="RestoreOnStartup_Chrome">Action on startup (Chrome)</string>
+      <string id="RestoreOnStartup_Edge">Action on startup (Edge)</string>
+      <string id="RestoreOnStartup_Explain_Chrome">Specifies the action to take on browser startup: open New Tab page (5), restore last session (1), or open a list of URLs (4).</string>
+      <string id="RestoreOnStartup_Explain_Edge">Controls whether Edge opens the New Tab page, restores the last session, or opens a list of URLs.</string>
+      <string id="RestoreOnStartup_LastSession_Chrome">Restore the last session</string>
+      <string id="RestoreOnStartup_NewTab_Chrome">Open the New Tab page</string>
+      <string id="RestoreOnStartup_URLs_Chrome">Open a list of URLs</string>
+      <string id="Restore_Last_Edge">Restore last session (1)</string>
+      <string id="Restore_NewTab_Edge">Open the New Tab page (5)</string>
+      <string id="Restore_URLs_Edge">Open a list of URLs (4)</string>
+      <string id="StartPage_Homepage_Firefox">Homepage (homepage)</string>
+      <string id="StartPage_Locked_Firefox">Locked Homepage (homepage-locked)</string>
+      <string id="StartPage_None_Firefox">Blank page (none)</string>
+      <string id="StartPage_Previous_Firefox">Restore previous session (previous-session)</string>
+      <string id="URLBlocklist_Brave">Blocked URLs (Brave)</string>
+      <string id="URLBlocklist_Chrome">Blocked URLs (Chrome)</string>
+      <string id="URLBlocklist_Edge">Blocked URLs (Edge)</string>
+      <string id="URLBlocklist_Explain_Brave">Blocks navigation to matching URLs in Brave Browser.</string>
+      <string id="URLBlocklist_Explain_Chrome">Prevents users from navigating to matching URL patterns (e.g. 'example.com', 'https://*', or '*').</string>
+      <string id="URLBlocklist_Explain_Edge">Blocks navigation to matching URLs in Microsoft Edge.</string>
+      <string id="WebsiteFilterBlock_Explain_Firefox">Blocks websites matching WebExtension match patterns (e.g. *://*.example.com/* or &lt;all_urls&gt;).</string>
+      <string id="WebsiteFilterBlock_Firefox">Blocked websites (Firefox)</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="DnsOverHttpsMode_Chrome">
+        <dropdownList refId="DnsOverHttpsMode" defaultItem="1">DNS-over-HTTPS mode</dropdownList>
+        <textBox refId="DnsOverHttpsTemplates">
+          <label>Custom DoH Server Template URI (optional)</label>
+          <defaultValue />
+        </textBox>
+      </presentation>
+      <presentation id="DNSOverHTTPS_Firefox">
+        <textBox refId="ProviderURL">
+          <label>Custom DoH Provider URL (optional)</label>
+          <defaultValue>https://mozilla.cloudflare-dns.com/dns-query</defaultValue>
+        </textBox>
+        <checkBox refId="Locked" defaultChecked="true">Lock DoH configuration so users cannot change it</checkBox>
+      </presentation>
+      <presentation id="IncognitoModeAvailability_Chrome">
+        <dropdownList refId="IncognitoModeAvailability" defaultItem="1">Incognito mode policy</dropdownList>
+      </presentation>
+      <presentation id="InPrivateModeAvailability_Edge">
+        <dropdownList refId="InPrivateModeAvailability" defaultItem="1">InPrivate mode availability</dropdownList>
+      </presentation>
+      <presentation id="IncognitoModeAvailability_Brave">
+        <dropdownList refId="IncognitoModeAvailability" defaultItem="1">Private mode policy</dropdownList>
+      </presentation>
+      <presentation id="HomepageLocation_Chrome">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://www.google.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="HomepageLocation_Edge">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://www.office.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="HomepageLocation_Brave">
+        <textBox refId="HomepageLocation">
+          <label>Homepage URL</label>
+          <defaultValue>https://search.brave.com</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="Homepage_Firefox">
+        <textBox refId="HomepageURL">
+          <label>Homepage URL</label>
+          <defaultValue>https://intranet.example.com</defaultValue>
+        </textBox>
+        <dropdownList refId="HomepageStartPage" defaultItem="1">Startup page behavior</dropdownList>
+      </presentation>
+      <presentation id="RestoreOnStartup_Chrome">
+        <dropdownList refId="RestoreOnStartup" defaultItem="0">Startup behavior</dropdownList>
+      </presentation>
+      <presentation id="RestoreOnStartup_Edge">
+        <dropdownList refId="RestoreOnStartup" defaultItem="0">Startup action</dropdownList>
+      </presentation>
+      <presentation id="URLBlocklist_Chrome">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="URLBlocklist_Edge">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="URLBlocklist_Brave">
+        <listBox refId="URLBlocklistDesc">Blocked URL patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="WebsiteFilterBlock_Firefox">
+        <listBox refId="WebsiteFilterBlockList">Blocked match patterns (one per line)</listBox>
+      </presentation>
+      <presentation id="DeveloperToolsAvailability_Chrome">
+        <dropdownList refId="DeveloperToolsAvailability" defaultItem="0">Developer Tools availability</dropdownList>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>
