@@ -99,6 +99,8 @@ func (s *Server) AdminMux() http.Handler {
 	mux.HandleFunc("GET /{$}", s.serveWebIndex)
 	mux.HandleFunc("GET /favicon.svg", s.serveWebAsset)
 	mux.HandleFunc("GET /assets/", s.serveWebAsset)
+	// Self-hosted webfonts (mono font picker) live under webdist/fonts.
+	mux.HandleFunc("GET /fonts/", s.serveWebAsset)
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/ca.pem", s.handleGetCA)
 	mux.HandleFunc("GET /api/v1/ui/prefs", s.handleGetUIPrefs)
@@ -283,6 +285,7 @@ func (s *Server) AdminMux() http.Handler {
 	mux.HandleFunc("POST /api/v1/approvals/{id}/approve", s.handleApproveScriptRequest)
 	mux.HandleFunc("POST /api/v1/approvals/{id}/reject", s.handleRejectScriptRequest)
 	mux.HandleFunc("GET /api/v1/audit-logs", s.handleListAuditLogs)
+	mux.HandleFunc("GET /api/v1/audit-logs/export", s.handleExportAuditLogs)
 
 	// Phase 5B: Tenant Active Directory Integration & JIT AD User Provisioning (RDP/RPC)
 	mux.HandleFunc("GET /api/v1/jit-ad/presets", s.handleListJITADPresets)
