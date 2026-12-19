@@ -69,7 +69,7 @@ interface AuditLogEntry {
 }
 
 interface LastExportMeta {
-  format: 'csv' | 'pdf';
+  format: 'csv' | 'pdf' | 'xlsx' | 'ods';
   reportId: string;
   sha256: string;
   recordCount: string;
@@ -199,7 +199,7 @@ export function UserManagementView() {
   const [users, setUsers] = useState<ConsoleUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [busy, setBusy] = useState(false);
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | 'xlsx' | 'ods' | null>(null);
   const [lastExport, setLastExport] = useState<LastExportMeta | null>(null);
   const [expandedAuditIds, setExpandedAuditIds] = useState<Set<string>>(() => new Set());
 
@@ -439,7 +439,7 @@ export function UserManagementView() {
     setActiveTab(1);
   };
 
-  const handleExport = async (format: 'csv' | 'pdf') => {
+  const handleExport = async (format: 'csv' | 'pdf' | 'xlsx' | 'ods') => {
     setExporting(format);
     try {
       const qs = buildAuditParams(true);
@@ -867,13 +867,33 @@ export function UserManagementView() {
                       </Button>
                       <Button
                         id="audit-export-csv"
-                        kind="secondary"
+                        kind="tertiary"
                         size="md"
                         renderIcon={Download}
                         disabled={exporting !== null || !canExportReports}
                         onClick={() => void handleExport('csv')}
                       >
                         {exporting === 'csv' ? t('users.audit.exporting') : t('users.audit.download_csv')}
+                      </Button>
+                      <Button
+                        id="audit-export-ods"
+                        kind="secondary"
+                        size="md"
+                        renderIcon={Download}
+                        disabled={exporting !== null || !canExportReports}
+                        onClick={() => void handleExport('ods')}
+                      >
+                        {exporting === 'ods' ? t('users.audit.exporting') : t('users.audit.download_ods')}
+                      </Button>
+                      <Button
+                        id="audit-export-xlsx"
+                        kind="secondary"
+                        size="md"
+                        renderIcon={Download}
+                        disabled={exporting !== null || !canExportReports}
+                        onClick={() => void handleExport('xlsx')}
+                      >
+                        {exporting === 'xlsx' ? t('users.audit.exporting') : t('users.audit.download_xlsx')}
                       </Button>
                       <Button
                         id="audit-export-pdf"

@@ -1227,7 +1227,7 @@ detection_rule:
           'Open the ISO 27001 Audit Reports tab inside User Management (or click Audit on any user row to jump straight to that account).',
           'Optionally choose a specific User to Audit from the dropdown (captures actions performed by and changes targeting that account), set a Date Range (or preset: 24h, 7d, 30d, 90d, All time), and refine by Organization, Actor, Action, Target Type, or free-text search.',
           'Choose the Report Language (English or Español) and keep Include User Access Rights Review (ISO 27001 A.5.18) enabled for PDF compliance reviews.',
-          'Click Download PDF (ISO 27001) for a formatted A4 landscape report with executive summary, Annex A control mapping, impact breakdown, access inventory, chronological event log with pruned JSON details, SHA-256 digest, and auditor sign-off block—or click Download CSV for spreadsheet/SIEM ingestion.',
+          'Click Download PDF (ISO 27001) for a formatted A4 landscape report, Download Excel (.xlsx) or Download ODF (.ods) for multi-sheet workbooks (Summary, Access Review A.5.18, chronological Audit Events, and Integrity & Sign-off)—or click Download CSV for SIEM/raw ingestion.',
         ],
       },
     ],

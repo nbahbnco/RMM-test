@@ -411,11 +411,23 @@ async function main() {
       const pdfBuf = new Uint8Array(await pdfRes.arrayBuffer());
       const pdfHead = String.fromCharCode(...pdfBuf.slice(0, 8));
       const pdfHash = pdfRes.headers.get('X-Audit-Payload-SHA256') || '';
-      const hasBtns = Boolean(document.querySelector('#audit-export-csv') && document.querySelector('#audit-export-pdf'));
+      const xlsxRes = await fetch('/api/v1/audit-logs/export?format=xlsx&lang=es', { credentials: 'same-origin' });
+      const xlsxBuf = new Uint8Array(await xlsxRes.arrayBuffer());
+      const xlsxHash = xlsxRes.headers.get('X-Audit-Payload-SHA256') || '';
+      const odsRes = await fetch('/api/v1/audit-logs/export?format=ods&lang=es', { credentials: 'same-origin' });
+      const odsBuf = new Uint8Array(await odsRes.arrayBuffer());
+      const odsHash = odsRes.headers.get('X-Audit-Payload-SHA256') || '';
+      const hasBtns = Boolean(
+        document.querySelector('#audit-export-csv') &&
+        document.querySelector('#audit-export-ods') &&
+        document.querySelector('#audit-export-xlsx') &&
+        document.querySelector('#audit-export-pdf'),
+      );
       const userSel = document.querySelector('#audit-user-select');
       const hasUserSelect = Boolean(userSel && userSel.options && userSel.options.length >= 2);
       const hasImpactCol = csvHeader.includes(',impact,') && !csvHeader.includes(',severity,');
       const noEmptyJson = !csvText.includes('""org_id""') && !csvText.includes('""""""');
+      const isZip = (b) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b;
       return {
         hasBtns,
         hasUserSelect,
@@ -428,11 +440,13 @@ async function main() {
         pdfType: pdfRes.headers.get('Content-Type') || '',
         pdfBytes: pdfBuf.length,
         pdfOk: pdfRes.ok && pdfHead.startsWith('%PDF-1.4') && pdfHash.length === 64,
+        xlsxOk: xlsxRes.ok && isZip(xlsxBuf) && xlsxHash.length === 64,
+        odsOk: odsRes.ok && isZip(odsBuf) && odsHash.length === 64,
       };
     })()`);
     record(
       'ui.interactive.iso27001_audit_export',
-      exportCheck?.hasBtns && exportCheck?.hasUserSelect && exportCheck?.csvOk && exportCheck?.pdfOk && exportCheck?.jsonExpandOk ? 'pass' : 'fail',
+      exportCheck?.hasBtns && exportCheck?.hasUserSelect && exportCheck?.csvOk && exportCheck?.pdfOk && exportCheck?.xlsxOk && exportCheck?.odsOk && exportCheck?.jsonExpandOk ? 'pass' : 'fail',
       JSON.stringify(exportCheck),
     );
 

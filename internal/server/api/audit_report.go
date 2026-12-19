@@ -388,7 +388,7 @@ func renderAuditCSV(rc auditReportContext) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// GET /api/v1/audit-logs/export?format=csv|pdf&user_id=&from=&to=&org_id=&actor=&action=&target_type=&q=&lang=en|es&include_users=true
+// GET /api/v1/audit-logs/export?format=csv|pdf|xlsx|ods&user_id=&from=&to=&org_id=&actor=&action=&target_type=&q=&lang=en|es&include_users=true
 func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	// ISO 27001 A.8.15 (Protection of log information): restrict full report export to admins when auth session is present.
 	if sess := sessionFromCtx(r.Context()); sess != nil && sess.Role != "admin" {
@@ -401,8 +401,8 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = "csv"
 	}
-	if format != "csv" && format != "pdf" {
-		writeErr(w, http.StatusBadRequest, "format must be 'csv' or 'pdf'")
+	if format != "csv" && format != "pdf" && format != "xlsx" && format != "ods" {
+		writeErr(w, http.StatusBadRequest, "format must be 'csv', 'pdf', 'xlsx', or 'ods'")
 		return
 	}
 
@@ -449,7 +449,7 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var users []db.User
-	if format == "pdf" && includeUsers {
+	if format != "csv" && includeUsers {
 		if auditedUser != nil {
 			// Data minimization: when auditing a single user, scope A.5.18 table to that account.
 			users = []db.User{*auditedUser}
@@ -483,10 +483,17 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	var payload []byte
 	var contentType string
 	ext := format
-	if format == "csv" {
+	switch format {
+	case "csv":
 		payload, err = renderAuditCSV(rc)
 		contentType = "text/csv; charset=utf-8"
-	} else {
+	case "xlsx":
+		payload, err = renderAuditXLSX(rc)
+		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	case "ods":
+		payload, err = renderAuditODS(rc)
+		contentType = "application/vnd.oasis.opendocument.spreadsheet"
+	default:
 		payload = renderAuditPDF(rc)
 		contentType = "application/pdf"
 	}
@@ -510,7 +517,7 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	if rc.Truncated {
 		exportMeta["truncated"] = true
 	}
-	if includeUsers && format == "pdf" {
+	if includeUsers && format != "csv" {
 		exportMeta["include_users"] = true
 	}
 	if auditedUser != nil {
