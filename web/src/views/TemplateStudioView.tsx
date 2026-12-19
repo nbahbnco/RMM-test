@@ -278,7 +278,7 @@ export function TemplateStudioView() {
         </div>
       </div>
 
-      <div className="rmm-grid-split">
+      <div className="rmm-grid-studio">
         <Tile>
           <Stack gap={3}>
             <div className="rmm-row">

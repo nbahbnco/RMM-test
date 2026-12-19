@@ -220,8 +220,8 @@ async function main() {
       headers: { 'Accept-Language': 'en-US,en;q=0.9' },
     });
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1440,
-      height: 900,
+      width: 1920,
+      height: 1080,
       deviceScaleFactor: 1,
       mobile: false,
     });
@@ -347,6 +347,30 @@ async function main() {
     await cdp.eval(`document.querySelector('button[aria-label="Toggle Live Output Drawer"]')?.click()`);
     await sleep(150);
     record('ui.interactive.live_drawer', drawerVisible ? 'pass' : 'fail', drawerVisible ? 'drawer opened & closed cleanly' : '.rmm-drawer-body not rendered');
+
+    // 4b. Interactive check: Remote Scripting requires at least 1 target and shows loose endpoints + multi-group pickers
+    await cdp.eval(`document.querySelector('a[href="#scripts"]')?.click()`);
+    await sleep(300);
+    const scriptsCheck = await cdp.eval(`(() => {
+      const hasAgents = Boolean(document.querySelector('#script-target-agents'));
+      const hasOrgs = Boolean(document.querySelector('#script-target-orgs'));
+      const hasGroups = Boolean(document.querySelector('#script-target-groups'));
+      const hasOrgGroups = Boolean(document.querySelector('#script-target-org-groups'));
+      const runBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Sign & Execute'));
+      const disabledWhenEmpty = Boolean(runBtn && runBtn.disabled);
+      return { hasAgents, hasOrgs, hasGroups, hasOrgGroups, disabledWhenEmpty };
+    })()`);
+    const scriptsOk =
+      scriptsCheck?.hasAgents &&
+      scriptsCheck?.hasOrgs &&
+      scriptsCheck?.hasGroups &&
+      scriptsCheck?.hasOrgGroups &&
+      scriptsCheck?.disabledWhenEmpty;
+    record(
+      'ui.interactive.scripts_targeting',
+      scriptsOk ? 'pass' : 'fail',
+      JSON.stringify(scriptsCheck),
+    );
 
     // 5. Interactive check: Security Baselines compiler preview
     await cdp.eval(`document.querySelector('a[href="#baselines"]')?.click()`);

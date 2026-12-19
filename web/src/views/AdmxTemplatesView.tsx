@@ -491,7 +491,7 @@ export function AdmxTemplatesView() {
                             </div>
                             {pol.explain_text && (
                               <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', marginTop: '0.25rem' }}>
-                                {pol.explain_text.slice(0, 220)}
+                                {pol.explain_text}
                               </div>
                             )}
                           </div>

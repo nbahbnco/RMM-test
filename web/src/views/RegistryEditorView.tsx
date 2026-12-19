@@ -254,44 +254,56 @@ export function RegistryEditorView() {
             <Stack gap={3}>
               {ops.map((op, i) => (
                 <Tile key={i}>
-                  <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-                    <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
-                      <SelectItem value="set_value" text="Set Value" />
-                      <SelectItem value="create_key" text="Create Key" />
-                      <SelectItem value="delete_value" text="Delete Value" />
-                      <SelectItem value="delete_key" text="Delete Key" />
-                    </Select>
-                    <Select id={`op-hive-${i}`} labelText="Hive" size="sm" value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
-                      <SelectItem value="HKLM" text="HKLM" />
-                      <SelectItem value="HKCU" text="HKCU" />
-                      <SelectItem value="HKCR" text="HKCR" />
-                      <SelectItem value="HKU" text="HKU" />
-                    </Select>
-                    <div style={{ flex: 2, minWidth: '220px' }}>
-                      <TextInput id={`op-key-${i}`} size="sm" labelText={t('registry.col.key_path')} value={op.key_path} onChange={(e) => updateOp(i, { key_path: e.target.value })} />
-                    </div>
-                    {op.action !== 'create_key' && op.action !== 'delete_key' && (
-                      <div style={{ flex: 1, minWidth: '140px' }}>
-                        <TextInput id={`op-vn-${i}`} size="sm" labelText={t('registry.col.value_name')} value={op.value_name || ''} onChange={(e) => updateOp(i, { value_name: e.target.value })} />
-                      </div>
-                    )}
-                    {op.action === 'set_value' && (
-                      <>
-                        <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
-                          <SelectItem value="REG_SZ" text="REG_SZ" />
-                          <SelectItem value="REG_DWORD" text="REG_DWORD" />
-                          <SelectItem value="REG_QWORD" text="REG_QWORD" />
-                          <SelectItem value="REG_EXPAND_SZ" text="REG_EXPAND_SZ" />
-                          <SelectItem value="REG_MULTI_SZ" text="REG_MULTI_SZ" />
-                          <SelectItem value="REG_BINARY" text="REG_BINARY" />
+                  <Stack gap={3}>
+                    <div className="rmm-row" style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                      <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
+                        <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
+                          <SelectItem value="set_value" text="Set Value" />
+                          <SelectItem value="create_key" text="Create Key" />
+                          <SelectItem value="delete_value" text="Delete Value" />
+                          <SelectItem value="delete_key" text="Delete Key" />
                         </Select>
-                        <div style={{ flex: 1, minWidth: '120px' }}>
-                          <TextInput id={`op-val-${i}`} size="sm" labelText={t('registry.col.data')} value={op.value || ''} onChange={(e) => updateOp(i, { value: e.target.value })} />
-                        </div>
-                      </>
-                    )}
-                    <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} hasIconOnly iconDescription="Remove" onClick={() => removeOp(i)} />
-                  </div>
+                        <Select id={`op-hive-${i}`} labelText="Hive" size="sm" value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
+                          <SelectItem value="HKLM" text="HKLM" />
+                          <SelectItem value="HKCU" text="HKCU" />
+                          <SelectItem value="HKCR" text="HKCR" />
+                          <SelectItem value="HKU" text="HKU" />
+                        </Select>
+                        {op.action === 'set_value' && (
+                          <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
+                            <SelectItem value="REG_SZ" text="REG_SZ" />
+                            <SelectItem value="REG_DWORD" text="REG_DWORD" />
+                            <SelectItem value="REG_QWORD" text="REG_QWORD" />
+                            <SelectItem value="REG_EXPAND_SZ" text="REG_EXPAND_SZ" />
+                            <SelectItem value="REG_MULTI_SZ" text="REG_MULTI_SZ" />
+                            <SelectItem value="REG_BINARY" text="REG_BINARY" />
+                          </Select>
+                        )}
+                      </div>
+                      <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} hasIconOnly iconDescription="Remove" onClick={() => removeOp(i)} />
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          op.action === 'set_value'
+                            ? 'minmax(280px, 2fr) minmax(180px, 1fr) minmax(140px, 1fr)'
+                            : op.action === 'delete_value'
+                              ? 'minmax(280px, 2fr) minmax(180px, 1fr)'
+                              : '1fr',
+                        gap: '0.75rem',
+                        alignItems: 'end',
+                      }}
+                    >
+                      <TextInput id={`op-key-${i}`} size="sm" labelText={t('registry.col.key_path')} value={op.key_path} onChange={(e) => updateOp(i, { key_path: e.target.value })} className="rmm-mono" />
+                      {op.action !== 'create_key' && op.action !== 'delete_key' && (
+                        <TextInput id={`op-vn-${i}`} size="sm" labelText={t('registry.col.value_name')} value={op.value_name || ''} onChange={(e) => updateOp(i, { value_name: e.target.value })} className="rmm-mono" />
+                      )}
+                      {op.action === 'set_value' && (
+                        <TextInput id={`op-val-${i}`} size="sm" labelText={t('registry.col.data')} value={op.value || ''} onChange={(e) => updateOp(i, { value: e.target.value })} className="rmm-mono" />
+                      )}
+                    </div>
+                  </Stack>
                 </Tile>
               ))}
             </Stack>

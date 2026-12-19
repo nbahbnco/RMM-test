@@ -154,12 +154,12 @@ export const MANUAL_ENTRIES: ManualPageEntry[] = [
       {
         title: 'Execute a one-off script',
         steps: [
-          'Select Target Scope: Selected Endpoints (uses checkboxes from Endpoints & Fleet, or the first online machine if none selected), Entire Organization, or Global Computer Group.',
-          'If targeting an Organization or Global Computer Group, choose it from the dropdown that appears.',
+          'Choose at least one target using the four multi-select pickers: Endpoints (individual machines, pre-filled from checkboxes in Endpoints & Fleet), Organizations, Global Computer Groups, or Organization Groups. You can mix multiple endpoints and multiple groups in the same run.',
+          'Review the selected target tags below the pickers (or click Clear targets to start over). Sign & Execute stays disabled until at least one target is selected.',
           'Enter a clear Script Name so the run is easy to find later in Jobs & Activity.',
           'Select Shell: PowerShell 5.1 (built into every Windows host), PowerShell 7 (pwsh), Command Prompt (cmd), or Bash.',
           'Select Execution Context: SYSTEM (runs silently as administrator background service) or Active User (runs in the desktop session of the currently signed-in Windows user).',
-          'Write or paste your commands into Script Source, and click Run Script.',
+          'Write or paste your commands into Script Source, and click Sign & Execute.',
           'The Live Job Output drawer opens automatically at the bottom showing real-time stdout/stderr output and exit code.',
         ],
       },

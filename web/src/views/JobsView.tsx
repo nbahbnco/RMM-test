@@ -126,10 +126,10 @@ export function JobsView() {
                     const { key: rowKey, ...rowProps } = getRowProps({ row });
                     return (
                       <TableRow key={rowKey} {...rowProps}>
-                        <TableCell className="rmm-tabular">
+                        <TableCell className="rmm-tabular" style={{ whiteSpace: 'nowrap' }}>
                           {formatRelativeTime(j?.created_at)}
                         </TableCell>
-                        <TableCell style={{ fontWeight: 600 }}>
+                        <TableCell style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                           {j?.agent_hostname || j?.agent_id.slice(0, 8)}
                         </TableCell>
                         <TableCell>
@@ -143,7 +143,7 @@ export function JobsView() {
                             {tStatus(j?.status || '')}
                           </Tag>
                         </TableCell>
-                        <TableCell className="rmm-mono">
+                        <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap' }}>
                           {j?.exit_code !== undefined
                             ? t('drawer.exit_code', { code: j.exit_code })
                             : '-'}
