@@ -257,20 +257,20 @@ export function RegistryEditorView() {
                   <Stack gap={3}>
                     <div className="rmm-row" style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
                       <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-                        <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
+                        <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" style={{ minWidth: '9.5rem' }} value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
                           <SelectItem value="set_value" text="Set Value" />
                           <SelectItem value="create_key" text="Create Key" />
                           <SelectItem value="delete_value" text="Delete Value" />
                           <SelectItem value="delete_key" text="Delete Key" />
                         </Select>
-                        <Select id={`op-hive-${i}`} labelText="Hive" size="sm" value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
+                        <Select id={`op-hive-${i}`} labelText="Hive" size="sm" style={{ minWidth: '8.5rem' }} value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
                           <SelectItem value="HKLM" text="HKLM" />
                           <SelectItem value="HKCU" text="HKCU" />
                           <SelectItem value="HKCR" text="HKCR" />
                           <SelectItem value="HKU" text="HKU" />
                         </Select>
                         {op.action === 'set_value' && (
-                          <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
+                          <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" style={{ minWidth: '11rem' }} value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
                             <SelectItem value="REG_SZ" text="REG_SZ" />
                             <SelectItem value="REG_DWORD" text="REG_DWORD" />
                             <SelectItem value="REG_QWORD" text="REG_QWORD" />
