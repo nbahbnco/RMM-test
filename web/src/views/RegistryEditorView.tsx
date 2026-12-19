@@ -270,7 +270,7 @@ export function RegistryEditorView() {
                           <SelectItem value="HKU" text="HKU" />
                         </Select>
                         {op.action === 'set_value' && (
-                          <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" style={{ minWidth: '11rem' }} value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
+                          <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" style={{ minWidth: '12rem' }} value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
                             <SelectItem value="REG_SZ" text="REG_SZ" />
                             <SelectItem value="REG_DWORD" text="REG_DWORD" />
                             <SelectItem value="REG_QWORD" text="REG_QWORD" />
