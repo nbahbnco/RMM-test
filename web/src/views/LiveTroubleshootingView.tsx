@@ -180,7 +180,7 @@ export function LiveTroubleshootingView() {
 
   const connectTerminal = useCallback(() => {
     if (!selectedAgent || !selectedAgent.online) {
-      notify('warning', 'Endpoint offline', 'Select an online endpoint before opening a terminal.');
+      notify('warning', t('live.notify.endpoint_offline'), 'Select an online endpoint before opening a terminal.');
       return;
     }
     disconnectTerminal();
@@ -271,7 +271,7 @@ export function LiveTroubleshootingView() {
       );
       setProcesses(res.processes || []);
     } catch (ex) {
-      notify('error', 'Failed to list processes', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.list_processes_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setProcLoading(false);
     }
@@ -285,10 +285,10 @@ export function LiveTroubleshootingView() {
         `/api/v1/agents/${encodeURIComponent(selectedAgent.id)}/backstage/processes/${p.pid}/kill`,
         { method: 'POST' },
       );
-      notify('success', 'Process terminated', `${p.name} (PID ${p.pid})`);
+      notify('success', t('live.notify.process_terminated'), `${p.name} (PID ${p.pid})`);
       await loadProcesses();
     } catch (ex) {
-      notify('error', 'Kill process failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.kill_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -301,7 +301,7 @@ export function LiveTroubleshootingView() {
       );
       setServices(res.services || []);
     } catch (ex) {
-      notify('error', 'Failed to list services', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.list_services_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setSvcLoading(false);
     }
@@ -333,7 +333,7 @@ export function LiveTroubleshootingView() {
       setFsParent(res.parent_path || '');
       setFsEntries(res.entries || []);
     } catch (ex) {
-      notify('error', 'File browser error', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.file_browser_error'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setFsLoading(false);
     }
@@ -352,7 +352,7 @@ export function LiveTroubleshootingView() {
       setPreviewText(text);
       setPreviewOpen(true);
     } catch (ex) {
-      notify('error', 'Preview failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.preview_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -367,10 +367,10 @@ export function LiveTroubleshootingView() {
       });
       setMkdirName('');
       setMkdirOpen(false);
-      notify('success', 'Directory created', full);
+      notify('success', t('live.notify.dir_created'), full);
       await loadFiles(fsPath);
     } catch (ex) {
-      notify('error', 'Create folder failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.create_dir_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -388,10 +388,10 @@ export function LiveTroubleshootingView() {
         method: 'POST',
         body: fd,
       });
-      notify('success', 'File uploaded', dest);
+      notify('success', t('live.notify.file_uploaded'), dest);
       await loadFiles(fsPath);
     } catch (ex) {
-      notify('error', 'Upload failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.upload_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -403,10 +403,10 @@ export function LiveTroubleshootingView() {
         `/api/v1/agents/${encodeURIComponent(selectedAgent.id)}/backstage/files?path=${encodeURIComponent(entry.path)}`,
         { method: 'DELETE' },
       );
-      notify('success', 'Deleted', entry.name);
+      notify('success', t('live.notify.deleted'), entry.name);
       await loadFiles(fsPath);
     } catch (ex) {
-      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.delete_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -419,9 +419,9 @@ export function LiveTroubleshootingView() {
         { method: 'POST' },
       );
       setRdPanel(res);
-      notify('success', 'RustDesk JIT OTP rotated', res.rustdesk_id ? `Peer ID ${res.rustdesk_id}` : `Job ${res.job_id.slice(0, 8)}`);
+      notify('success', t('live.notify.otp_rotated'), res.rustdesk_id ? `Peer ID ${res.rustdesk_id}` : `Job ${res.job_id.slice(0, 8)}`);
     } catch (ex) {
-      notify('error', 'RustDesk JIT failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.rustdesk_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setRdBusy(false);
     }
@@ -436,9 +436,9 @@ export function LiveTroubleshootingView() {
         { method: 'POST' },
       );
       setRdPanel(null);
-      notify('success', 'RustDesk OTP scrubbed', 'Replaced endpoint password with an unknown throwaway secret');
+      notify('success', t('live.notify.otp_scrubbed'), 'Replaced endpoint password with an unknown throwaway secret');
     } catch (ex) {
-      notify('error', 'RustDesk OTP scrub failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('live.notify.otp_scrub_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setRdScrubBusy(false);
     }
@@ -562,7 +562,7 @@ export function LiveTroubleshootingView() {
                 renderIcon={Copy}
                 onClick={() => {
                   void navigator.clipboard.writeText(rdPanel.ephemeral_otp);
-                  notify('success', 'RustDesk OTP copied');
+                  notify('success', t('live.notify.otp_copied'));
                 }}
               >
                 {t('live.rustdesk_copy_otp')}
@@ -574,7 +574,7 @@ export function LiveTroubleshootingView() {
                   renderIcon={Copy}
                   onClick={() => {
                     void navigator.clipboard.writeText(rdPanel.server_key || '');
-                    notify('success', 'Relay public key copied');
+                    notify('success', t('live.notify.relay_key_copied'));
                   }}
                 >
                   {t('live.rustdesk_copy_key')}
@@ -587,7 +587,7 @@ export function LiveTroubleshootingView() {
                   renderIcon={Copy}
                   onClick={() => {
                     void navigator.clipboard.writeText(rdPanel.cli_command || '');
-                    notify('success', 'RustDesk CLI command copied');
+                    notify('success', t('live.notify.cli_copied'));
                   }}
                 >
                   {t('live.rustdesk_copy_cli')}
@@ -619,11 +619,11 @@ export function LiveTroubleshootingView() {
           }
         }}
       >
-        <TabList aria-label="Troubleshooting tools">
-          <Tab>Interactive Terminal (ConPTY)</Tab>
+        <TabList aria-label={t('live.aria.tools')}>
+          <Tab>{t('live.tab.terminal')}</Tab>
           <Tab>Task Manager ({processes.length})</Tab>
           <Tab>Services ({services.length})</Tab>
-          <Tab>File Browser</Tab>
+          <Tab>{t('live.tab.files')}</Tab>
         </TabList>
 
         <TabPanels>
@@ -727,7 +727,7 @@ export function LiveTroubleshootingView() {
                 <TableToolbarContent>
                   <TableToolbarSearch
                     persistent
-                    placeholder="Filter by process name, PID, user, or path..."
+                    placeholder={t('live.filter.processes')}
                     value={procSearch}
                     onChange={(e) => setProcSearch(typeof e === 'string' ? e : e.target.value)}
                   />
@@ -746,10 +746,10 @@ export function LiveTroubleshootingView() {
                 <TableHead>
                   <TableRow>
                     <TableHeader>PID</TableHeader>
-                    <TableHeader>Process</TableHeader>
-                    <TableHeader>User</TableHeader>
-                    <TableHeader>Memory</TableHeader>
-                    <TableHeader>Threads</TableHeader>
+                    <TableHeader>{t('live.col.process')}</TableHeader>
+                    <TableHeader>{t('live.col.user')}</TableHeader>
+                    <TableHeader>{t('live.col.memory')}</TableHeader>
+                    <TableHeader>{t('live.col.threads')}</TableHeader>
                     <TableHeader>{t('common.action')}</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -791,7 +791,7 @@ export function LiveTroubleshootingView() {
                 <TableToolbarContent>
                   <TableToolbarSearch
                     persistent
-                    placeholder="Filter by service name, display name, or state..."
+                    placeholder={t('live.filter.services')}
                     value={svcSearch}
                     onChange={(e) => setSvcSearch(typeof e === 'string' ? e : e.target.value)}
                   />
@@ -809,9 +809,9 @@ export function LiveTroubleshootingView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Service</TableHeader>
+                    <TableHeader>{t('live.col.service')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Startup</TableHeader>
+                    <TableHeader>{t('live.col.startup')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -993,11 +993,11 @@ export function LiveTroubleshootingView() {
       </Tabs>
 
       <ComposedModal open={mkdirOpen} onClose={() => setMkdirOpen(false)} size="sm">
-        <ModalHeader label="Remote Filesystem" title="Create Directory" />
+        <ModalHeader label="Remote Filesystem" title={t('live.action.create_dir')} />
         <ModalBody>
           <TextInput
             id="mkdir-name"
-            labelText="Folder Name"
+            labelText={t('live.form.folder_name')}
             value={mkdirName}
             onChange={(e) => setMkdirName(e.target.value)}
           />
