@@ -159,10 +159,10 @@ export function SecurityBaselinesView() {
         body: JSON.stringify({ role_id: roleId, enabled_pillars: enabledPillars, exceptions }),
       });
       setCompiled(res);
-      notify('success', 'Baseline compiled', `${res.policy_count} policies → ${res.operation_count} registry ops`);
+      notify('success', t('baselines.notify.compiled'), `${res.policy_count} policies → ${res.operation_count} registry ops`);
       return res;
     } catch (ex) {
-      notify('error', 'Compile failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('baselines.notify.compile_failed'), ex instanceof Error ? ex.message : String(ex));
       return null;
     }
   };
@@ -180,10 +180,10 @@ export function SecurityBaselinesView() {
           admx_selections: res.admx_selections,
         }),
       });
-      notify('success', 'Security baseline saved', policyName);
+      notify('success', t('baselines.notify.saved'), policyName);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Save failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('baselines.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -203,13 +203,13 @@ export function SecurityBaselinesView() {
         selectedAgentIds.length > 0
           ? selectedAgentIds
           : agents.filter((a) => a.online).slice(0, 1).map((a) => a.id);
-      if (ids.length === 0) return notify('warning', 'No endpoints selected');
+      if (ids.length === 0) return notify('warning', t('baselines.notify.no_endpoints'));
       payload.agent_ids = ids;
     } else if (targetMode === 'org') {
-      if (!targetOrgId) return notify('warning', 'Select an organization');
+      if (!targetOrgId) return notify('warning', t('baselines.notify.select_org'));
       payload.org_ids = [targetOrgId];
     } else {
-      if (!targetGroupId) return notify('warning', 'Select a group');
+      if (!targetGroupId) return notify('warning', t('baselines.notify.select_group'));
       payload.group_ids = [targetGroupId];
     }
 
@@ -218,11 +218,11 @@ export function SecurityBaselinesView() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify('success', 'Security baseline deployed', `${res.deployments?.length ?? 0} endpoint(s)`);
+      notify('success', t('baselines.notify.deployed'), `${res.deployments?.length ?? 0} endpoint(s)`);
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Deploy failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('baselines.notify.deploy_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -242,8 +242,8 @@ export function SecurityBaselinesView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="Security baselines tabs">
-          <Tab>Baseline Configurator</Tab>
+        <TabList aria-label={t('baselines.aria.tabs')}>
+          <Tab>{t('baselines.configurator.title')}</Tab>
           <Tab>Saved Baselines ({savedPolicies.length})</Tab>
           <Tab>Deployments ({deployments.length})</Tab>
         </TabList>
@@ -254,7 +254,7 @@ export function SecurityBaselinesView() {
               <Tile>
                 <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
                   <div style={{ flex: 1, minWidth: '220px' }}>
-                    <TextInput id="bl-name" labelText="Baseline Policy Name" value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
+                    <TextInput id="bl-name" labelText={t('baselines.form.policy_name')} value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
                   </div>
                   <Select id="bl-tmode" labelText={t('common.target_scope')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
                     <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online'} />
@@ -273,7 +273,7 @@ export function SecurityBaselinesView() {
                       {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
                     </Select>
                   )}
-                  <Button kind="secondary" size="md" renderIcon={Code} onClick={() => void compileBaseline()}>Compile &amp; Preview</Button>
+                  <Button kind="secondary" size="md" renderIcon={Code} onClick={() => void compileBaseline()}>{t('baselines.action.compile')}</Button>
                   <Button kind="tertiary" size="md" renderIcon={Save} onClick={() => void handleSave()}>{t('common.save')}</Button>
                   <Button kind="primary" size="md" renderIcon={Play} onClick={() => void handleDeploy()}>{t('common.deploy')}</Button>
                 </div>
@@ -366,19 +366,19 @@ export function SecurityBaselinesView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Saved Baseline Policies">
+            <TableContainer title={t('baselines.saved.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.name')}</TableHeader>
-                    <TableHeader>Compiled Ops</TableHeader>
+                    <TableHeader>{t('baselines.col.compiled_ops')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {savedPolicies.length === 0 ? (
-                    <TableRow><TableCell colSpan={4}>No saved security baselines yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={4}>{t('baselines.empty.saved')}</TableCell></TableRow>
                   ) : (
                     savedPolicies.map((p) => (
                       <TableRow key={p.id}>
@@ -410,20 +410,20 @@ export function SecurityBaselinesView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Baseline Deployments">
+            <TableContainer title={t('baselines.deploy.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.endpoint')}</TableHeader>
-                    <TableHeader>Baseline</TableHeader>
+                    <TableHeader>{t('baselines.col.baseline')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Applied / Failed</TableHeader>
+                    <TableHeader>{t('baselines.col.applied_failed')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {deployments.length === 0 ? (
-                    <TableRow><TableCell colSpan={5}>No baseline deployments yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5}>{t('baselines.empty.deployments')}</TableCell></TableRow>
                   ) : (
                     deployments.map((d) => (
                       <TableRow key={d.id}>
