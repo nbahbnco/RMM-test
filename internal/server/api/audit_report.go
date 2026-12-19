@@ -177,7 +177,7 @@ func normalizeDetailsString(raw json.RawMessage) string {
 
 func hashAuditEntry(e db.AuditLogEntry) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s|%s|%s|%s|%s|%s|%s|%s",
+	_, _ = fmt.Fprintf(h, "%s|%s|%s|%s|%s|%s|%s|%s",
 		e.ID,
 		e.CreatedAt.UTC().Format(time.RFC3339Nano),
 		e.OrgID,
