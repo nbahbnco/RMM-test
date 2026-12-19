@@ -142,11 +142,6 @@ export const es: Record<TranslationKey, string> = {
   'settings.appearance.light': 'Gray 10 (Claro)',
   'settings.appearance.dark': 'Gray 100 (Oscuro)',
   'settings.appearance.language_label': 'Idioma de la consola',
-  'settings.appearance.language_helper':
-    'Guardado en cookie del navegador y sincronizado con tu perfil al iniciar sesión.',
-  'settings.appearance.carbon_title': 'IBM Carbon Design System (@carbon/react)',
-  'settings.appearance.carbon_subtitle':
-    'Impulsado por componentes oficiales Carbon v11, fuentes IBM Plex autoalojadas y ConPTY con @xterm/xterm.',
   'settings.auth.title': 'Autenticación y Gobernanza',
   'settings.auth.open_btn': 'Abrir OIDC y Autenticación',
   'settings.auth.strict_rbac': 'RBAC estricto activo',

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Button,
-  InlineNotification,
   Select,
   SelectItem,
   Stack,
@@ -90,7 +89,6 @@ export function SettingsView() {
             <Select
               id="settings-locale-select"
               labelText={t('settings.appearance.language_label')}
-              helperText={t('settings.appearance.language_helper')}
               value={locale}
               onChange={(e) => {
                 const next = e.target.value as LocaleCode;
@@ -103,14 +101,6 @@ export function SettingsView() {
                 <SelectItem key={loc} value={loc} text={`${LOCALE_LABELS[loc]} (${loc})`} />
               ))}
             </Select>
-
-            <InlineNotification
-              kind="info"
-              lowContrast
-              hideCloseButton
-              title={t('settings.appearance.carbon_title')}
-              subtitle={t('settings.appearance.carbon_subtitle')}
-            />
           </Stack>
         </Tile>
 

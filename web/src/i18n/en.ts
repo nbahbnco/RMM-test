@@ -140,11 +140,6 @@ export const en = {
   'settings.appearance.light': 'Gray 10 (Light)',
   'settings.appearance.dark': 'Gray 100 (Dark)',
   'settings.appearance.language_label': 'Console Language',
-  'settings.appearance.language_helper':
-    'Persisted in browser cookie and synced to your user profile when signed in.',
-  'settings.appearance.carbon_title': 'IBM Carbon Design System (@carbon/react)',
-  'settings.appearance.carbon_subtitle':
-    'Powered by official Carbon v11 components, self-hosted IBM Plex fonts, and @xterm/xterm ConPTY.',
   'settings.auth.title': 'Authentication & Governance',
   'settings.auth.open_btn': 'Open OIDC & Auth',
   'settings.auth.strict_rbac': 'Strict RBAC Enforced',

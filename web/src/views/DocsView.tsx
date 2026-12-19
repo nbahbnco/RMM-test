@@ -20,8 +20,9 @@ import {
   Tag,
   Tile,
 } from '@carbon/react';
-import { Copy, Launch } from '@carbon/icons-react';
+import { Launch } from '@carbon/icons-react';
 import type { ViewId } from '../api/types';
+import { YamlCodeBlock } from '../components/YamlHighlight';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -371,8 +372,8 @@ const MANUAL_ENTRIES: ManualPageEntry[] = [
           'Set extends to inherit defaults from a built-in base installer (for example msi, innosetup, nsis, wix, zip, or winget) or from another template.',
           'Fill in name, version, category, description, download_url, and filename (or winget_id when extending winget).',
           'Optionally add silent_args, success_exit_codes, timeout_seconds, detection_rule, parameters, and upstream (see the reference tables and complete examples below).',
-          'Click Validate. Fix any YAML syntax or field errors reported in the toast notification, and inspect the Resolved Chain, Installer Type, and Silent Args panel.',
-          'Once valid, click Save. Your template appears in the left list with a purple "Custom" tag.',
+          'Click Validate to run the full server-side inheritance check. Note that the editor also highlights YAML in color, offers context-aware autocomplete (press Ctrl+Space), and runs a real-time syntax verifier with line markers underneath.',
+          'Once valid, click Save (automatically disabled if the live verifier finds syntax errors). Your template appears in the left list with a purple "Custom" tag.',
         ],
       },
       {
@@ -473,26 +474,27 @@ const MANUAL_ENTRIES: ManualPageEntry[] = [
     ],
     examples: [
       {
-        title: 'Example 1: Simple Custom GitHub App (auto-inferred upstream)',
+        title: 'msi — Windows Installer (.msi)',
         description:
-          'Extends the built-in msi profile. Inherits silent execution, exit codes [0, 3010], timeout, and INSTALLDIR parameter automatically.',
-        code: `slug: acme-tool
+          'Silent msiexec.exe install with exit codes [0, 3010] and inherited INSTALLDIR parameter. GitHub URL auto-infers upstream checks.',
+        code: `slug: acme-msi-app
 extends: msi
-name: Acme Utility
+name: Acme MSI App
 version: "2.4.0"
 category: Utilities
-description: Internal Acme helper installed silently via MSI.
-download_url: https://github.com/acme/acme-tool/releases/download/v2.4.0/acme-tool-2.4.0-x64.msi
-filename: acme-tool-2.4.0-x64.msi
-
+description: Standard Windows Installer package executed silently via msiexec.
+download_url: https://github.com/acme/acme-msi/releases/download/v2.4.0/acme-2.4.0-x64.msi
+filename: acme-2.4.0-x64.msi
+silent_args:
+  - ALLUSERS=1
 detection_rule:
   type: registry_uninstall
-  display_name_contains: Acme Utility`,
+  display_name_contains: Acme MSI App`,
       },
       {
-        title: 'Example 2: Parameterized Agent with {{device.hostname}} & Web Regex Upstream',
+        title: 'msi (parameterized) — Zabbix Agent 2 + {{device.hostname}} & web_regex',
         description:
-          'Prompts the operator for SERVER in the Deploy modal, defaults HOSTNAME to each endpoint’s real name, omits optional empty properties, and discovers updates from an HTML directory.',
+          'Prompts the operator for SERVER in the Deploy modal, defaults HOSTNAME to each computer’s real name, omits empty optional flags, and discovers updates from an HTML directory.',
         code: `slug: custom-zabbix-agent
 extends: msi
 name: Custom Zabbix Agent 2
@@ -531,29 +533,315 @@ parameters:
     arg_format: "TLSPSKIDENTITY={{value}}"`,
       },
       {
-        title: 'Example 3: Replacing Silent Args on an Inno Setup / NSIS App',
+        title: 'innosetup — Inno Setup (.exe)',
         description:
-          'Overrides parent flags completely and hides an unused inherited parameter from the Deploy modal.',
-        code: `slug: custom-desktop-app
+          'Inherits /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- plus DIR, GROUP, MERGETASKS, and COMPONENTS parameters.',
+        code: `slug: custom-inno-app
 extends: innosetup
-name: Custom Desktop App
+name: Custom Inno Setup App
 version: "3.1.2"
 category: Productivity
-description: Custom silent install with overridden switches.
-download_url: https://downloads.example.com/desktop-app-3.1.2.exe
-filename: desktop-app-3.1.2.exe
+description: Unattended Inno Setup installer with overridden flags.
+download_url: https://downloads.example.com/inno-app-3.1.2.exe
+filename: inno-app-3.1.2.exe
 replace_silent_args: true
 silent_args:
-  - "/VERYSILENT"
-  - "/NORESTART"
-  - "/MERGETASKS=!runcode"
+  - /VERYSILENT
+  - /NORESTART
+  - /MERGETASKS=!desktopicon
 exclude_parameters:
-  - DIR
+  - GROUP
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Inno Setup App`,
+      },
+      {
+        title: 'nsis — Nullsoft Scriptable Install System (.exe)',
+        description:
+          'Uses case-sensitive /S silent switch and optional unquoted trailing /D= directory parameter.',
+        code: `slug: custom-nsis-app
+extends: nsis
+name: Custom NSIS App
+version: "1.8.0"
+category: Utilities
+description: Silent NSIS installer using /S.
+download_url: https://downloads.example.com/nsis-app-1.8.0.exe
+filename: nsis-app-1.8.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom NSIS App`,
+      },
+      {
+        title: 'wix — WiX Toolset Burn Bundle (.exe)',
+        description:
+          'Uses /install /quiet /norestart with exit codes [0, 3010, 1641] and inherits INSTALLFOLDER, LOG_FILE, and EXTRA_ARGS.',
+        code: `slug: custom-wix-bundle
+extends: wix
+name: Custom WiX Burn Bundle
+version: "4.0.1"
+category: Utilities
+description: WiX Burn bootstrapper wrapping nested MSI/EXE components.
+download_url: https://downloads.example.com/wix-bundle-4.0.1.exe
+filename: wix-bundle-4.0.1.exe
 timeout_seconds: 900
-
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom WiX Burn Bundle`,
+      },
+      {
+        title: 'msix — MSIX / MSIXBundle Package (.msix)',
+        description:
+          'Provisioned machine-wide via Add-AppxProvisionedPackage (or per-user when PROVISION_ALL_USERS is false).',
+        code: `slug: custom-msix-app
+extends: msix
+name: Custom MSIX App
+version: "2.0.5"
+category: Productivity
+description: Modern containerized .msixbundle provisioned for all users.
+download_url: https://downloads.example.com/app-2.0.5.msixbundle
+filename: app-2.0.5.msixbundle
 detection_rule:
   type: file_exists
-  file_path: "C:\\\\Program Files\\\\CustomDesktop\\\\app.exe"`,
+  file_path: 'C:\\Program Files\\WindowsApps\\Acme.CustomApp_2.0.5.0_x64__abc123\\app.exe'`,
+      },
+      {
+        title: 'winget — Windows Package Manager (Machine Scope)',
+        description:
+          'Installs silently via winget.exe with --scope machine. No download_url required—just specify winget_id.',
+        code: `slug: winget-vlc
+extends: winget
+name: VLC Media Player (WinGet)
+version: "latest"
+category: Media
+description: Machine-wide VLC installation managed through WinGet.
+winget_id: VideoLAN.VLC
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: VLC media player`,
+      },
+      {
+        title: 'zip — Portable / Scripted ZIP Archive (.zip)',
+        description:
+          'Extracts the archive safely on the endpoint and runs install.ps1 automatically if included at the archive root.',
+        code: `slug: portable-cli-tools
+extends: zip
+name: Portable CLI Toolkit
+version: "1.2.0"
+category: Utilities
+description: Extracts tools archive and executes install.ps1 hook.
+download_url: https://downloads.example.com/cli-toolkit-1.2.0.zip
+filename: cli-toolkit-1.2.0.zip
+detection_rule:
+  type: file_exists
+  file_path: 'C:\\ProgramData\\Toolkit\\tool.exe'`,
+      },
+      {
+        title: 'electron-builder — Electron Builder / Forge (.exe)',
+        description:
+          'Defaults to /S and /allusers for machine-wide deployment (or clear SCOPE for Squirrel.Windows setups).',
+        code: `slug: custom-electron-app
+extends: electron-builder
+name: Custom Electron App
+version: "5.2.0"
+category: Collaboration
+description: Electron NSIS setup deployed machine-wide.
+download_url: https://github.com/acme/electron-app/releases/download/v5.2.0/App-Setup-5.2.0.exe
+filename: App-Setup-5.2.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Electron App`,
+      },
+      {
+        title: 'tauri — Tauri v2 Bundler (.exe)',
+        description:
+          'NSIS-backed Tauri installer using /S and optional trailing unquoted /D= install path.',
+        code: `slug: custom-tauri-app
+extends: tauri
+name: Custom Tauri App
+version: "1.4.0"
+category: Utilities
+description: Lightweight Tauri v2 Windows NSIS installer.
+download_url: https://github.com/acme/tauri-app/releases/download/v1.4.0/App_1.4.0_x64-setup.exe
+filename: App_1.4.0_x64-setup.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Tauri App`,
+      },
+      {
+        title: 'velopack — Velopack Setup (.exe)',
+        description:
+          'Headless Velopack (Squirrel successor) setup using --silent with optional --installTo and --log parameters.',
+        code: `slug: custom-velopack-app
+extends: velopack
+name: Custom Velopack App
+version: "3.0.0"
+category: Productivity
+description: Velopack installer deployed silently with custom log path.
+download_url: https://downloads.example.com/App-win-Setup.exe
+filename: App-win-Setup.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Velopack App`,
+      },
+      {
+        title: 'advanced-installer — Advanced Installer (.exe)',
+        description:
+          'Passes /exenoui /qn /norestart to silence both the EXE bootstrapper and inner MSI engine.',
+        code: `slug: custom-advinst-app
+extends: advanced-installer
+name: Custom Advanced Installer App
+version: "6.1.0"
+category: Utilities
+description: Advanced Installer bootstrapper installed per-machine.
+download_url: https://downloads.example.com/advinst-6.1.0.exe
+filename: advinst-6.1.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Advanced Installer App`,
+      },
+      {
+        title: 'installshield — InstallShield Setup (.exe)',
+        description:
+          'Uses /s with /v"/qn /norestart" for embedded MSI setups, or /f1 setup.iss for legacy InstallScript setups.',
+        code: `slug: custom-installshield-app
+extends: installshield
+name: Custom InstallShield App
+version: "2026.1"
+category: Enterprise
+description: InstallShield EXE setup with embedded MSI flags.
+download_url: https://downloads.example.com/is-setup-2026.1.exe
+filename: is-setup-2026.1.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom InstallShield App`,
+      },
+      {
+        title: 'install4j — ej-technologies install4j (.exe)',
+        description:
+          'Unattended Java desktop/server setup using -q -overwrite with optional -dir and -varfile response file.',
+        code: `slug: custom-install4j-app
+extends: install4j
+name: Custom install4j App
+version: "4.5.0"
+category: Development
+description: Java application packaged with install4j.
+download_url: https://downloads.example.com/app-windows-x64-4.5.0.exe
+filename: app-windows-x64-4.5.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom install4j App`,
+      },
+      {
+        title: 'installaware — InstallAware Setup (.exe)',
+        description:
+          'Silent InstallAware setup using /s with optional TARGETDIR, /l= log file, and extra setup properties.',
+        code: `slug: custom-installaware-app
+extends: installaware
+name: Custom InstallAware App
+version: "8.0.2"
+category: Enterprise
+description: InstallAware unattended setup with machine-wide target.
+download_url: https://downloads.example.com/ia-setup-8.0.2.exe
+filename: ia-setup-8.0.2.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom InstallAware App`,
+      },
+      {
+        title: 'installbuilder — VMware / BitRock InstallBuilder (.exe)',
+        description:
+          'Runs completely headless using --mode unattended --unattendedmodeui none with optional --prefix and --optionfile.',
+        code: `slug: custom-installbuilder-app
+extends: installbuilder
+name: Custom InstallBuilder App
+version: "2.9.0"
+category: Development
+description: Cross-platform BitRock InstallBuilder setup.
+download_url: https://downloads.example.com/ib-windows-x64-2.9.0.exe
+filename: ib-windows-x64-2.9.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom InstallBuilder App`,
+      },
+      {
+        title: 'izpack — IzPack Java JAR Installer (.jar)',
+        description:
+          'Executed headless via java -jar using -options-system (or -auto XML answer script). Requires Java on endpoint.',
+        code: `slug: custom-izpack-app
+extends: izpack
+name: Custom IzPack App
+version: "1.6.0"
+category: Development
+description: Java JAR installer deployed headless via IzPack.
+download_url: https://downloads.example.com/app-installer-1.6.0.jar
+filename: app-installer-1.6.0.jar
+detection_rule:
+  type: file_exists
+  file_path: 'C:\\Program Files\\IzPackApp\\bin\\app.jar'`,
+      },
+      {
+        title: 'jpackage — Java JDK Native Packager (.exe)',
+        description:
+          'WiX-backed native Windows EXE built by JDK jpackage, running with /quiet /norestart.',
+        code: `slug: custom-jpackage-app
+extends: jpackage
+name: Custom jpackage App
+version: "17.0.4"
+category: Development
+description: Native Windows EXE produced by JDK jpackage.
+download_url: https://downloads.example.com/jpkg-app-17.0.4.exe
+filename: jpkg-app-17.0.4.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom jpackage App`,
+      },
+      {
+        title: 'clickonce — Microsoft ClickOnce (.application / setup.exe)',
+        description:
+          'Per-user .NET ClickOnce deployment via dfshim.dll or bootstrapper; defaults RUN_AS to active_user.',
+        code: `slug: custom-clickonce-app
+extends: clickonce
+name: Custom ClickOnce App
+version: "1.3.0"
+category: Line of Business
+description: Per-user .NET ClickOnce bootstrapper setup.
+download_url: https://downloads.example.com/clickonce-setup.exe
+filename: clickonce-setup.exe
+detection_rule:
+  type: file_exists
+  file_path: 'C:\\ProgramData\\ClickOnceMarker\\installed.flag'`,
+      },
+      {
+        title: 'cpack — CMake CPack NSIS Installer (.exe)',
+        description:
+          'CMake CPack Windows NSIS generator setup using /S and trailing unquoted /D= directory.',
+        code: `slug: custom-cpack-app
+extends: cpack
+name: Custom CPack App
+version: "0.9.5"
+category: Utilities
+description: CMake CPack Windows setup using NSIS silent flags.
+download_url: https://downloads.example.com/cpack-app-0.9.5-win64.exe
+filename: cpack-app-0.9.5-win64.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom CPack App`,
+      },
+      {
+        title: 'qt-ifw — Qt Installer Framework 4.x+ (.exe)',
+        description:
+          'Headless Qt IFW installer using --accept-licenses --default-answer --confirm-command install.',
+        code: `slug: custom-qtifw-app
+extends: qt-ifw
+name: Custom Qt IFW App
+version: "4.7.0"
+category: Development
+description: Qt Installer Framework setup with unattended flags.
+download_url: https://downloads.example.com/qtapp-online-4.7.0.exe
+filename: qtapp-online-4.7.0.exe
+detection_rule:
+  type: registry_uninstall
+  display_name_contains: Custom Qt IFW App`,
       },
     ],
     troubleshooting: [
@@ -1282,37 +1570,11 @@ export function DocsView() {
                                     <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
                                       {ex.description}
                                     </p>
-                                    <div
-                                      style={{
-                                        position: 'relative',
-                                        background: 'var(--cds-layer-02)',
-                                        border: '1px solid var(--cds-border-subtle-01)',
-                                        padding: '0.75rem 1rem',
-                                        overflowX: 'auto',
-                                      }}
-                                    >
-                                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.25rem' }}>
-                                        <Button
-                                          kind="ghost"
-                                          size="sm"
-                                          renderIcon={Copy}
-                                          onClick={() => copyExample(ex.title, ex.code)}
-                                        >
-                                          Copy YAML
-                                        </Button>
-                                      </div>
-                                      <pre
-                                        className="rmm-mono"
-                                        style={{
-                                          margin: 0,
-                                          fontSize: '0.8rem',
-                                          lineHeight: 1.5,
-                                          whiteSpace: 'pre',
-                                        }}
-                                      >
-                                        {ex.code}
-                                      </pre>
-                                    </div>
+                                    <YamlCodeBlock
+                                      code={ex.code}
+                                      label={ex.title}
+                                      onCopy={() => copyExample(ex.title, ex.code)}
+                                    />
                                   </Stack>
                                 </AccordionItem>
                               ))}

@@ -7,12 +7,13 @@ import {
   SelectItem,
   Stack,
   Tag,
-  TextArea,
   Tile,
 } from '@carbon/react';
 import { Add, Checkmark, Play, Renew, Save, TrashCan } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import { PageHelpLink } from '../components/PageHelpLink';
+import { YamlTemplateEditor } from '../components/YamlTemplateEditor';
+import type { YamlDiagnostic } from '../components/yamlValidator';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
@@ -55,6 +56,7 @@ export function TemplateStudioView() {
   const [isNew, setIsNew] = useState(false);
   const [preview, setPreview] = useState<TemplateRec | null>(null);
   const [upstreamInfo, setUpstreamInfo] = useState<string>('');
+  const [yamlDiags, setYamlDiags] = useState<YamlDiagnostic[]>([]);
   const [busy, setBusy] = useState(false);
 
   const loadTemplates = useCallback(async () => {
@@ -289,7 +291,7 @@ export function TemplateStudioView() {
                   kind="primary"
                   size="sm"
                   renderIcon={Save}
-                  disabled={busy || Boolean(activeObj?.read_only && !isNew)}
+                  disabled={busy || Boolean(activeObj?.read_only && !isNew) || yamlDiags.some((d) => d.severity === 'error')}
                   onClick={() => void handleSave()}
                 >
                   Save
@@ -322,13 +324,12 @@ export function TemplateStudioView() {
               />
             )}
 
-            <TextArea
-              id="studio-yaml-editor"
-              labelText="Template YAML Definition"
-              rows={18}
-              className="rmm-mono"
+            <YamlTemplateEditor
               value={yamlText}
-              onChange={(e) => setYamlText(e.target.value)}
+              onChange={setYamlText}
+              knownTemplates={templates}
+              readOnly={Boolean(activeObj?.read_only && !isNew)}
+              onDiagnosticsChange={setYamlDiags}
             />
 
             {upstreamInfo && (
