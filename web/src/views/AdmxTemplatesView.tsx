@@ -98,6 +98,7 @@ export function AdmxTemplatesView() {
   const [activeSlug, setActiveSlug] = useState('');
   const [detail, setDetail] = useState<AdmxTemplateDetail | null>(null);
   const [policySearch, setPolicySearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState<'all' | 'browser' | 'windows' | 'custom'>('all');
   const [selections, setSelections] = useState<Record<string, PolicySelection>>({});
   const [savedPolicies, setSavedPolicies] = useState<SavedPolicy[]>([]);
   const [deployments, setDeployments] = useState<RegDeployment[]>([]);
@@ -288,6 +289,11 @@ export function AdmxTemplatesView() {
     }
   };
 
+  const visibleTemplates = useMemo(() => {
+    if (groupFilter === 'all') return templates;
+    return templates.filter((x) => (x.group || 'custom') === groupFilter);
+  }, [templates, groupFilter]);
+
   const filteredPolicies = useMemo(() => {
     const list = detail?.policies ?? [];
     const q = policySearch.trim().toLowerCase();
@@ -375,31 +381,67 @@ export function AdmxTemplatesView() {
 
             <div className="rmm-grid-split">
               <Tile>
-                <h3 className="rmm-section-title">ADMX Templates ({templates.length})</h3>
-                <Stack gap={2}>
-                  {templates.map((t) => (
-                    <button
-                      key={t.slug}
-                      type="button"
-                      onClick={() => setActiveSlug(t.slug)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '0.65rem 0.75rem',
-                        border: activeSlug === t.slug ? '1px solid var(--cds-interactive)' : '1px solid var(--cds-border-subtle-01)',
-                        background: activeSlug === t.slug ? 'var(--cds-layer-selected-01)' : 'var(--cds-layer-02)',
-                        color: 'var(--cds-text-primary)',
-                        cursor: 'pointer',
-                      }}
+                <h3 className="rmm-section-title">{t('admx.templates_title')} ({visibleTemplates.length})</h3>
+                <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                  {(['all', 'browser', 'windows', 'custom'] as const).map((g) => (
+                    <Button
+                      key={g}
+                      kind="ghost"
+                      size="sm"
+                      style={
+                        groupFilter === g
+                          ? { background: 'var(--cds-layer-selected-01)', color: 'var(--cds-text-primary)' }
+                          : undefined
+                      }
+                      onClick={() => setGroupFilter(g)}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <strong>{t.name}</strong>
-                        <Tag size="sm" type="blue">{t.policy_count}</Tag>
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                        {t.vendor || 'Built-in'} · {t.slug}
-                      </div>
-                    </button>
+                      {g === 'all'
+                        ? t('admx.filter.all')
+                        : g === 'browser'
+                          ? t('admx.filter.browser')
+                          : g === 'windows'
+                            ? t('admx.filter.windows')
+                            : t('admx.filter.custom')}
+                    </Button>
                   ))}
+                </div>
+                <Stack gap={2}>
+                  {visibleTemplates.map((tpl) => {
+                    const tag =
+                      tpl.slug === 'common-browser-baseline'
+                        ? { type: 'purple' as const, label: t('admx.tag.global') }
+                        : tpl.group === 'browser'
+                          ? { type: 'blue' as const, label: t('admx.tag.browser') }
+                          : tpl.group === 'windows'
+                            ? { type: 'teal' as const, label: t('admx.tag.windows') }
+                            : { type: 'gray' as const, label: t('admx.tag.custom') };
+                    return (
+                      <button
+                        key={tpl.slug}
+                        type="button"
+                        onClick={() => setActiveSlug(tpl.slug)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.65rem 0.75rem',
+                          border: activeSlug === tpl.slug ? '1px solid var(--cds-interactive)' : '1px solid var(--cds-border-subtle-01)',
+                          background: activeSlug === tpl.slug ? 'var(--cds-layer-selected-01)' : 'var(--cds-layer-02)',
+                          color: 'var(--cds-text-primary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                          <strong>{tpl.name}</strong>
+                          <span style={{ display: 'inline-flex', gap: '0.25rem' }}>
+                            <Tag size="sm" type={tag.type}>{tag.label}</Tag>
+                            <Tag size="sm" type="blue">{tpl.policy_count}</Tag>
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                          {tpl.vendor || 'Built-in'} · {tpl.slug}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </Stack>
               </Tile>
 

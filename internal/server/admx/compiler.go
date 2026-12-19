@@ -3,6 +3,7 @@ package admx
 import (
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,7 +45,7 @@ func CompileBundle(
 		return td, nil
 	}
 
-	for _, sel := range selections {
+	for _, sel := range orderedSelections(selections) {
 		state := strings.ToLower(strings.TrimSpace(sel.State))
 		if state == "" {
 			continue
@@ -104,7 +105,9 @@ func compileSinglePolicy(slug string, pol *Policy, sel PolicySelection) ([]proto
 			ops = append(ops, specToOp(hive, pol.Key, pol.ValueName, sp, src))
 		}
 		for _, item := range pol.EnabledList {
-			ops = append(ops, specToOp(hive, item.Key, item.ValueName, item.Value, src))
+			if sp := resolveItemValue(item, sel); sp != nil {
+				ops = append(ops, specToOp(hive, item.Key, item.ValueName, *sp, src))
+			}
 		}
 		for _, el := range pol.Elements {
 			rawVal, hasVal := sel.Elements[el.ID]
@@ -126,7 +129,9 @@ func compileSinglePolicy(slug string, pol *Policy, sel PolicySelection) ([]proto
 			ops = append(ops, specToOp(hive, pol.Key, pol.ValueName, sp, src))
 		}
 		for _, item := range pol.DisabledList {
-			ops = append(ops, specToOp(hive, item.Key, item.ValueName, item.Value, src))
+			if sp := resolveItemValue(item, sel); sp != nil {
+				ops = append(ops, specToOp(hive, item.Key, item.ValueName, *sp, src))
+			}
 		}
 		// Clean up child element values/list subkeys when a policy without a root toggle valueName is explicitly Disabled.
 		if pol.ValueName == "" && len(pol.DisabledList) == 0 {
@@ -161,6 +166,53 @@ func compileSinglePolicy(slug string, pol *Policy, sel PolicySelection) ([]proto
 	default:
 		return nil, fmt.Errorf("unsupported policy state %q (expected enabled, disabled, or not_configured)", sel.State)
 	}
+}
+
+// commonBaselineSlug is the global cross-browser template. Its selections are
+// compiled first so vendor-specific browser template selections (applied later)
+// override the same registry targets — the global template is the fallback.
+const commonBaselineSlug = "common-browser-baseline"
+
+var elementPlaceholder = regexp.MustCompile(`\{element:([A-Za-z0-9_.-]+)\}`)
+
+// orderedSelections returns the selections with the common browser baseline
+// moved to the front (stable), establishing the vendor-overrides-global
+// precedence when the agent applies the operations sequentially.
+func orderedSelections(selections []PolicySelection) []PolicySelection {
+	out := make([]PolicySelection, len(selections))
+	copy(out, selections)
+	rank := func(s PolicySelection) int {
+		if strings.EqualFold(strings.TrimSpace(s.TemplateSlug), commonBaselineSlug) {
+			return 0
+		}
+		return 1
+	}
+	sort.SliceStable(out, func(i, j int) bool { return rank(out[i]) < rank(out[j]) })
+	return out
+}
+
+// resolveItemValue interpolates {element:<id>} placeholders in a list item's
+// string value from the selection's element values. Returns nil when the
+// interpolated result is empty, so the item is skipped (e.g. an optional DoH
+// provider URL the technician left blank).
+func resolveItemValue(item ValueActionItem, sel PolicySelection) *ValueSpec {
+	if item.Value.Kind != "string" {
+		sp := item.Value
+		return &sp
+	}
+	v := elementPlaceholder.ReplaceAllStringFunc(item.Value.StringValue, func(m string) string {
+		id := strings.TrimSuffix(strings.TrimPrefix(m, "{element:"), "}")
+		if raw, ok := sel.Elements[id]; ok && raw != nil {
+			return fmt.Sprint(raw)
+		}
+		return ""
+	})
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	sp := item.Value
+	sp.StringValue = v
+	return &sp
 }
 
 func cleanupElementsOps(hive string, pol *Policy, src string) []protocol.RegistryOperation {

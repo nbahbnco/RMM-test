@@ -1,338 +1,69 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <policyDefinitions revision="1.0" schemaVersion="1.0">
   <policyNamespaces>
     <target prefix="cmb" namespace="RMM.Policies.CommonBrowser" />
   </policyNamespaces>
   <resources minRequiredRevision="1.0" />
   <categories>
-    <category name="cb_root" displayName="Common Browser Baseline" />
-    <category name="cb_passwords" displayName="Password Manager &amp; Autofill">
-      <parentCategory ref="cb_root" />
-    </category>
-    <category name="cb_doh" displayName="DNS-over-HTTPS">
-      <parentCategory ref="cb_root" />
-    </category>
-    <category name="cb_private" displayName="Private / Incognito Browsing">
-      <parentCategory ref="cb_root" />
-    </category>
-    <category name="cb_startup" displayName="Homepage, Startup &amp; History">
-      <parentCategory ref="cb_root" />
-    </category>
-    <category name="cb_urlfilter" displayName="URL Blocklist">
-      <parentCategory ref="cb_root" />
-    </category>
-    <category name="cb_devtools" displayName="Developer Tools">
-      <parentCategory ref="cb_root" />
-    </category>
+    <category name="cb_common" displayName="$(string.Cat_Common)" />
   </categories>
   <policies>
-    <policy name="PasswordManagerEnabled_Chrome" class="Both" displayName="$(string.PasswordManagerEnabled_Chrome)" explainText="$(string.PasswordManagerEnabled_Explain_Chrome)" key="Software\Policies\Google\Chrome" valueName="PasswordManagerEnabled">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_passwords" />
-    </policy>
-    <policy name="PasswordManagerEnabled_Edge" class="Both" displayName="$(string.PasswordManagerEnabled_Edge)" explainText="$(string.PasswordManagerEnabled_Explain_Edge)" key="Software\Policies\Microsoft\Edge" valueName="PasswordManagerEnabled">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_passwords" />
-    </policy>
-    <policy name="PasswordManagerEnabled_Brave" class="Both" displayName="$(string.PasswordManagerEnabled_Brave)" explainText="$(string.PasswordManagerEnabled_Explain_Brave)" key="Software\Policies\BraveSoftware\Brave" valueName="PasswordManagerEnabled">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_passwords" />
-    </policy>
-    <policy name="PasswordManagerEnabled_Firefox" class="Both" displayName="$(string.PasswordManagerEnabled_Firefox)" explainText="$(string.PasswordManagerEnabled_Explain_Firefox)" key="Software\Policies\Mozilla\Firefox" valueName="PasswordManagerEnabled">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_passwords" />
-    </policy>
-    <policy name="OfferToSaveLogins_Firefox" class="Both" displayName="$(string.OfferToSaveLogins_Firefox)" explainText="$(string.OfferToSaveLogins_Explain_Firefox)" key="Software\Policies\Mozilla\Firefox" valueName="OfferToSaveLogins">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_passwords" />
-    </policy>
-    <policy name="DnsOverHttpsMode_Chrome" class="Both" displayName="$(string.DnsOverHttpsMode_Chrome)" explainText="$(string.DnsOverHttpsMode_Explain_Chrome)" presentation="$(presentation.DnsOverHttpsMode_Chrome)" key="Software\Policies\Google\Chrome">
+    <!-- Universal policies: one entry per concern; the same setting is applied
+         to every browser that supports it (Chrome, Edge, Brave, Firefox).
+         Vendor-specific parameters stay in the individual browser templates,
+         and a vendor template selection overrides this global one at compile
+         time (common-browser-baseline compiles first). -->
+
+    <policy name="CommonHomepageURL" class="Both" displayName="$(string.CommonHomepageURL)" explainText="$(string.CommonHomepageURL_Explain)" presentation="$(presentation.HomepageURL)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
       <elements>
-        <enum id="DnsOverHttpsMode" valueName="DnsOverHttpsMode" required="true">
-          <item displayName="$(string.DoH_Off_Chrome)">
-            <value>
-              <string>off</string>
-            </value>
-          </item>
-          <item displayName="$(string.DoH_Automatic_Chrome)">
-            <value>
-              <string>automatic</string>
-            </value>
-          </item>
-          <item displayName="$(string.DoH_Secure_Chrome)">
-            <value>
-              <string>secure</string>
-            </value>
-          </item>
-        </enum>
-        <text id="DnsOverHttpsTemplates" valueName="DnsOverHttpsTemplates" maxLength="1024" />
+        <text id="HomepageURL" valueName="HomepageLocation" required="true" maxLength="2048" />
       </elements>
-      <parentCategory ref="cb_doh" />
+      <enabledList>
+        <item key="Software\Policies\Microsoft\Edge" valueName="HomepageLocation"><value><string>{element:HomepageURL}</string></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="HomepageLocation"><value><string>{element:HomepageURL}</string></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\Homepage" valueName="URL"><value><string>{element:HomepageURL}</string></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="HomepageLocation"><value><delete/></value></item>
+        <item key="Software\Policies\Microsoft\Edge" valueName="HomepageLocation"><value><delete/></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="HomepageLocation"><value><delete/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\Homepage" valueName="URL"><value><delete/></value></item>
+      </disabledList>
     </policy>
-    <policy name="DNSOverHTTPS_Firefox" class="Both" displayName="$(string.DNSOverHTTPS_Firefox)" explainText="$(string.DNSOverHTTPS_Explain_Firefox)" presentation="$(presentation.DNSOverHTTPS_Firefox)" key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
+
+    <policy name="CommonPasswordManagerEnabled" class="Both" displayName="$(string.CommonPasswordManagerEnabled)" explainText="$(string.CommonPasswordManagerEnabled_Explain)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
+      <enabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="PasswordManagerEnabled"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\Microsoft\Edge" valueName="PasswordManagerEnabled"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="PasswordManagerEnabled"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox" valueName="PasswordManagerEnabled"><value><decimal value="1"/></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="PasswordManagerEnabled"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\Microsoft\Edge" valueName="PasswordManagerEnabled"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="PasswordManagerEnabled"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox" valueName="PasswordManagerEnabled"><value><decimal value="0"/></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="CommonDnsOverHttps" class="Both" displayName="$(string.CommonDnsOverHttps)" explainText="$(string.CommonDnsOverHttps_Explain)" presentation="$(presentation.DohProviderURL)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
       <elements>
-        <text id="ProviderURL" valueName="ProviderURL" maxLength="1024" />
-        <boolean id="Locked" valueName="Locked">
-          <trueValue>
-            <decimal value="1" />
-          </trueValue>
-          <falseValue>
-            <decimal value="0" />
-          </falseValue>
-        </boolean>
+        <text id="DohProviderURL" valueName="DnsOverHttpsTemplates" maxLength="2048" />
       </elements>
-      <parentCategory ref="cb_doh" />
-    </policy>
-    <policy name="IncognitoModeAvailability_Chrome" class="Both" displayName="$(string.IncognitoModeAvailability_Chrome)" explainText="$(string.IncognitoModeAvailability_Explain_Chrome)" presentation="$(presentation.IncognitoModeAvailability_Chrome)" key="Software\Policies\Google\Chrome">
-      <elements>
-        <enum id="IncognitoModeAvailability" valueName="IncognitoModeAvailability" required="true">
-          <item displayName="$(string.IncognitoMode_Available_Chrome)">
-            <value>
-              <decimal value="0" />
-            </value>
-          </item>
-          <item displayName="$(string.IncognitoMode_Disabled_Chrome)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.IncognitoMode_Forced_Chrome)">
-            <value>
-              <decimal value="2" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_private" />
-    </policy>
-    <policy name="InPrivateModeAvailability_Edge" class="Both" displayName="$(string.InPrivateModeAvailability_Edge)" explainText="$(string.InPrivateModeAvailability_Explain_Edge)" presentation="$(presentation.InPrivateModeAvailability_Edge)" key="Software\Policies\Microsoft\Edge">
-      <elements>
-        <enum id="InPrivateModeAvailability" valueName="InPrivateModeAvailability" required="true">
-          <item displayName="$(string.InPrivate_Available_Edge)">
-            <value>
-              <decimal value="0" />
-            </value>
-          </item>
-          <item displayName="$(string.InPrivate_Disabled_Edge)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.InPrivate_Forced_Edge)">
-            <value>
-              <decimal value="2" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_private" />
-    </policy>
-    <policy name="IncognitoModeAvailability_Brave" class="Both" displayName="$(string.IncognitoModeAvailability_Brave)" explainText="$(string.IncognitoModeAvailability_Explain_Brave)" presentation="$(presentation.IncognitoModeAvailability_Brave)" key="Software\Policies\BraveSoftware\Brave">
-      <elements>
-        <enum id="IncognitoModeAvailability" valueName="IncognitoModeAvailability" required="true">
-          <item displayName="$(string.Incognito_Available_Brave)">
-            <value>
-              <decimal value="0" />
-            </value>
-          </item>
-          <item displayName="$(string.Incognito_Disabled_Brave)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.Incognito_Forced_Brave)">
-            <value>
-              <decimal value="2" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_private" />
-    </policy>
-    <policy name="DisablePrivateBrowsing_Firefox" class="Both" displayName="$(string.DisablePrivateBrowsing_Firefox)" explainText="$(string.DisablePrivateBrowsing_Explain_Firefox)" key="Software\Policies\Mozilla\Firefox" valueName="DisablePrivateBrowsing">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_private" />
-    </policy>
-    <policy name="HomepageLocation_Chrome" class="Both" displayName="$(string.HomepageLocation_Chrome)" explainText="$(string.HomepageLocation_Explain_Chrome)" presentation="$(presentation.HomepageLocation_Chrome)" key="Software\Policies\Google\Chrome">
-      <elements>
-        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="HomepageLocation_Edge" class="Both" displayName="$(string.HomepageLocation_Edge)" explainText="$(string.HomepageLocation_Explain_Edge)" presentation="$(presentation.HomepageLocation_Edge)" key="Software\Policies\Microsoft\Edge">
-      <elements>
-        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="HomepageLocation_Brave" class="Both" displayName="$(string.HomepageLocation_Brave)" explainText="$(string.HomepageLocation_Explain_Brave)" presentation="$(presentation.HomepageLocation_Brave)" key="Software\Policies\BraveSoftware\Brave">
-      <elements>
-        <text id="HomepageLocation" valueName="HomepageLocation" required="true" maxLength="2048" />
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="Homepage_Firefox" class="Both" displayName="$(string.Homepage_Firefox)" explainText="$(string.Homepage_Explain_Firefox)" presentation="$(presentation.Homepage_Firefox)" key="Software\Policies\Mozilla\Firefox\Homepage">
-      <elements>
-        <text id="HomepageURL" valueName="URL" required="true" maxLength="2048" />
-        <enum id="HomepageStartPage" valueName="StartPage" required="true">
-          <item displayName="$(string.StartPage_None_Firefox)">
-            <value>
-              <string>none</string>
-            </value>
-          </item>
-          <item displayName="$(string.StartPage_Homepage_Firefox)">
-            <value>
-              <string>homepage</string>
-            </value>
-          </item>
-          <item displayName="$(string.StartPage_Previous_Firefox)">
-            <value>
-              <string>previous-session</string>
-            </value>
-          </item>
-          <item displayName="$(string.StartPage_Locked_Firefox)">
-            <value>
-              <string>homepage-locked</string>
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="RestoreOnStartup_Chrome" class="Both" displayName="$(string.RestoreOnStartup_Chrome)" explainText="$(string.RestoreOnStartup_Explain_Chrome)" presentation="$(presentation.RestoreOnStartup_Chrome)" key="Software\Policies\Google\Chrome">
-      <elements>
-        <enum id="RestoreOnStartup" valueName="RestoreOnStartup" required="true">
-          <item displayName="$(string.RestoreOnStartup_NewTab_Chrome)">
-            <value>
-              <decimal value="5" />
-            </value>
-          </item>
-          <item displayName="$(string.RestoreOnStartup_LastSession_Chrome)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.RestoreOnStartup_URLs_Chrome)">
-            <value>
-              <decimal value="4" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="RestoreOnStartup_Edge" class="Both" displayName="$(string.RestoreOnStartup_Edge)" explainText="$(string.RestoreOnStartup_Explain_Edge)" presentation="$(presentation.RestoreOnStartup_Edge)" key="Software\Policies\Microsoft\Edge">
-      <elements>
-        <enum id="RestoreOnStartup" valueName="RestoreOnStartup" required="true">
-          <item displayName="$(string.Restore_NewTab_Edge)">
-            <value>
-              <decimal value="5" />
-            </value>
-          </item>
-          <item displayName="$(string.Restore_Last_Edge)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.Restore_URLs_Edge)">
-            <value>
-              <decimal value="4" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_startup" />
-    </policy>
-    <policy name="URLBlocklist_Chrome" class="Both" displayName="$(string.URLBlocklist_Chrome)" explainText="$(string.URLBlocklist_Explain_Chrome)" presentation="$(presentation.URLBlocklist_Chrome)" key="Software\Policies\Google\Chrome">
-      <elements>
-        <list id="URLBlocklistDesc" key="Software\Policies\Google\Chrome\URLBlocklist" valuePrefix="" />
-      </elements>
-      <parentCategory ref="cb_urlfilter" />
-    </policy>
-    <policy name="URLBlocklist_Edge" class="Both" displayName="$(string.URLBlocklist_Edge)" explainText="$(string.URLBlocklist_Explain_Edge)" presentation="$(presentation.URLBlocklist_Edge)" key="Software\Policies\Microsoft\Edge">
-      <elements>
-        <list id="URLBlocklistDesc" key="Software\Policies\Microsoft\Edge\URLBlocklist" valuePrefix="" />
-      </elements>
-      <parentCategory ref="cb_urlfilter" />
-    </policy>
-    <policy name="URLBlocklist_Brave" class="Both" displayName="$(string.URLBlocklist_Brave)" explainText="$(string.URLBlocklist_Explain_Brave)" presentation="$(presentation.URLBlocklist_Brave)" key="Software\Policies\BraveSoftware\Brave">
-      <elements>
-        <list id="URLBlocklistDesc" key="Software\Policies\BraveSoftware\Brave\URLBlocklist" valuePrefix="" />
-      </elements>
-      <parentCategory ref="cb_urlfilter" />
-    </policy>
-    <policy name="WebsiteFilterBlock_Firefox" class="Both" displayName="$(string.WebsiteFilterBlock_Firefox)" explainText="$(string.WebsiteFilterBlock_Explain_Firefox)" presentation="$(presentation.WebsiteFilterBlock_Firefox)" key="Software\Policies\Mozilla\Firefox">
-      <elements>
-        <list id="WebsiteFilterBlockList" key="Software\Policies\Mozilla\Firefox\WebsiteFilter\Block" valuePrefix="" />
-      </elements>
-      <parentCategory ref="cb_urlfilter" />
-    </policy>
-    <policy name="DeveloperToolsAvailability_Chrome" class="Both" displayName="$(string.DeveloperToolsAvailability_Chrome)" explainText="$(string.DeveloperToolsAvailability_Explain_Chrome)" presentation="$(presentation.DeveloperToolsAvailability_Chrome)" key="Software\Policies\Google\Chrome">
-      <elements>
-        <enum id="DeveloperToolsAvailability" valueName="DeveloperToolsAvailability" required="true">
-          <item displayName="$(string.DevTools_DisallowedForForceInstalled_Chrome)">
-            <value>
-              <decimal value="0" />
-            </value>
-          </item>
-          <item displayName="$(string.DevTools_Allowed_Chrome)">
-            <value>
-              <decimal value="1" />
-            </value>
-          </item>
-          <item displayName="$(string.DevTools_Disallowed_Chrome)">
-            <value>
-              <decimal value="2" />
-            </value>
-          </item>
-        </enum>
-      </elements>
-      <parentCategory ref="cb_devtools" />
-    </policy>
-    <policy name="DisableDeveloperTools_Firefox" class="Both" displayName="$(string.DisableDeveloperTools_Firefox)" explainText="$(string.DisableDeveloperTools_Explain_Firefox)" key="Software\Policies\Mozilla\Firefox" valueName="DisableDeveloperTools">
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-      <parentCategory ref="cb_devtools" />
+      <enabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsMode"><value><string>secure</string></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="ProviderURL"><value><string>{element:DohProviderURL}</string></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsMode"><value><delete/></value></item>
+        <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsTemplates"><value><delete/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled"><value><delete/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="ProviderURL"><value><delete/></value></item>
+      </disabledList>
     </policy>
   </policies>
 </policyDefinitions>

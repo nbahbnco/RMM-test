@@ -213,6 +213,15 @@ export const en = {
   'studio.title': 'YAML Template Studio',
   'studio.subtitle':
     'Author, inherit, validate, and instantiate declarative software installer blueprints',
+  'admx.templates_title': 'ADMX Templates',
+  'admx.filter.all': 'All',
+  'admx.filter.browser': 'Browser',
+  'admx.filter.windows': 'Windows',
+  'admx.filter.custom': 'Custom',
+  'admx.tag.global': 'Global',
+  'admx.tag.browser': 'Browser',
+  'admx.tag.windows': 'Windows',
+  'admx.tag.custom': 'Custom',
   'admx.title': 'ADMX Policy Templates',
   'admx.subtitle':
     'Native Windows Group Policy ADMX/ADML compiler to direct registry enforcement without requiring Active Directory GPO',

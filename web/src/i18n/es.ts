@@ -215,6 +215,15 @@ export const es: Record<TranslationKey, string> = {
   'studio.title': 'Estudio de Plantillas YAML',
   'studio.subtitle':
     'Crea, hereda, valida e instancia plantillas declarativas de instalación de software',
+  'admx.templates_title': 'Plantillas ADMX',
+  'admx.filter.all': 'Todas',
+  'admx.filter.browser': 'Navegadores',
+  'admx.filter.windows': 'Windows',
+  'admx.filter.custom': 'Personalizadas',
+  'admx.tag.global': 'Global',
+  'admx.tag.browser': 'Navegador',
+  'admx.tag.windows': 'Windows',
+  'admx.tag.custom': 'Personalizada',
   'admx.title': 'Plantillas de Políticas ADMX',
   'admx.subtitle':
     'Compilador nativo de ADMX/ADML de Windows a registro directo sin depender de GPO en Active Directory',
