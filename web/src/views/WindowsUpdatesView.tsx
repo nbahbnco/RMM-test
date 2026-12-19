@@ -140,16 +140,16 @@ export function WindowsUpdatesView() {
         : selectedAgentIds.length > 0
           ? selectedAgentIds
           : agents.filter((a) => a.online && a.os === 'windows').map((a) => a.id);
-    if (ids.length === 0) return notify('warning', 'No online Windows endpoints');
+    if (ids.length === 0) return notify('warning', t('updates.empty.no_online'));
     try {
       const res = await apiJSON<{ jobs: Job[] }>('/api/v1/windows-updates/scan', {
         method: 'POST',
         body: JSON.stringify({ agent_ids: ids, include_optional: true, include_drivers: false }),
       });
-      notify('success', 'Windows Update scan dispatched', `${res.jobs?.length ?? 0} job(s)`);
+      notify('success', t('updates.notify.scan_dispatched'), `${res.jobs?.length ?? 0} job(s)`);
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
     } catch (ex) {
-      notify('error', 'Scan failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('updates.notify.scan_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -172,13 +172,13 @@ export function WindowsUpdatesView() {
         selectedAgentIds.length > 0
           ? selectedAgentIds
           : agents.filter((a) => a.online && a.os === 'windows').slice(0, 1).map((a) => a.id);
-      if (ids.length === 0) return notify('warning', 'No Windows endpoints selected');
+      if (ids.length === 0) return notify('warning', t('updates.notify.no_selected'));
       payload.agent_ids = ids;
     } else if (targetMode === 'org') {
-      if (!targetOrgId) return notify('warning', 'Select an organization');
+      if (!targetOrgId) return notify('warning', t('updates.notify.select_org'));
       payload.org_ids = [targetOrgId];
     } else {
-      if (!targetGroupId) return notify('warning', 'Select a group');
+      if (!targetGroupId) return notify('warning', t('updates.notify.select_group'));
       payload.group_ids = [targetGroupId];
     }
 
@@ -187,12 +187,12 @@ export function WindowsUpdatesView() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify('success', 'Windows Update rollout queued', `${res.deployments?.length ?? 0} endpoint(s)`);
+      notify('success', t('updates.notify.rollout_queued'), `${res.deployments?.length ?? 0} endpoint(s)`);
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       setDeployOpen(false);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Deploy failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('updates.notify.deploy_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -201,7 +201,7 @@ export function WindowsUpdatesView() {
       const res = await apiJSON<{ state: AgentUpdateState }>(`/api/v1/agents/${encodeURIComponent(agentId)}/windows-updates`);
       setDetail(res.state);
     } catch (ex) {
-      notify('error', 'Failed to load update details', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('updates.notify.load_details_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -238,52 +238,52 @@ export function WindowsUpdatesView() {
 
       <div className="rmm-kpi-grid">
         <Tile className="rmm-kpi-tile rmm-kpi-tile--accent">
-          <div className="rmm-kpi-label">Windows Hosts Scanned</div>
+          <div className="rmm-kpi-label">{t('updates.kpi.scanned')}</div>
           <div className="rmm-kpi-value">
             {overview?.scanned_hosts ?? 0} / {overview?.total_windows_hosts ?? 0}
           </div>
           <div className="rmm-kpi-sub">{overview?.online_hosts ?? 0} online</div>
         </Tile>
         <Tile className="rmm-kpi-tile rmm-kpi-tile--success">
-          <div className="rmm-kpi-label">Compliant Hosts</div>
+          <div className="rmm-kpi-label">{t('updates.kpi.compliant')}</div>
           <div className="rmm-kpi-value">{overview?.compliant_hosts ?? 0}</div>
-          <div className="rmm-kpi-sub">Up to date</div>
+          <div className="rmm-kpi-sub">{t('updates.kpi.uptodate')}</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
-          <div className="rmm-kpi-label">Security Pending Hosts</div>
+          <div className="rmm-kpi-label">{t('updates.kpi.security_pending')}</div>
           <div className="rmm-kpi-value">{overview?.security_pending_hosts ?? 0}</div>
           <div className="rmm-kpi-sub">{overview?.total_security_updates ?? 0} security KBs pending</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
-          <div className="rmm-kpi-label">Reboot Required</div>
+          <div className="rmm-kpi-label">{t('updates.kpi.reboot_required')}</div>
           <div className="rmm-kpi-value">{overview?.reboot_pending_hosts ?? 0}</div>
           <div className="rmm-kpi-sub">{overview?.total_pending_updates ?? 0} total updates pending</div>
         </Tile>
       </div>
 
       <Tabs>
-        <TabList aria-label="Windows updates tabs">
+        <TabList aria-label={t('updates.aria.tabs')}>
           <Tab>Endpoint Compliance ({overview?.endpoints?.length ?? 0})</Tab>
           <Tab>Rollout Deployments ({deployments.length})</Tab>
         </TabList>
 
         <TabPanels>
           <TabPanel>
-            <TableContainer title="Windows Patch Compliance">
+            <TableContainer title={t('updates.compliance.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.hostname')}</TableHeader>
-                    <TableHeader>Compliance</TableHeader>
-                    <TableHeader>Pending (Sec / Crit / Total)</TableHeader>
-                    <TableHeader>WUA Service</TableHeader>
-                    <TableHeader>Last Scanned</TableHeader>
+                    <TableHeader>{t('updates.tab.compliance')}</TableHeader>
+                    <TableHeader>{t('updates.col.pending')}</TableHeader>
+                    <TableHeader>{t('updates.col.wua_service')}</TableHeader>
+                    <TableHeader>{t('updates.col.last_scanned')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {(overview?.endpoints || []).length === 0 ? (
-                    <TableRow><TableCell colSpan={6}>No Windows endpoints enrolled yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6}>{t('updates.empty.hosts')}</TableCell></TableRow>
                   ) : (
                     (overview?.endpoints || []).map((ep) => (
                       <TableRow key={ep.agent_id}>
@@ -293,7 +293,7 @@ export function WindowsUpdatesView() {
                         </TableCell>
                         <TableCell>
                           <Tag size="sm" type={complianceTagType(ep.compliance_status)}>{ep.compliance_status}</Tag>
-                          {ep.reboot_pending && <Tag size="sm" type="purple">Reboot Pending</Tag>}
+                          {ep.reboot_pending && <Tag size="sm" type="purple">{t('updates.chip.reboot_pending')}</Tag>}
                         </TableCell>
                         <TableCell className="rmm-mono">
                           {ep.security_count} / {ep.critical_count} / {ep.pending_count}
@@ -302,7 +302,7 @@ export function WindowsUpdatesView() {
                         <TableCell>{ep.scanned_at ? formatRelativeTime(ep.scanned_at) : 'Never'}</TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
-                            <Button kind="ghost" size="sm" renderIcon={View} onClick={() => void inspectAgent(ep.agent_id)}>Inspect</Button>
+                            <Button kind="ghost" size="sm" renderIcon={View} onClick={() => void inspectAgent(ep.agent_id)}>{t('updates.action.inspect')}</Button>
                             <Button kind="ghost" size="sm" renderIcon={Renew} disabled={!ep.agent_online} onClick={() => void handleScan([ep.agent_id])}>{t('common.scan')}</Button>
                           </div>
                         </TableCell>
@@ -315,21 +315,21 @@ export function WindowsUpdatesView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Patch Rollout Deployments">
+            <TableContainer title={t('updates.rollout.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.endpoint')}</TableHeader>
                     <TableHeader>{t('common.label')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Installed / Failed</TableHeader>
+                    <TableHeader>{t('updates.col.installed_failed')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {deployments.length === 0 ? (
-                    <TableRow><TableCell colSpan={6}>No Windows Update deployments yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6}>{t('updates.empty.deployments')}</TableCell></TableRow>
                   ) : (
                     deployments.map((d) => (
                       <TableRow key={d.id}>
@@ -385,7 +385,7 @@ export function WindowsUpdatesView() {
         onRequestSubmit={() => void handleDeploy()}
       >
         <Stack gap={4}>
-          <TextInput id="wu-lbl" labelText="Rollout Label" value={deployLabel} onChange={(e) => setDeployLabel(e.target.value)} />
+          <TextInput id="wu-lbl" labelText={t('updates.rollout.label')} value={deployLabel} onChange={(e) => setDeployLabel(e.target.value)} />
           <Select id="wu-tmode" labelText={t('common.target_scope')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
             <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online Windows Host'} />
             <SelectItem value="org" text="Organization" />
@@ -403,10 +403,10 @@ export function WindowsUpdatesView() {
               {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
             </Select>
           )}
-          <TextInput id="wu-kbs" labelText="Optional KB Filter (comma-separated, e.g. KB5034441)" value={kbFilter} onChange={(e) => setKbFilter(e.target.value)} />
-          <Checkbox id="wu-opt" labelText="Include optional updates" checked={includeOptional} onChange={(_, { checked }) => setIncludeOptional(checked)} />
-          <Checkbox id="wu-drv" labelText="Include driver updates" checked={includeDrivers} onChange={(_, { checked }) => setIncludeDrivers(checked)} />
-          <Checkbox id="wu-reb" labelText="Automatically reboot if required" checked={autoReboot} onChange={(_, { checked }) => setAutoReboot(checked)} />
+          <TextInput id="wu-kbs" labelText={t('updates.rollout.kb_filter')} value={kbFilter} onChange={(e) => setKbFilter(e.target.value)} />
+          <Checkbox id="wu-opt" labelText={t('updates.rollout.include_optional')} checked={includeOptional} onChange={(_, { checked }) => setIncludeOptional(checked)} />
+          <Checkbox id="wu-drv" labelText={t('updates.rollout.include_drivers')} checked={includeDrivers} onChange={(_, { checked }) => setIncludeDrivers(checked)} />
+          <Checkbox id="wu-reb" labelText={t('updates.rollout.auto_reboot')} checked={autoReboot} onChange={(_, { checked }) => setAutoReboot(checked)} />
         </Stack>
       </Modal>
 
@@ -419,7 +419,7 @@ export function WindowsUpdatesView() {
       >
         {detail && (
           <Tabs>
-            <TabList aria-label="Agent update details">
+            <TabList aria-label={t('updates.aria.details')}>
               <Tab>Pending Updates ({detail.pending_updates?.length ?? 0})</Tab>
               <Tab>Recent History ({detail.recent_history?.length ?? 0})</Tab>
             </TabList>
@@ -428,7 +428,7 @@ export function WindowsUpdatesView() {
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
-                      <TableHeader>KB / Severity</TableHeader>
+                      <TableHeader>{t('updates.col.kb_severity')}</TableHeader>
                       <TableHeader>{t('common.title')}</TableHeader>
                       <TableHeader>{t('common.size')}</TableHeader>
                     </TableRow>
@@ -453,8 +453,8 @@ export function WindowsUpdatesView() {
                     <TableRow>
                       <TableHeader>KB</TableHeader>
                       <TableHeader>{t('common.title')}</TableHeader>
-                      <TableHeader>Result</TableHeader>
-                      <TableHeader>Installed</TableHeader>
+                      <TableHeader>{t('updates.col.result')}</TableHeader>
+                      <TableHeader>{t('updates.chip.installed')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
