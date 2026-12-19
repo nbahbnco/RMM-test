@@ -125,10 +125,11 @@ func stripInvalidXMLRunes(s string) string {
 }
 
 type sheetCell struct {
-	text  string
-	num   float64
-	isNum bool
-	style int
+	text    string
+	num     float64
+	isNum   bool
+	style   int
+	colSpan int // optional horizontal span (1 = normal cell)
 }
 
 const (
@@ -189,11 +190,11 @@ func buildAuditSheets(rc auditReportContext) []auditSheet {
 	}
 	s1.rows = append(s1.rows,
 		sheetRow{height: 26, cells: []sheetCell{
-			strCell(lbl("ISO/IEC 27001:2022 Security & Access Audit Report", "Informe de Auditoría de Seguridad y Accesos ISO/IEC 27001:2022"), stTitle),
+			{text: lbl("ISO/IEC 27001:2022 Security & Access Audit Report", "Informe de Auditoría de Seguridad y Accesos ISO/IEC 27001:2022"), style: stTitle, colSpan: 4},
 			strCell("", stTitle), strCell("", stTitle), strCell("", stTitle),
 		}},
 		sheetRow{height: 18, cells: []sheetCell{
-			strCell(lbl("RMM Console - Aligned with Annex A & Clauses 7.5 / 9.1 / 9.2", "Consola RMM - Alineado con Anexo A y Cláusulas 7.5 / 9.1 / 9.2"), stSubtitle),
+			{text: lbl("RMM Console - Aligned with Annex A & Clauses 7.5 / 9.1 / 9.2", "Consola RMM - Alineado con Anexo A y Cláusulas 7.5 / 9.1 / 9.2"), style: stSubtitle, colSpan: 4},
 			strCell("", stSubtitle), strCell("", stSubtitle), strCell("", stSubtitle),
 		}},
 		sheetRow{},
@@ -373,7 +374,7 @@ func buildAuditSheets(rc auditReportContext) []auditSheet {
 		colWidths: []float64{30, 68},
 		rows: []sheetRow{
 			{height: 24, cells: []sheetCell{
-				strCell(lbl("Integrity Verification & Audit Sign-off", "Verificación de Integridad y Firma de Auditoría"), stTitle),
+				{text: lbl("Integrity Verification & Audit Sign-off", "Verificación de Integridad y Firma de Auditoría"), style: stTitle, colSpan: 2},
 				strCell("", stTitle),
 			}},
 			{},
@@ -557,6 +558,7 @@ func renderXLSXWorksheet(sh auditSheet) string {
 		b.WriteString(`</cols>`)
 	}
 	b.WriteString(`<sheetData>`)
+	var merges []string
 	for ri, row := range sh.rows {
 		rn := ri + 1
 		if row.height > 0 {
@@ -566,6 +568,10 @@ func renderXLSXWorksheet(sh auditSheet) string {
 		}
 		for ci, c := range row.cells {
 			ref := fmt.Sprintf("%s%d", xlsxColName(ci), rn)
+			if c.colSpan > 1 {
+				endRef := fmt.Sprintf("%s%d", xlsxColName(ci+c.colSpan-1), rn)
+				merges = append(merges, fmt.Sprintf(`<mergeCell ref="%s:%s"/>`, ref, endRef))
+			}
 			if c.isNum {
 				fmt.Fprintf(&b, `<c r="%s" s="%d"><v>%s</v></c>`, ref, c.style, strconv.FormatFloat(c.num, 'f', -1, 64))
 			} else {
@@ -576,6 +582,9 @@ func renderXLSXWorksheet(sh auditSheet) string {
 		b.WriteString(`</row>`)
 	}
 	b.WriteString(`</sheetData>`)
+	if len(merges) > 0 {
+		fmt.Fprintf(&b, `<mergeCells count="%d">%s</mergeCells>`, len(merges), strings.Join(merges, ""))
+	}
 	if sh.autoFilter && len(sh.colWidths) > 0 && len(sh.rows) > 0 {
 		fmt.Fprintf(&b, `<autoFilter ref="A1:%s%d"/>`, xlsxColName(len(sh.colWidths)-1), len(sh.rows))
 	}
@@ -753,14 +762,25 @@ func renderODSContentXML(sheets []auditSheet) string {
 		}
 		for _, row := range sh.rows {
 			b.WriteString(`<table:table-row>`)
+			skip := 0
 			for _, c := range row.cells {
+				if skip > 0 {
+					b.WriteString(`<table:covered-table-cell/>`)
+					skip--
+					continue
+				}
 				sn := odsStyleName(c.style)
+				spanAttr := ""
+				if c.colSpan > 1 {
+					spanAttr = fmt.Sprintf(` table:number-columns-spanned="%d"`, c.colSpan)
+					skip = c.colSpan - 1
+				}
 				if c.isNum {
-					fmt.Fprintf(&b, `<table:table-cell table:style-name="%s" office:value-type="float" office:value="%s"><text:p>%s</text:p></table:table-cell>`,
-						sn, strconv.FormatFloat(c.num, 'f', -1, 64), strconv.FormatFloat(c.num, 'f', -1, 64))
+					fmt.Fprintf(&b, `<table:table-cell table:style-name="%s"%s office:value-type="float" office:value="%s"><text:p>%s</text:p></table:table-cell>`,
+						sn, spanAttr, strconv.FormatFloat(c.num, 'f', -1, 64), strconv.FormatFloat(c.num, 'f', -1, 64))
 				} else {
-					fmt.Fprintf(&b, `<table:table-cell table:style-name="%s" office:value-type="string"><text:p>%s</text:p></table:table-cell>`,
-						sn, xmlEsc(c.text))
+					fmt.Fprintf(&b, `<table:table-cell table:style-name="%s"%s office:value-type="string"><text:p>%s</text:p></table:table-cell>`,
+						sn, spanAttr, xmlEsc(c.text))
 				}
 			}
 			b.WriteString(`</table:table-row>`)
