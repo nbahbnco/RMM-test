@@ -37,7 +37,7 @@ import {
 } from '@carbon/icons-react';
 import type { ViewId } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
-import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
+import { LOCALE_LABELS, translateForLocale, useI18n, type LocaleCode } from '../i18n';
 import { AuthModal } from './AuthModal';
 import { LiveOutputDrawer } from './LiveOutputDrawer';
 
@@ -167,7 +167,7 @@ export function CarbonShell({
   const handleCycleLocale = async () => {
     if (nextLocale === locale) return;
     await setLocale(nextLocale);
-    notify('info', t('app.language_switched', { label: LOCALE_LABELS[nextLocale] }));
+    notify('info', translateForLocale(nextLocale, 'app.language_switched', { label: LOCALE_LABELS[nextLocale] }));
   };
 
   return (
@@ -335,7 +335,7 @@ export function CarbonShell({
                         }}
                       >
                         <span className="rmm-nav-item-content">
-                          <span>{item.label}</span>
+                          <span className="rmm-nav-label">{item.label}</span>
                           {item.badge !== undefined && (
                             <span
                               className={

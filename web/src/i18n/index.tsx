@@ -15,6 +15,19 @@ const CATALOGS: Record<LocaleCode, Record<TranslationKey, string>> = {
   es,
 };
 
+export function translateForLocale(
+  locale: LocaleCode,
+  key: TranslationKey,
+  vars?: Record<string, string | number>,
+): string {
+  const cat = CATALOGS[locale] ?? CATALOGS.en;
+  const raw = cat[key] ?? CATALOGS.en[key] ?? key;
+  if (!vars) return raw;
+  return raw.replace(/\{(\w+)\}/g, (_, k: string) =>
+    vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : `{${k}}`,
+  );
+}
+
 interface UIPrefsResponse {
   locale: string;
   default_locale: string;

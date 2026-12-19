@@ -559,6 +559,65 @@ async function main() {
       localeOk ? 'pass' : 'fail',
       `${langBefore} -> ${esCheck?.lang} (api=${esCheck?.apiLocale}, h1="${esCheck?.h1}")`,
     );
+
+    // 6b2. i18n overflow, badge bounds, toast language & +40% pseudolocale wrapping check
+    if (esCheck?.lang === 'es') {
+      const i18nLayout = await cdp.eval(`(() => {
+        const nav = document.querySelector('nav.cds--side-nav');
+        const navRect = nav ? nav.getBoundingClientRect() : null;
+        const measure = () => {
+          const clippedLinks = [];
+          const clippedBadges = [];
+          if (!nav || !navRect) return { ok: false, reason: 'no nav' };
+          for (const link of nav.querySelectorAll('a.cds--side-nav__link')) {
+            const lr = link.getBoundingClientRect();
+            const txt = link.querySelector('.cds--side-nav__link-text');
+            if (txt && txt.scrollWidth > txt.clientWidth + 1) {
+              clippedLinks.push((link.textContent || '').trim().slice(0, 40));
+            }
+            if (lr.right > navRect.right + 1) {
+              clippedLinks.push('outside:' + (link.textContent || '').trim().slice(0, 30));
+            }
+            const badge = link.querySelector('.rmm-nav-count');
+            if (badge) {
+              const br = badge.getBoundingClientRect();
+              if (br.right > navRect.right + 1 || br.width < 12) {
+                clippedBadges.push((link.textContent || '').trim().slice(0, 30));
+              }
+            }
+          }
+          const pageOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+          return { clippedLinks, clippedBadges, pageOverflow };
+        };
+        const esMeasure = measure();
+        const toastEl = document.querySelector('.cds--toast-notification__title');
+        const toastTitle = toastEl ? toastEl.textContent.trim() : '';
+        // +40% pseudolocale stress test on SideNav labels (restored immediately)
+        const labels = Array.from(document.querySelectorAll('.rmm-nav-label'));
+        const orig = labels.map((el) => el.textContent);
+        labels.forEach((el) => {
+          const t = el.textContent || '';
+          el.textContent = t + ' ' + 'extra'.repeat(Math.max(1, Math.ceil((t.length * 0.4) / 5))).slice(0, Math.ceil(t.length * 0.4));
+        });
+        const pseudoMeasure = measure();
+        labels.forEach((el, i) => { el.textContent = orig[i]; });
+        return { esMeasure, pseudoMeasure, toastTitle };
+      })()`);
+      const toastOk = (i18nLayout?.toastTitle || '').includes('Idioma cambiado');
+      const esOk =
+        i18nLayout?.esMeasure?.clippedLinks?.length === 0 &&
+        i18nLayout?.esMeasure?.clippedBadges?.length === 0 &&
+        !i18nLayout?.esMeasure?.pageOverflow;
+      const pseudoOk =
+        i18nLayout?.pseudoMeasure?.clippedLinks?.length === 0 &&
+        i18nLayout?.pseudoMeasure?.clippedBadges?.length === 0 &&
+        !i18nLayout?.pseudoMeasure?.pageOverflow;
+      record(
+        'ui.i18n.no_overflow',
+        esOk && pseudoOk && toastOk ? 'pass' : 'fail',
+        `es=${esOk} pseudo+40%=${pseudoOk} toast="${i18nLayout?.toastTitle}" clipped=${JSON.stringify({ es: i18nLayout?.esMeasure, pseudo: i18nLayout?.pseudoMeasure })}`,
+      );
+    }
     // Switch back to en so default locale is restored
     if (esCheck?.lang === 'es') {
       await cdp.eval(`document.querySelector('button[data-testid="locale-switcher"]')?.click()`);
