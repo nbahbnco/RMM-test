@@ -81,8 +81,8 @@ func TestRenderAuditODS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invalid ods zip: %v", err)
 	}
-	if len(zr.File) == 0 || zr.File[0].Name != "mimetype" || zr.File[0].Method != zip.Store {
-		t.Fatalf("ODS mimetype must be first uncompressed entry, got %+v", zr.File[0])
+	if len(zr.File) == 0 || zr.File[0].Name != "mimetype" || zr.File[0].Method != zip.Store || (zr.File[0].Flags&0x8) != 0 {
+		t.Fatalf("ODS mimetype must be first uncompressed entry without data descriptor, got %+v", zr.File[0])
 	}
 	found := map[string][]byte{}
 	for _, f := range zr.File {

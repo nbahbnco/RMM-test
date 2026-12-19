@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"hash/crc32"
 	"sort"
 	"strconv"
 	"strings"
@@ -588,13 +589,22 @@ func renderAuditODS(rc auditReportContext) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 
-	// Per OpenDocument packaging rules, mimetype must be the first uncompressed entry.
-	mh := &zip.FileHeader{Name: "mimetype", Method: zip.Store}
-	mw, err := zw.CreateHeader(mh)
+	// Per OpenDocument packaging rules, mimetype must be the first uncompressed entry
+	// with no data descriptor (flag bit 3 = 0), so write it via CreateRaw with exact CRC/sizes.
+	mimeBytes := []byte("application/vnd.oasis.opendocument.spreadsheet")
+	mh := &zip.FileHeader{
+		Name:               "mimetype",
+		Method:             zip.Store,
+		Flags:              0,
+		CRC32:              crc32.ChecksumIEEE(mimeBytes),
+		CompressedSize64:   uint64(len(mimeBytes)),
+		UncompressedSize64: uint64(len(mimeBytes)),
+	}
+	mw, err := zw.CreateRaw(mh)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := mw.Write([]byte("application/vnd.oasis.opendocument.spreadsheet")); err != nil {
+	if _, err := mw.Write(mimeBytes); err != nil {
 		return nil, err
 	}
 
