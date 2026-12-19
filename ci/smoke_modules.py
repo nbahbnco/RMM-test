@@ -105,23 +105,23 @@ class Api:
         token: str | None = None,
         timeout: int = 30,
     ) -> tuple[int, object]:
-        data = None if body is None else json.dumps(body).encode("utf-8")
+        data = None if body is None else json.dumps(body).encode()
         code, raw, _ = self.call_raw(method, path, data, token=token, timeout=timeout)
         if not raw:
             return code, {}
         try:
             return code, json.loads(raw)
-        except Exception:
+        except ValueError:
             return code, {"error": raw.decode("utf-8", errors="replace")}
 
     def upload_file(self, path: str, field: str, filename: str, content: bytes, mime: str) -> tuple[int, object]:
         boundary = "----rmmci-" + secrets.token_hex(8)
         parts = [
-            f"--{boundary}\r\n".encode("utf-8"),
-            f'Content-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'.encode("utf-8"),
-            f"Content-Type: {mime}\r\n\r\n".encode("utf-8"),
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'.encode(),
+            f"Content-Type: {mime}\r\n\r\n".encode(),
             content,
-            f"\r\n--{boundary}--\r\n".encode("utf-8"),
+            f"\r\n--{boundary}--\r\n".encode(),
         ]
         payload = b"".join(parts)
         code, raw, _ = self.call_raw(
@@ -132,13 +132,13 @@ class Api:
         )
         try:
             return code, json.loads(raw) if raw else {}
-        except Exception:
+        except ValueError:
             return code, {"error": raw.decode("utf-8", errors="replace")}
 
     def login(self, email: str, password: str) -> tuple[int, str]:
         req = urllib.request.Request(
             self.base + "/api/v1/auth/login",
-            data=json.dumps({"email": email, "password": password}).encode("utf-8"),
+            data=json.dumps({"email": email, "password": password}).encode(),
             method="POST",
             headers={"Content-Type": "application/json"},
         )
@@ -193,7 +193,7 @@ def main() -> int:
     record("ui.prefs_roundtrip", "pass" if ok_prefs else "fail", f"orig={orig_locale} set_es={c_p1} restore={c_p2}")
 
     # 3. UI branding colors & icon upload/get/delete
-    c_b0, b0 = api.call("GET", "/api/v1/ui/branding")
+    c_b0, _ = api.call("GET", "/api/v1/ui/branding")
     ok_brand = False
     brand_detail = f"get={c_b0}"
     try:

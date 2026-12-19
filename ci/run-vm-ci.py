@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import fcntl
 import http.server
 import json
@@ -28,7 +29,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,7 +99,7 @@ def http_json(base: str, method: str, path: str, body: dict | None = None, token
         raw = e.read()
         try:
             return e.code, json.loads(raw), e.headers
-        except Exception:
+        except ValueError:
             return e.code, {"error": raw.decode("utf-8", "replace")}, e.headers
 
 
@@ -205,6 +206,7 @@ def run_go_tests_against_ci(run_dir: Path) -> dict:
             env=env,
             capture_output=True,
             text=True,
+            check=False,
         )
         raw_out = (proc.stdout or "") + (proc.stderr or "")
         log_path.write_text(raw_out, encoding="utf-8")
@@ -336,7 +338,8 @@ def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False, 
             log("WARNING: RustDesk hbbs id_ed25519.pub not yet visible; rmm-server will reload dynamically once created.")
 
     srv_log_path = run_dir / "rmm-server.log"
-    srv_log = open(srv_log_path, "w", encoding="utf-8")
+    # Handle intentionally outlives this function: it is the server's stdout for the whole CI run.
+    srv_log = open(srv_log_path, "w", encoding="utf-8")  # noqa: SIM115
     env = os.environ.copy()
     env.update({
         "RMM_PG_DSN": CI_PG_DSN,
@@ -373,13 +376,11 @@ def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False, 
         if proc.poll() is not None:
             srv_log.flush()
             raise RuntimeError(f"rmm-server exited early ({proc.returncode}); see {srv_log_path}")
-        try:
+        with contextlib.suppress(OSError):
             code, _, _ = http_json(api_base, "GET", "/api/v1/health", timeout=3)
             if code == 200:
                 healthy = True
                 break
-        except Exception:
-            pass
         time.sleep(1)
 
     if not healthy:
@@ -431,8 +432,8 @@ def detect_host_lan_ip() -> str:
         if candidates:
             candidates.sort()
             return candidates[0][1]
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"detect_host_lan_ip: 'ip addr' probe failed ({exc}); trying socket fallback")
     import socket
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -440,8 +441,8 @@ def detect_host_lan_ip() -> str:
         ip = s.getsockname()[0]
         if ip and not ip.startswith("127."):
             return ip
-    except Exception:
-        pass
+    except OSError as exc:
+        log(f"detect_host_lan_ip: socket probe failed ({exc}); using 127.0.0.1")
     finally:
         s.close()
     return "127.0.0.1"
@@ -674,7 +675,7 @@ def test_single_vm(
             result["status"] = "fail"
 
         return result
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - top-level per-VM guard: record and continue the matrix
         result["error"] = str(exc)
         log(f"[{vm}] ERROR: {exc}")
         return result
@@ -851,7 +852,7 @@ def test_ad_pair(
             result["checks"] = rep.get("checks", [])
         result["status"] = "pass" if proc.returncode == 0 else "fail"
         return result
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - top-level per-VM guard: record and continue the matrix
         result["error"] = str(exc)
         log(f"[ad-lab] ERROR: {exc}")
         return result
@@ -943,11 +944,12 @@ def main() -> int:
     app_slugs = [] if skip_matrix else [s.strip() for s in args.apps.split(",") if s.strip()]
     verify_rustdesk = not args.no_rustdesk_verify
 
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = ROOT / "ci/artifacts" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    lock_fd = open(LOCK_FILE, "w")
+    # Lock fd is held for the entire run (released in the finally block below).
+    lock_fd = open(LOCK_FILE, "w")  # noqa: SIM115
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:

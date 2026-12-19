@@ -18,6 +18,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
+from typing import Any
 
 
 class Api:
@@ -25,7 +27,7 @@ class Api:
         self.base = base.rstrip("/")
         self.token = token
 
-    def call(self, method, path, body=None, timeout=30):
+    def call(self, method, path, body=None, timeout=30) -> tuple[int, Any]:
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(self.base + path, data=data, method=method)
         req.add_header("Content-Type", "application/json")
@@ -40,11 +42,11 @@ class Api:
             raw = e.read()
             try:
                 return e.code, json.loads(raw)
-            except Exception:
+            except ValueError:
                 return e.code, {"error": raw.decode(errors="replace")}
 
 
-def poll(fn, timeout, interval=3):
+def poll(fn: Callable[[], Any], timeout, interval=3) -> Any:
     end = time.time() + timeout
     last = None
     while time.time() < end:
@@ -73,7 +75,7 @@ def main():
     aid = a.agent_id
     checks = []
 
-    def record(name, status, detail=""):
+    def record(name, status, detail: object = ""):
         checks.append({"name": name, "status": status, "detail": str(detail)[:500]})
         print(f"[{a.name}] {status.upper():5} {name} {('- ' + str(detail)[:200]) if detail else ''}")
 
@@ -356,7 +358,7 @@ def main():
                 continue
 
             dep_id = deps[0]["id"]
-            def dep_done():
+            def dep_done(dep_id=dep_id):
                 c2, d = api.call("GET", f"/api/v1/deployments/{dep_id}")
                 if c2 == 200 and d.get("status") in ("installed", "failed"):
                     return d
