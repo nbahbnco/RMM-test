@@ -529,10 +529,10 @@ def main() -> int:
 
         c_v_read, _ = api.call("GET", "/api/v1/agents", token=vtok)
         c_v_org, _ = api.call("POST", "/api/v1/organizations", {"name": "Forbidden", "slug": f"fb-{suffix}"}, token=vtok)
-        c_v_exp, _ = api.call_raw("GET", "/api/v1/audit-logs/export?format=csv", token=vtok, content_type=None)
+        c_v_exp, _, _ = api.call_raw("GET", "/api/v1/audit-logs/export?format=csv", token=vtok, content_type=None)
         c_o_read, _ = api.call("GET", "/api/v1/agents", token=otok)
         c_o_usr, _ = api.call("POST", "/api/v1/auth/users", {"email": f"x-{suffix}@rmm.local", "role": "viewer", "password": viewer_pw}, token=otok)
-        c_o_exp, _ = api.call_raw("GET", "/api/v1/audit-logs/export?format=csv", token=otok, content_type=None)
+        c_o_exp, _, _ = api.call_raw("GET", "/api/v1/audit-logs/export?format=csv", token=otok, content_type=None)
 
         ok_rbac = (
             c_cv in (200, 201) and c_co in (200, 201)
