@@ -14,7 +14,8 @@ export type ViewId =
   | 'monitor'
   | 'jobs'
   | 'auth'
-  | 'settings';
+  | 'settings'
+  | 'docs';
 
 export type CarbonMode = 'light' | 'dark';
 

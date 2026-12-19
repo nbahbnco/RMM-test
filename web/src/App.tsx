@@ -3,6 +3,7 @@ import { ConsoleProvider, useConsole } from './context/ConsoleContext';
 import { I18nProvider } from './i18n';
 import { AdmxTemplatesView } from './views/AdmxTemplatesView';
 import { AuthGovernanceView } from './views/AuthGovernanceView';
+import { DocsView } from './views/DocsView';
 import { EndpointSecurityAdView } from './views/EndpointSecurityAdView';
 import { EndpointsView } from './views/EndpointsView';
 import { InventoryMonitoringView } from './views/InventoryMonitoringView';
@@ -39,6 +40,7 @@ function ConsoleRouter() {
       {activeView === 'jobs' && <JobsView />}
       {activeView === 'auth' && <AuthGovernanceView />}
       {activeView === 'settings' && <SettingsView />}
+      {activeView === 'docs' && <DocsView />}
     </CarbonShell>
   );
 }

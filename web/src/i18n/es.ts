@@ -46,6 +46,7 @@ export const es: Record<TranslationKey, string> = {
   'nav.jobs': 'Tareas y Actividad',
   'nav.auth': 'OIDC y Autenticación',
   'nav.settings': 'Ajustes de Consola y Servidor',
+  'nav.docs': 'Documentación',
 
   // Auth modal
   'auth.modal.label': 'Autenticación de Consola RMM',
@@ -218,4 +219,8 @@ export const es: Record<TranslationKey, string> = {
   'authgov.title': 'OIDC, RBAC y Gobernanza',
   'authgov.subtitle':
     'Proveedores OIDC/SSO, cuentas locales de emergencia, aprobaciones dobles de scripts y auditoría inmutable',
+  'docs.title': 'Documentación de la Consola',
+  'docs.subtitle':
+    'Cómo funciona cada pestaña, subpestaña, control de seguridad y módulo API/agente en la consola RMM',
+  'docs.global_chrome.title': 'Interfaz Global y Límites de Confianza',
 };

@@ -44,6 +44,7 @@ export const en = {
   'nav.jobs': 'Jobs & Activity',
   'nav.auth': 'OIDC & Authentication',
   'nav.settings': 'Console & Server Settings',
+  'nav.docs': 'Documentation',
 
   // Auth modal
   'auth.modal.label': 'RMM Console Authentication',
@@ -216,6 +217,10 @@ export const en = {
   'authgov.title': 'OIDC, RBAC & Governance',
   'authgov.subtitle':
     'OIDC/SSO identity providers, local break-glass accounts, two-person script approvals, and immutable audit trail',
+  'docs.title': 'Console Documentation',
+  'docs.subtitle':
+    'How every tab, sub-tab, security control, and underlying API/agent module works inside the RMM console',
+  'docs.global_chrome.title': 'Global Chrome & Trust Boundaries',
 } as const;
 
 export type TranslationKey = keyof typeof en;

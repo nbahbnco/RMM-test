@@ -15,6 +15,7 @@ import {
 import {
   Activity,
   Application,
+  Book,
   ChartColumn,
   Code,
   Copy,
@@ -147,6 +148,7 @@ export function CarbonShell({
       items: [
         { id: 'auth', label: t('nav.auth'), icon: Locked },
         { id: 'settings', label: t('nav.settings'), icon: Settings },
+        { id: 'docs', label: t('nav.docs'), icon: Book },
       ],
     },
   ];

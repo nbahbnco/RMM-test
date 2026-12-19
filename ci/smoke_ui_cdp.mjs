@@ -4,7 +4,7 @@
  *
  * Drives /usr/bin/chromium directly over CDP WebSocket (Node 22+/26 native WebSocket):
  *  - Verifies Carbon v11 UIShell renders with ZERO legacy <iframe> fallbacks
- *  - Clicks through all 16 native SideNav views and asserts headings + core DOM
+ *  - Clicks through all 17 native SideNav views and asserts headings + core DOM
  *  - Exercises interactive flows (g10/g100 theme toggle, Live Output Drawer,
  *    YAML Template Studio validation, Security Baseline compile, Settings MSI + RustDesk relay)
  *  - Fails on any uncaught JS exception, console.error, or HTTP >= 500 / broken asset 404
@@ -167,6 +167,7 @@ const VIEWS = [
   { id: 'jobs', title: 'Jobs & Activity' },
   { id: 'auth', title: 'OIDC, RBAC & Governance' },
   { id: 'settings', title: 'Console & Server Settings' },
+  { id: 'docs', title: 'Console Documentation' },
 ];
 
 async function main() {
