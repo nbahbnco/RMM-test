@@ -168,6 +168,8 @@ export const en = {
   'settings.appearance.light': 'Gray 10 (Light)',
   'settings.appearance.dark': 'Gray 100 (Dark)',
   'settings.appearance.language_label': 'Console Language',
+  'settings.appearance.mono_font_label': 'Monospace Font',
+  'settings.appearance.mono_font_saved': 'Monospace font set to {font}',
   'settings.auth.title': 'Authentication & Governance',
   'settings.auth.open_btn': 'Open OIDC & Auth',
   'settings.auth.strict_rbac': 'Strict RBAC Enforced',

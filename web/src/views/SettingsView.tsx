@@ -22,6 +22,7 @@ import { BrandingSection } from '../components/BrandingSection';
 import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
+import { MONO_FONTS, getMonoFontId, getMonoFontStack, setMonoFont } from '../monoFonts';
 
 export function SettingsView() {
   const {
@@ -38,6 +39,7 @@ export function SettingsView() {
   const activeToken = tokens.find((t) => !t.revoked) || tokens[0];
   const releases = builtinAgentMeta?.releases ?? [];
   const [rdConfig, setRdConfig] = useState<RustDeskRelayConfig | null>(null);
+  const [monoFontId, setMonoFontIdState] = useState(getMonoFontId);
   const { locale, enabledLocales, setLocale, t } = useI18n();
 
   useEffect(() => {
@@ -102,6 +104,33 @@ export function SettingsView() {
                 <SelectItem key={loc} value={loc} text={`${LOCALE_LABELS[loc]} (${loc})`} />
               ))}
             </Select>
+
+            <Select
+              id="settings-mono-font"
+              labelText={t('settings.appearance.mono_font_label')}
+              value={monoFontId}
+              onChange={(e) => {
+                const next = e.target.value;
+                setMonoFont(next);
+                setMonoFontIdState(next);
+                const label = MONO_FONTS.find((f) => f.id === next)?.label ?? next;
+                notify('success', t('settings.appearance.mono_font_saved', { font: label }));
+              }}
+            >
+              {MONO_FONTS.map((f) => (
+                <SelectItem key={f.id} value={f.id} text={f.label} />
+              ))}
+            </Select>
+            <div
+              className="rmm-mono"
+              style={{
+                fontFamily: getMonoFontStack(monoFontId),
+                fontSize: '0.8125rem',
+                color: 'var(--cds-text-secondary)',
+              }}
+            >
+              0O1lI · rmm-agent.exe --install
+            </div>
           </Stack>
         </Tile>
 

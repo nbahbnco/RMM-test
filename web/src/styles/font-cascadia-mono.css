@@ -1,0 +1,8 @@
+/* Cascadia Mono — Microsoft, SIL OFL 1.1 (single weight 400; browser synthesizes bold). */
+@font-face {
+  font-family: "Cascadia Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/cascadia-mono/CascadiaMono.woff2) format('woff2');
+}

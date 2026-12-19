@@ -170,6 +170,8 @@ export const es: Record<TranslationKey, string> = {
   'settings.appearance.light': 'Gray 10 (Claro)',
   'settings.appearance.dark': 'Gray 100 (Oscuro)',
   'settings.appearance.language_label': 'Idioma de la consola',
+  'settings.appearance.mono_font_label': 'Fuente monoespaciada',
+  'settings.appearance.mono_font_saved': 'Fuente monoespaciada cambiada a {font}',
   'settings.auth.title': 'Autenticación y Gobernanza',
   'settings.auth.open_btn': 'Abrir OIDC y Autenticación',
   'settings.auth.strict_rbac': 'RBAC estricto activo',

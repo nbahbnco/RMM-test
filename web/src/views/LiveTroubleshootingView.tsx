@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getMonoFontStack } from '../monoFonts';
 import {
   Button,
   ComposedModal,
@@ -110,7 +111,7 @@ export function LiveTroubleshootingView() {
     if (!termHostRef.current || xtermRef.current) return;
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: '"Intel One Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      fontFamily: getMonoFontStack(),
       fontSize: 13,
       lineHeight: 1.35,
       theme: {

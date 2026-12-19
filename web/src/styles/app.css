@@ -2,6 +2,10 @@
    RMM Console — IBM Carbon Design System v11 Application Styles
    ========================================================================== */
 
+:root {
+  --rmm-mono-font: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 html,
 body,
 #root {
@@ -16,7 +20,7 @@ body,
 code,
 pre,
 .rmm-mono {
-  font-family: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--rmm-mono-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -375,7 +379,7 @@ pre,
   margin: 0;
   padding: 0.75rem 1rem;
   overflow-x: auto;
-  font-family: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--rmm-mono-font);
   font-size: 0.8rem;
   line-height: 1.55;
   tab-size: 2;
@@ -388,7 +392,7 @@ pre,
   border: 1px solid var(--cds-border-strong-01);
   background: var(--rmm-yaml-bg);
   height: 540px;
-  font-family: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--rmm-mono-font);
   font-size: 0.8125rem;
   line-height: 1.55;
 }
@@ -442,7 +446,7 @@ pre,
   inset: 0;
   margin: 0;
   padding: 0.75rem 0.9rem;
-  font-family: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--rmm-mono-font);
   font-size: 0.8125rem;
   line-height: 1.55;
   letter-spacing: 0;
@@ -506,7 +510,7 @@ pre,
 }
 
 .rmm-yaml-ac-label {
-  font-family: 'Intel One Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--rmm-mono-font);
   font-weight: 600;
   color: var(--rmm-yaml-key);
   white-space: nowrap;
