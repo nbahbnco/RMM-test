@@ -584,7 +584,7 @@ def main() -> int:
                 ods_ok = False
 
         c_usr_exp, usr_csv_b, _ = api.call_raw(
-            f"/api/v1/audit-logs/export?format=csv&user_id={viewer_id}", content_type=None
+            "GET", f"/api/v1/audit-logs/export?format=csv&user_id={viewer_id}", content_type=None
         ) if viewer_id else (0, b"", {})
         usr_exp_ok = c_usr_exp == 200 and viewer_email.encode("utf-8") in usr_csv_b
 
@@ -608,18 +608,20 @@ def main() -> int:
     srv_ver = (rel.get("server_version") if isinstance(rel, dict) else "") or ""
     c_win, win_head, _ = api.call_raw("GET", "/api/v1/agent-binary/windows/amd64", content_type=None, read_limit=64)
     c_lin, lin_head, _ = api.call_raw("GET", "/api/v1/agent-binary/linux/amd64", content_type=None, read_limit=64)
+    win_mz = win_head[:2] == b"MZ"
+    lin_elf = lin_head[:4] == b"\x7fELF"
     ok_rel = (
         c_rel == 200
         and isinstance(rel, dict)
         and srv_ver == a.expected_agent_version
         and rel.get("available") is True
-        and c_win == 200 and win_head[:2] == b"MZ"
-        and c_lin == 200 and lin_head[:4] == b"\x7fELF"
+        and c_win == 200 and win_mz
+        and c_lin == 200 and lin_elf
     )
     record(
         "agentbin.builtin_and_downloads",
         "pass" if ok_rel else "fail",
-        f"ver={srv_ver}(want {a.expected_agent_version}) win={c_win}(MZ={win_head[:2]==b'MZ'}) lin={c_lin}(ELF={lin_head[:4]==b'\\x7fELF'})",
+        f"ver={srv_ver}(want {a.expected_agent_version}) win={c_win}(MZ={win_mz}) lin={c_lin}(ELF={lin_elf})",
     )
 
     # 12. RustDesk API subset (config, webhooks, read-only address book)
