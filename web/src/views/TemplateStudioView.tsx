@@ -33,16 +33,56 @@ interface TemplateRec {
   yaml: string;
 }
 
-const NEW_TEMPLATE_YAML = `slug: custom-app
-extends: msi
+const STARTER_BLANK_YAML = `slug: custom-app
 name: Custom Application
 version: "1.0.0"
 category: Utilities
-description: Custom Windows MSI template
-download_url: https://example.com/custom-app.msi
-filename: custom-app.msi
+description: Custom software template
+download_url: https://example.com/custom-app.exe
+filename: custom-app.exe
 timeout_seconds: 600
 `;
+
+const EXT_BY_INSTALLER_TYPE: Record<string, string> = {
+  msi: '.msi',
+  exe: '.exe',
+  zip: '.zip',
+  msix: '.msix',
+  jar: '.jar',
+  clickonce: '.exe',
+};
+
+// Build the starter YAML for the chosen template kind: "blank" (no
+// inheritance) or any base installer slug (extends it). Winget packages
+// identify by winget_id instead of a download URL/filename.
+function starterYamlFor(baseSlug: string, templates: TemplateRec[]): string {
+  if (baseSlug === 'blank') return STARTER_BLANK_YAML;
+  const base = templates.find((tpl) => tpl.slug === baseSlug);
+  const itype = base?.installer_type || 'exe';
+  const baseName = base?.name || baseSlug;
+  if (itype === 'winget') {
+    return `slug: custom-app
+extends: winget
+name: Custom Application
+version: "1.0.0"
+category: Utilities
+description: Custom Winget template
+winget_id: Vendor.CustomApp
+timeout_seconds: 900
+`;
+  }
+  const ext = EXT_BY_INSTALLER_TYPE[itype] || '.exe';
+  return `slug: custom-app
+extends: ${baseSlug}
+name: Custom Application
+version: "1.0.0"
+category: Utilities
+description: Custom ${baseName} template
+download_url: https://example.com/custom-app${ext}
+filename: custom-app${ext}
+timeout_seconds: 600
+`;
+}
 
 export function TemplateStudioView() {
   const { notify } = useConsole();
@@ -52,8 +92,10 @@ export function TemplateStudioView() {
   const [kindFilter, setKindFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedSlug, setSelectedSlug] = useState<string>('');
-  const [yamlText, setYamlText] = useState<string>(NEW_TEMPLATE_YAML);
+  const [yamlText, setYamlText] = useState<string>(STARTER_BLANK_YAML);
   const [isNew, setIsNew] = useState(false);
+  const [showStarterPicker, setShowStarterPicker] = useState(false);
+  const [starterKind, setStarterKind] = useState('msi');
   const [preview, setPreview] = useState<TemplateRec | null>(null);
   const [upstreamInfo, setUpstreamInfo] = useState<string>('');
   const [yamlDiags, setYamlDiags] = useState<YamlDiagnostic[]>([]);
@@ -81,22 +123,30 @@ export function TemplateStudioView() {
   const selectTemplate = async (slug: string) => {
     setSelectedSlug(slug);
     setIsNew(false);
+    setShowStarterPicker(false);
     setUpstreamInfo('');
     try {
-      const t = await apiJSON<TemplateRec>(`/api/v1/templates/${encodeURIComponent(slug)}`);
-      setYamlText(t.yaml || '');
-      setPreview(t);
+      const rec = await apiJSON<TemplateRec>(`/api/v1/templates/${encodeURIComponent(slug)}`);
+      setYamlText(rec.yaml || '');
+      setPreview(rec);
     } catch (ex) {
-      notify('error', 'Failed to load template', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('studio.notify.load_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
+  // "New YAML Template" opens the starter-kind picker instead of dropping a
+  // fixed skeleton into the editor.
   const handleNew = () => {
     setSelectedSlug('');
     setIsNew(true);
-    setYamlText(NEW_TEMPLATE_YAML);
+    setShowStarterPicker(true);
     setPreview(null);
     setUpstreamInfo('');
+  };
+
+  const createFromStarter = () => {
+    setYamlText(starterYamlFor(starterKind, templates));
+    setShowStarterPicker(false);
   };
 
   const handlePreview = async () => {
@@ -106,9 +156,13 @@ export function TemplateStudioView() {
         body: JSON.stringify({ yaml: yamlText }),
       });
       setPreview(res);
-      notify('success', 'YAML valid', `Resolved ${res.slug} (${res.installer_type})`);
+      notify(
+        'success',
+        t('studio.notify.valid'),
+        t('studio.notify.valid_detail', { slug: res.slug, type: res.installer_type }),
+      );
     } catch (ex) {
-      notify('error', 'YAML validation error', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('studio.notify.invalid'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -125,10 +179,10 @@ export function TemplateStudioView() {
       setSelectedSlug(saved.slug);
       setIsNew(false);
       setPreview(saved);
-      notify('success', 'Template saved', saved.slug);
+      notify('success', t('studio.notify.saved'), saved.slug);
       await loadTemplates();
     } catch (ex) {
-      notify('error', 'Save failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('studio.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -136,14 +190,14 @@ export function TemplateStudioView() {
 
   const handleDelete = async () => {
     if (!selectedSlug) return;
-    if (!window.confirm(`Delete custom template "${selectedSlug}"?`)) return;
+    if (!window.confirm(t('studio.confirm.delete', { slug: selectedSlug }))) return;
     try {
       await apiJSON(`/api/v1/templates/${encodeURIComponent(selectedSlug)}`, { method: 'DELETE' });
-      notify('success', 'Template deleted', selectedSlug);
+      notify('success', t('studio.notify.deleted'), selectedSlug);
       setSelectedSlug('');
       await loadTemplates();
     } catch (ex) {
-      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('studio.notify.delete_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -154,11 +208,12 @@ export function TemplateStudioView() {
       const res = await apiJSON<{ version: string; provider: string; download_url?: string; warning?: string }>(
         `/api/v1/templates/${encodeURIComponent(selectedSlug)}/upstream?refresh=true`,
       );
-      setUpstreamInfo(
-        `Provider: ${res.provider} · Latest: v${res.version}${res.download_url ? ` · ${res.download_url}` : ''}${res.warning ? ` (${res.warning})` : ''}`,
-      );
+      let info = t('studio.upstream.line', { provider: res.provider, version: res.version });
+      if (res.download_url) info += ` · ${res.download_url}`;
+      if (res.warning) info += ` (${res.warning})`;
+      setUpstreamInfo(info);
     } catch (ex) {
-      setUpstreamInfo(`Error: ${ex instanceof Error ? ex.message : String(ex)}`);
+      setUpstreamInfo(t('studio.upstream.error', { error: ex instanceof Error ? ex.message : String(ex) }));
     } finally {
       setBusy(false);
     }
@@ -172,9 +227,9 @@ export function TemplateStudioView() {
         `/api/v1/templates/${encodeURIComponent(selectedSlug)}/instantiate`,
         { method: 'POST', body: JSON.stringify({ version_mode: 'latest' }) },
       );
-      notify('success', 'Instantiated into Software Repository', `${pkg.name} v${pkg.version}`);
+      notify('success', t('studio.notify.instantiated'), `${pkg.name} v${pkg.version}`);
     } catch (ex) {
-      notify('error', 'Instantiate failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('studio.notify.instantiate_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -182,18 +237,26 @@ export function TemplateStudioView() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return templates.filter((t) => {
-      if (kindFilter !== 'all' && t.kind !== kindFilter) return false;
+    return templates.filter((tpl) => {
+      if (kindFilter !== 'all' && tpl.kind !== kindFilter) return false;
       if (!q) return true;
       return (
-        t.slug.toLowerCase().includes(q) ||
-        t.name.toLowerCase().includes(q) ||
-        (t.category || '').toLowerCase().includes(q)
+        tpl.slug.toLowerCase().includes(q) ||
+        tpl.name.toLowerCase().includes(q) ||
+        (tpl.category || '').toLowerCase().includes(q)
       );
     });
   }, [templates, kindFilter, search]);
 
-  const activeObj = templates.find((t) => t.slug === selectedSlug);
+  const installerBases = useMemo(
+    () =>
+      templates
+        .filter((tpl) => tpl.kind === 'installer')
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [templates],
+  );
+
+  const activeObj = templates.find((tpl) => tpl.slug === selectedSlug);
 
   return (
     <div>
@@ -207,10 +270,10 @@ export function TemplateStudioView() {
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Add} onClick={handleNew}>
-            New YAML Template
+            {t('studio.action.new')}
           </Button>
           <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadTemplates()}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         </div>
       </div>
@@ -223,8 +286,8 @@ export function TemplateStudioView() {
                 <Search
                   id="studio-search"
                   size="sm"
-                  labelText="Search templates"
-                  placeholder="Filter templates…"
+                  labelText={t('studio.filter.templates')}
+                  placeholder={t('studio.filter.ph')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -237,39 +300,39 @@ export function TemplateStudioView() {
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value)}
               >
-                <SelectItem value="all" text="All Kinds" />
-                <SelectItem value="package" text="Packages" />
-                <SelectItem value="installer" text="Base Installers" />
+                <SelectItem value="all" text={t('studio.filter.all_kinds')} />
+                <SelectItem value="package" text={t('studio.filter.packages')} />
+                <SelectItem value="installer" text={t('studio.filter.base_installers')} />
               </Select>
             </div>
 
             <div style={{ maxHeight: '62vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {filtered.map((t) => (
+              {filtered.map((tpl) => (
                 <button
-                  key={t.slug}
+                  key={tpl.slug}
                   type="button"
-                  onClick={() => void selectTemplate(t.slug)}
+                  onClick={() => void selectTemplate(tpl.slug)}
                   style={{
                     textAlign: 'left',
                     padding: '0.65rem 0.75rem',
                     border:
-                      selectedSlug === t.slug
+                      selectedSlug === tpl.slug
                         ? '1px solid var(--cds-interactive)'
                         : '1px solid var(--cds-border-subtle-01)',
                     background:
-                      selectedSlug === t.slug ? 'var(--cds-layer-selected-01)' : 'var(--cds-layer-02)',
+                      selectedSlug === tpl.slug ? 'var(--cds-layer-selected-01)' : 'var(--cds-layer-02)',
                     color: 'var(--cds-text-primary)',
                     cursor: 'pointer',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <strong>{t.name}</strong>
-                    <Tag size="sm" type={t.builtin ? 'cool-gray' : 'purple'}>
-                      {t.builtin ? 'Built-in' : 'Custom'}
+                    <strong>{tpl.name}</strong>
+                    <Tag size="sm" type={tpl.builtin ? 'cool-gray' : 'purple'}>
+                      {tpl.builtin ? t('studio.tag.builtin') : t('studio.tag.custom')}
                     </Tag>
                   </div>
                   <div className="rmm-mono" style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', marginTop: '0.2rem' }}>
-                    {t.slug} {t.extends ? `← ${t.extends}` : ''} · {t.kind}
+                    {tpl.slug} {tpl.extends ? `← ${tpl.extends}` : ''} · {tpl.kind}
                   </div>
                 </button>
               ))}
@@ -278,74 +341,116 @@ export function TemplateStudioView() {
         </Tile>
 
         <Tile>
-          <Stack gap={4}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          {showStarterPicker ? (
+            <Stack gap={4}>
               <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                {isNew ? 'New Custom Template' : selectedSlug || 'YAML Editor'}
+                {t('studio.picker.title')}
               </h2>
-              <div className="rmm-row">
-                <Button kind="secondary" size="sm" renderIcon={Checkmark} onClick={() => void handlePreview()}>
-                  Validate
-                </Button>
-                <Button
-                  kind="primary"
-                  size="sm"
-                  renderIcon={Save}
-                  disabled={busy || Boolean(activeObj?.read_only && !isNew) || yamlDiags.some((d) => d.severity === 'error')}
-                  onClick={() => void handleSave()}
-                >
-                  Save
-                </Button>
-                {!isNew && selectedSlug && activeObj?.kind === 'package' && (
-                  <>
-                    <Button kind="tertiary" size="sm" renderIcon={Renew} disabled={busy} onClick={() => void handleCheckUpstream()}>
-                      Check Upstream
-                    </Button>
-                    <Button kind="tertiary" size="sm" renderIcon={Play} disabled={busy} onClick={() => void handleInstantiate()}>
-                      Instantiate
-                    </Button>
-                  </>
-                )}
-                {!isNew && selectedSlug && !activeObj?.read_only && (
-                  <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} onClick={() => void handleDelete()}>
-                    Delete
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {activeObj?.read_only && !isNew && (
               <InlineNotification
                 kind="info"
                 lowContrast
                 hideCloseButton
-                title="Built-in template (read-only)"
-                subtitle="Click 'New YAML Template' to extend or override with your own custom slug."
+                title={t('studio.picker.title')}
+                subtitle={t('studio.picker.hint')}
               />
-            )}
-
-            <YamlTemplateEditor
-              value={yamlText}
-              onChange={setYamlText}
-              knownTemplates={templates}
-              readOnly={Boolean(activeObj?.read_only && !isNew)}
-              onDiagnosticsChange={setYamlDiags}
-            />
-
-            {upstreamInfo && (
-              <InlineNotification kind="info" lowContrast hideCloseButton title="Upstream Resolution" subtitle={upstreamInfo} />
-            )}
-
-            {preview && (
-              <Tile style={{ background: 'var(--cds-layer-02)' }}>
-                <div style={{ fontSize: '0.8125rem', lineHeight: 1.6 }}>
-                  <div><strong>Resolved Chain:</strong> <span className="rmm-mono">{(preview.inheritance_chain || [preview.slug]).join(' → ')}</span></div>
-                  <div><strong>Installer Type:</strong> <span className="rmm-mono">{preview.installer_type}</span></div>
-                  <div><strong>Silent Args:</strong> <span className="rmm-mono">{(preview.silent_args || []).join(' ') || '(none)'}</span></div>
+              <Select
+                id="studio-starter"
+                size="md"
+                labelText={t('studio.picker.kind_label')}
+                value={starterKind}
+                onChange={(e) => setStarterKind(e.target.value)}
+              >
+                <SelectItem value="blank" text={t('studio.picker.blank')} />
+                {installerBases.map((base) => (
+                  <SelectItem key={base.slug} value={base.slug} text={base.name} />
+                ))}
+              </Select>
+              <div className="rmm-row">
+                <Button kind="primary" size="md" renderIcon={Add} onClick={createFromStarter}>
+                  {t('studio.picker.create')}
+                </Button>
+                <Button
+                  kind="ghost"
+                  size="md"
+                  onClick={() => {
+                    setShowStarterPicker(false);
+                    setIsNew(false);
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </Stack>
+          ) : (
+            <Stack gap={4}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h2 className="rmm-section-title" style={{ margin: 0 }}>
+                  {isNew ? t('studio.new_title') : selectedSlug || t('studio.editor_title')}
+                </h2>
+                <div className="rmm-row">
+                  <Button kind="secondary" size="sm" renderIcon={Checkmark} onClick={() => void handlePreview()}>
+                    {t('studio.action.validate')}
+                  </Button>
+                  <Button
+                    kind="primary"
+                    size="sm"
+                    renderIcon={Save}
+                    disabled={busy || Boolean(activeObj?.read_only && !isNew) || yamlDiags.some((d) => d.severity === 'error')}
+                    onClick={() => void handleSave()}
+                  >
+                    {t('common.save')}
+                  </Button>
+                  {!isNew && selectedSlug && activeObj?.kind === 'package' && (
+                    <>
+                      <Button kind="tertiary" size="sm" renderIcon={Renew} disabled={busy} onClick={() => void handleCheckUpstream()}>
+                        {t('studio.action.check_upstream')}
+                      </Button>
+                      <Button kind="tertiary" size="sm" renderIcon={Play} disabled={busy} onClick={() => void handleInstantiate()}>
+                        {t('studio.action.instantiate')}
+                      </Button>
+                    </>
+                  )}
+                  {!isNew && selectedSlug && !activeObj?.read_only && (
+                    <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} onClick={() => void handleDelete()}>
+                      {t('common.delete')}
+                    </Button>
+                  )}
                 </div>
-              </Tile>
-            )}
-          </Stack>
+              </div>
+
+              {activeObj?.read_only && !isNew && (
+                <InlineNotification
+                  kind="info"
+                  lowContrast
+                  hideCloseButton
+                  title={t('studio.builtin_readonly.title')}
+                  subtitle={t('studio.builtin_readonly.subtitle')}
+                />
+              )}
+
+              <YamlTemplateEditor
+                value={yamlText}
+                onChange={setYamlText}
+                knownTemplates={templates}
+                readOnly={Boolean(activeObj?.read_only && !isNew)}
+                onDiagnosticsChange={setYamlDiags}
+              />
+
+              {upstreamInfo && (
+                <InlineNotification kind="info" lowContrast hideCloseButton title={t('studio.upstream.title')} subtitle={upstreamInfo} />
+              )}
+
+              {preview && (
+                <Tile style={{ background: 'var(--cds-layer-02)' }}>
+                  <div style={{ fontSize: '0.8125rem', lineHeight: 1.6 }}>
+                    <div><strong>{t('studio.preview.chain')}</strong> <span className="rmm-mono">{(preview.inheritance_chain || [preview.slug]).join(' → ')}</span></div>
+                    <div><strong>{t('studio.preview.type')}</strong> <span className="rmm-mono">{preview.installer_type}</span></div>
+                    <div><strong>{t('studio.preview.args')}</strong> <span className="rmm-mono">{(preview.silent_args || []).join(' ') || '(none)'}</span></div>
+                  </div>
+                </Tile>
+              )}
+            </Stack>
+          )}
         </Tile>
       </div>
     </div>
