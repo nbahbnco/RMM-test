@@ -48,8 +48,9 @@ once through audited endpoints, never stored in plaintext).
 
 ## Console tour
 
-Screenshots of every section of the embedded technician console
-(`internal/server/api/ui.html`), captured against the throwaway lab stack
+Every section of the IBM Carbon v11 technician console (`web/src/views/`) is
+explained in detail in the **[Tab-by-Tab Functional Guide](shared/console-tabs.md)**.
+The screenshots below were captured against the throwaway lab stack
 (`.lab/`, see `shared/operations.md`). Each caption names the module docs
 that explain the machinery behind the panel.
 
@@ -155,6 +156,7 @@ mapping and the audit trail (`server/auth`, `server/api` middleware):
 | [entrypoints.md](shared/entrypoints.md) | `cmd/rmm-server`, `cmd/rmm-agent` | mains, subcommands, env vars, startup wiring |
 | [operations.md](shared/operations.md) | `Makefile`, `deploy/`, `ci/` | build matrix, compose stack, S3 config, Windows smoke harness |
 | [rustdesk.md](shared/rustdesk.md) | `catalog/builtin/rustdesk.yaml`, `api/handlers.go`, `agent/sysinfo` | managed RustDesk MSI deployment, 25s Peer ID discovery, and Ed25519-signed JIT OTP brokering |
+| [console-tabs.md](shared/console-tabs.md) | `web/src/views/*` | tab-by-tab guide explaining how every view, sub-tab, and key action works end-to-end |
 
 ## Control plane (`docs/server/`)
 
