@@ -281,17 +281,15 @@ export function TemplateStudioView() {
       <div className="rmm-grid-studio">
         <Tile>
           <Stack gap={3}>
-            <div className="rmm-row">
-              <div style={{ flex: 1 }}>
-                <Search
-                  id="studio-search"
-                  size="sm"
-                  labelText={t('studio.filter.templates')}
-                  placeholder={t('studio.filter.ph')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
+            <Stack gap={2}>
+              <Search
+                id="studio-search"
+                size="sm"
+                labelText={t('studio.filter.templates')}
+                placeholder={t('studio.filter.ph')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
               <Select
                 id="studio-kind"
                 labelText=""
@@ -304,7 +302,7 @@ export function TemplateStudioView() {
                 <SelectItem value="package" text={t('studio.filter.packages')} />
                 <SelectItem value="installer" text={t('studio.filter.base_installers')} />
               </Select>
-            </div>
+            </Stack>
 
             <div style={{ maxHeight: '62vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {filtered.map((tpl) => (
@@ -325,11 +323,13 @@ export function TemplateStudioView() {
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <strong>{tpl.name}</strong>
-                    <Tag size="sm" type={tpl.builtin ? 'cool-gray' : 'purple'}>
-                      {tpl.builtin ? t('studio.tag.builtin') : t('studio.tag.custom')}
-                    </Tag>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <strong style={{ minWidth: 0 }}>{tpl.name}</strong>
+                    <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      <Tag size="sm" type={tpl.builtin ? 'cool-gray' : 'purple'}>
+                        {tpl.builtin ? t('studio.tag.builtin') : t('studio.tag.custom')}
+                      </Tag>
+                    </span>
                   </div>
                   <div className="rmm-mono" style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', marginTop: '0.2rem' }}>
                     {tpl.slug} {tpl.extends ? `← ${tpl.extends}` : ''} · {tpl.kind}
