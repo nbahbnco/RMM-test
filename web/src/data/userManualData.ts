@@ -32,7 +32,7 @@ export interface ManualPageEntry {
 }
 
 export const MANUAL_GROUPS: { key: 'all' | ManualPageEntry['group']; label: string }[] = [
-  { key: 'all', label: 'All Pages (16)' },
+  { key: 'all', label: 'All Pages (17)' },
   { key: 'fleet', label: 'Fleet & Tenancy' },
   { key: 'automation', label: 'Automation & Policies' },
   { key: 'security', label: 'Security & Compliance' },

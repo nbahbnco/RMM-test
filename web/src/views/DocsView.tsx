@@ -27,13 +27,13 @@ import {
   type ManualExample,
   type ManualPageEntry,
 } from '../data/userManualData';
+import { MANUAL_ENTRIES_ES, MANUAL_GROUPS_ES } from '../data/userManualData.es';
 import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n/en';
 
 type SelectedDocId = 'overview' | ManualPageEntry['id'];
 
-const REAL_GROUPS = MANUAL_GROUPS.filter(
-  (g): g is { key: ManualPageEntry['group']; label: string } => g.key !== 'all',
-);
+type TFunc = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 function classifyExample(ex: ManualExample): string {
   const t = ex.title.toLowerCase();
@@ -88,24 +88,24 @@ function getExampleSlug(ex: ManualExample): string {
     .replace(/^-|-$/g, '');
 }
 
-function getAvailableTabs(entry: ManualPageEntry | null): { key: SectionTabKey; label: string }[] {
+function getAvailableTabs(entry: ManualPageEntry | null, t: TFunc): { key: SectionTabKey; label: string }[] {
   if (!entry) return [];
   const list: { key: SectionTabKey; label: string }[] = [
-    { key: 'guide', label: `Guide (${entry.procedures.length})` },
+    { key: 'guide', label: t('docs.tab.guide', { n: entry.procedures.length }) },
   ];
   if (entry.tables && entry.tables.length > 0) {
-    list.push({ key: 'reference', label: `Reference (${entry.tables.length})` });
+    list.push({ key: 'reference', label: t('docs.tab.reference', { n: entry.tables.length }) });
   }
   if (entry.examples && entry.examples.length > 0) {
-    list.push({ key: 'examples', label: `Examples (${entry.examples.length})` });
+    list.push({ key: 'examples', label: t('docs.tab.examples', { n: entry.examples.length }) });
   }
   if (entry.troubleshooting && entry.troubleshooting.length > 0) {
-    list.push({ key: 'troubleshooting', label: `Troubleshooting (${entry.troubleshooting.length})` });
+    list.push({ key: 'troubleshooting', label: t('docs.tab.troubleshooting', { n: entry.troubleshooting.length }) });
   }
   return list;
 }
 
-function readInitialDocsState(): {
+function readInitialDocsState(entries: ManualPageEntry[], t: TFunc): {
   docId: SelectedDocId;
   tabIdx: number;
   category: string;
@@ -114,13 +114,13 @@ function readInitialDocsState(): {
   try {
     const qs = new URLSearchParams(window.location.search);
     const rawDoc = qs.get('doc') || 'overview';
-    const entry = MANUAL_ENTRIES.find((e) => e.id === rawDoc);
+    const entry = entries.find((e) => e.id === rawDoc);
     const docId: SelectedDocId = entry ? entry.id : 'overview';
 
     const rawCat = qs.get('cat') || 'All';
     const category = EXAMPLE_CATEGORIES.includes(rawCat) ? rawCat : 'All';
 
-    const tabs = getAvailableTabs(entry ?? null);
+    const tabs = getAvailableTabs(entry ?? null, t);
     const rawTab = qs.get('tab') || 'guide';
     const foundTab = tabs.findIndex((t) => t.key === rawTab);
     const tabIdx = foundTab >= 0 ? foundTab : 0;
@@ -170,9 +170,12 @@ function entryMatchesQuery(entry: ManualPageEntry, q: string): {
 
 export function DocsView() {
   const { setActiveView, docTarget, clearDocTarget, notify } = useConsole();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const ENTRIES = locale === 'es' ? MANUAL_ENTRIES_ES : MANUAL_ENTRIES;
+  const GROUPS = locale === 'es' ? MANUAL_GROUPS_ES : MANUAL_GROUPS;
+  const realGroups = useMemo(() => GROUPS.filter((g) => g.key !== 'all'), [GROUPS]);
 
-  const [initialState] = useState(readInitialDocsState);
+  const [initialState] = useState(() => readInitialDocsState(ENTRIES, t));
   const [selectedId, setSelectedId] = useState<SelectedDocId>(initialState.docId);
   const [fromPageLink, setFromPageLink] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -202,12 +205,12 @@ export function DocsView() {
 
   const matchMap = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const entry of MANUAL_ENTRIES) {
+    for (const entry of ENTRIES) {
       const res = entryMatchesQuery(entry, query);
       if (res.matches) map.set(entry.id, res.sections);
     }
     return map;
-  }, [query]);
+  }, [query, ENTRIES]);
 
   const openPage = (id: SelectedDocId) => {
     setSelectedId(id);
@@ -221,13 +224,13 @@ export function DocsView() {
   };
 
   const activeEntry = useMemo(
-    () => (selectedId === 'overview' ? null : MANUAL_ENTRIES.find((e) => e.id === selectedId) ?? null),
-    [selectedId],
+    () => (selectedId === 'overview' ? null : ENTRIES.find((e) => e.id === selectedId) ?? null),
+    [selectedId, ENTRIES],
   );
 
-  const activeIdx = activeEntry ? MANUAL_ENTRIES.findIndex((e) => e.id === activeEntry.id) : -1;
-  const prevEntry = activeIdx > 0 ? MANUAL_ENTRIES[activeIdx - 1] : null;
-  const nextEntry = activeIdx >= 0 && activeIdx < MANUAL_ENTRIES.length - 1 ? MANUAL_ENTRIES[activeIdx + 1] : null;
+  const activeIdx = activeEntry ? ENTRIES.findIndex((e) => e.id === activeEntry.id) : -1;
+  const prevEntry = activeIdx > 0 ? ENTRIES[activeIdx - 1] : null;
+  const nextEntry = activeIdx >= 0 && activeIdx < ENTRIES.length - 1 ? ENTRIES[activeIdx + 1] : null;
 
   const filteredExamples = useMemo(() => {
     const list = activeEntry?.examples || [];
@@ -249,7 +252,7 @@ export function DocsView() {
   };
 
   // Build ordered sub-tabs for the active manual page
-  const pageTabs = useMemo(() => getAvailableTabs(activeEntry), [activeEntry]);
+  const pageTabs = useMemo(() => getAvailableTabs(activeEntry, t), [activeEntry, t]);
 
   const clampedTabIdx = Math.min(sectionTabIdx, Math.max(0, pageTabs.length - 1));
   const activeTabKey = pageTabs[clampedTabIdx]?.key ?? 'guide';
@@ -322,12 +325,12 @@ export function DocsView() {
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
               <Book size={14} />
-              Overview &amp; Quick Start
+              {t('docs.toc.overview')}
             </span>
           </button>
 
-          {REAL_GROUPS.map((grp) => {
-            const items = MANUAL_ENTRIES.filter((e) => e.group === grp.key && matchMap.has(e.id));
+          {realGroups.map((grp) => {
+            const items = ENTRIES.filter((e) => e.group === grp.key && matchMap.has(e.id));
             if (items.length === 0) return null;
             return (
               <div key={grp.key} className="rmm-docs-toc-group">
@@ -356,7 +359,7 @@ export function DocsView() {
 
           {query && matchMap.size === 0 && (
             <div style={{ padding: '0.75rem 0.5rem', fontSize: '0.8rem', color: 'var(--cds-text-secondary)' }}>
-              No pages match &ldquo;{search}&rdquo;.
+              {t('docs.filter.no_match', { q: search })}
             </div>
           )}
         </aside>
@@ -370,45 +373,43 @@ export function DocsView() {
                   {t('docs.global_chrome.title')}
                 </h2>
                 <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', lineHeight: 1.55, color: 'var(--cds-text-secondary)' }}>
-                  Select any page from the table of contents on the left—or click the <strong>{t('docs.open_manual')}</strong> button in
-                  any console page header—to open its focused step-by-step guide, reference tables, copyable examples,
-                  and troubleshooting tips.
+                  {t('docs.overview.intro_1')} <strong>{t('docs.open_manual')}</strong>{' '}
+                  {t('docs.overview.intro_2')}
                 </p>
                 <div className="rmm-grid-2">
                   <div className="rmm-docs-procedure-card">
                     <strong>{t('docs.quick.top_bar')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      Copy the active enrollment token, toggle Light (g10) / Dark (g100), switch English / Español,
-                      refresh data, and open the <strong>{t('docs.quick.live_output')}</strong> drawer.
+                      {t('docs.quick.top_bar_1')} <strong>{t('docs.quick.live_output')}</strong>{' '}
+                      {t('docs.quick.top_bar_2')}
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
                     <strong>{t('docs.quick.carry_selection')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      Check computers in <strong>{t('docs.quick.endpoints')}</strong> to keep them pre-selected in Scripting,
-                      Software, Updates, and Inventory until you click <strong>{t('app.clear')}</strong>.
+                      {t('docs.quick.carry_1')} <strong>{t('docs.quick.endpoints')}</strong>{' '}
+                      {t('docs.quick.carry_2')} <strong>{t('app.clear')}</strong>.
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
                     <strong>{t('docs.quick.two_person')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      When enabled, high-risk scripts and Tier-0 JIT AD requests pause under{' '}
-                      <strong>{t('docs.quick.oidc_approvals')}</strong>.
+                      {t('docs.quick.two_person_1')} <strong>{t('docs.quick.oidc_approvals')}</strong>.
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
                     <strong>{t('docs.quick.fast_software')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      Start with <strong>{t('docs.quick.software')}</strong> (22 ready apps) or{' '}
-                      <strong>{t('docs.quick.studio')}</strong> (20 base installer examples with syntax highlighting &amp;
-                      autocomplete).
+                      {t('docs.quick.fast_1')} <strong>{t('docs.quick.software')}</strong>{' '}
+                      {t('docs.quick.fast_2')} <strong>{t('docs.quick.studio')}</strong>{' '}
+                      {t('docs.quick.fast_3')}
                     </div>
                   </div>
                 </div>
               </Tile>
 
-              {REAL_GROUPS.map((grp) => {
-                const pages = MANUAL_ENTRIES.filter((e) => e.group === grp.key && matchMap.has(e.id));
+              {realGroups.map((grp) => {
+                const pages = ENTRIES.filter((e) => e.group === grp.key && matchMap.has(e.id));
                 if (pages.length === 0) return null;
                 return (
                   <div key={grp.key}>
@@ -430,10 +431,10 @@ export function DocsView() {
                             {p.purpose}
                           </div>
                           <div className="rmm-row" style={{ gap: '0.3rem', marginTop: '0.25rem' }}>
-                            <Tag size="sm" type="cool-gray">{p.procedures.length} guides</Tag>
-                            {p.tables?.length ? <Tag size="sm" type="blue">{p.tables.length} ref tables</Tag> : null}
-                            {p.examples?.length ? <Tag size="sm" type="purple">{p.examples.length} examples</Tag> : null}
-                            {p.troubleshooting?.length ? <Tag size="sm" type="warm-gray">{p.troubleshooting.length} fixes</Tag> : null}
+                            <Tag size="sm" type="cool-gray">{t('docs.tag.guides', { n: p.procedures.length })}</Tag>
+                            {p.tables?.length ? <Tag size="sm" type="blue">{t('docs.tag.ref_tables', { n: p.tables.length })}</Tag> : null}
+                            {p.examples?.length ? <Tag size="sm" type="purple">{t('docs.tag.examples', { n: p.examples.length })}</Tag> : null}
+                            {p.troubleshooting?.length ? <Tag size="sm" type="warm-gray">{t('docs.tag.fixes', { n: p.troubleshooting.length })}</Tag> : null}
                           </div>
                         </Tile>
                       ))}
@@ -458,10 +459,10 @@ export function DocsView() {
                       fontSize: '0.75rem',
                     }}
                   >
-                    User Manual
+                    {t('docs.title')}
                   </button>
                   <span>/</span>
-                  <span>{REAL_GROUPS.find((g) => g.key === activeEntry.group)?.label}</span>
+                  <span>{realGroups.find((g) => g.key === activeEntry.group)?.label}</span>
                   <span>/</span>
                   <span style={{ color: 'var(--cds-text-primary)' }}>{activeEntry.title}</span>
                 </div>
@@ -481,7 +482,7 @@ export function DocsView() {
                       <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 500 }}>{activeEntry.title}</h2>
                       {fromPageLink === activeEntry.id && (
                         <Tag size="sm" type="blue">
-                          Selected page
+                          {t('docs.tag.selected_page')}
                         </Tag>
                       )}
                     </div>
@@ -502,7 +503,7 @@ export function DocsView() {
                     renderIcon={Launch}
                     onClick={() => setActiveView(activeEntry.id)}
                   >
-                    Open this page
+                    {t('docs.open_page')}
                   </Button>
                 </div>
 
@@ -511,7 +512,7 @@ export function DocsView() {
                   selectedIndex={clampedTabIdx}
                   onChange={({ selectedIndex }) => setSectionTabIdx(selectedIndex)}
                 >
-                  <TabList aria-label={`${activeEntry.title} manual sections`} contained>
+                  <TabList aria-label={t('docs.aria.sections', { page: activeEntry.title })} contained>
                     {pageTabs.map((pt) => (
                       <Tab key={pt.key}>{pt.label}</Tab>
                     ))}
@@ -614,14 +615,14 @@ export function DocsView() {
                                     setSelectedExampleIdx(0);
                                   }}
                                 >
-                                  {cat}
+                                  {cat === 'All' ? t('docs.cat.all') : cat}
                                 </Button>
                               ))}
                             </div>
 
                             {filteredExamples.length === 0 ? (
                               <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
-                                No examples match the current filter.
+                                {t('docs.examples.no_match')}
                               </div>
                             ) : (
                               <div className="rmm-docs-example-grid">
@@ -696,7 +697,7 @@ export function DocsView() {
                       renderIcon={ArrowLeft}
                       onClick={() => openPage(prevEntry.id)}
                     >
-                      Previous: {prevEntry.title}
+                      {t('docs.pager.previous', { title: prevEntry.title })}
                     </Button>
                   ) : (
                     <Button
@@ -705,7 +706,7 @@ export function DocsView() {
                       renderIcon={ArrowLeft}
                       onClick={() => openPage('overview')}
                     >
-                      Back to Overview
+                      {t('docs.pager.back_overview')}
                     </Button>
                   )}
                   {nextEntry && (
@@ -715,7 +716,7 @@ export function DocsView() {
                       renderIcon={ArrowRight}
                       onClick={() => openPage(nextEntry.id)}
                     >
-                      Next: {nextEntry.title}
+                      {t('docs.pager.next', { title: nextEntry.title })}
                     </Button>
                   )}
                 </div>
