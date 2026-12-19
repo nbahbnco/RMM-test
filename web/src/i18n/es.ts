@@ -137,7 +137,7 @@ export const es: Record<TranslationKey, string> = {
   // Settings view
   'settings.title': 'Ajustes de Consola y Servidor',
   'settings.subtitle':
-    'Apariencia IBM Carbon v11, idioma de consola, resumen de autenticación, PKI de registro y binarios de agente integrados',
+    'Personaliza tema, idioma, marca, instaladores y servidor RustDesk',
   'settings.appearance.title': 'Apariencia e Idioma de Consola',
   'settings.appearance.light': 'Gray 10 (Claro)',
   'settings.appearance.dark': 'Gray 100 (Oscuro)',
@@ -157,7 +157,7 @@ export const es: Record<TranslationKey, string> = {
   // Endpoints view
   'endpoints.title': 'Equipos y Flota',
   'endpoints.subtitle':
-    'Inventario mTLS de agentes en tiempo real, filtrado por organización y operaciones masivas',
+    'Consulta el estado en línea, organiza equipos en grupos y lanza acciones masivas',
   'endpoints.stat.total': 'Equipos totales',
   'endpoints.stat.online': 'En línea',
   'endpoints.stat.offline': 'Desconectados',
@@ -170,7 +170,7 @@ export const es: Record<TranslationKey, string> = {
 
   // Jobs view
   'jobs.title': 'Tareas y Actividad',
-  'jobs.subtitle': 'Inspecciona tareas firmadas recientes, códigos de salida y flujo stdout/stderr en vivo',
+  'jobs.subtitle': 'Consulta tareas recientes, códigos de salida y registros de salida completos',
   'jobs.search_placeholder': 'Filtrar por equipo, resumen, tipo o estado…',
   'jobs.col.endpoint': 'Equipo',
   'jobs.col.summary': 'Resumen',
@@ -184,17 +184,17 @@ export const es: Record<TranslationKey, string> = {
   // Organizations & Groups view
   'orgs.title': 'Organizaciones y Grupos',
   'orgs.subtitle':
-    'Organizaciones cliente multi-tenant, grupos de equipos y tokens de registro segmentados',
+    'Gestiona clientes, grupos de equipos y tokens de registro de agentes',
 
   // Remote Scripting view
   'scripts.title': 'Scripts Remotos',
   'scripts.subtitle':
-    'Ejecuta scripts PowerShell, CMD, Bash o Python firmados con Ed25519 en los equipos destino',
+    'Ejecuta scripts PowerShell, CMD, Bash o Python en los equipos seleccionados',
 
   // Live Troubleshooting view
   'live.title': 'Diagnóstico en Vivo',
   'live.subtitle':
-    'Terminal interactivo VT100/ConPTY (xterm.js), herramientas Backstage sin interrupción y RustDesk JIT',
+    'Abre una terminal remota, gestiona procesos y servicios, explora archivos o inicia RustDesk',
   'live.target_endpoint': 'Equipo destino',
   'live.no_endpoints': 'Sin equipos registrados',
   'live.rustdesk_jit': 'Sesión RustDesk JIT',
@@ -211,10 +211,10 @@ export const es: Record<TranslationKey, string> = {
   // Remaining 10 views
   'apps.title': 'Software y Despliegues',
   'apps.subtitle':
-    'Repositorio de software en SeaweedFS, catálogo integrado, actualizaciones automáticas y seguimiento de despliegues',
+    'Sube instaladores, despliega apps del catálogo y sigue sus actualizaciones',
   'studio.title': 'Estudio de Plantillas YAML',
   'studio.subtitle':
-    'Crea, hereda, valida e instancia plantillas declarativas de instalación de software',
+    'Crea, valida y reutiliza recetas YAML para instalar software',
   'admx.templates_title': 'Plantillas ADMX',
   'admx.filter.all': 'Todas',
   'admx.filter.browser': 'Navegadores',
@@ -226,25 +226,25 @@ export const es: Record<TranslationKey, string> = {
   'admx.tag.custom': 'Personalizada',
   'admx.title': 'Plantillas de Políticas ADMX',
   'admx.subtitle':
-    'Compilador nativo de ADMX/ADML de Windows a registro directo sin depender de GPO en Active Directory',
+    'Aplica políticas de Windows y navegadores sin necesitar Active Directory',
   'registry.title': 'Editor de Registro y Políticas',
   'registry.subtitle':
-    'Operaciones declarativas sobre el Registro de Windows, importación/exportación .reg y aplicación firmada',
+    'Aplica cambios en el Registro de Windows e importa o exporta archivos .reg',
   'baselines.title': 'Líneas Base de Seguridad',
   'baselines.subtitle':
-    'Perfiles de endurecimiento CIS/Microsoft compilados en operaciones auditables de registro ADMX',
+    'Protege equipos Windows con perfiles de seguridad listos para usar',
   'updates.title': 'Actualizaciones de Windows y Parches',
   'updates.subtitle':
-    'Escaneo nativo WUA COM, panel de cumplimiento, instalación selectiva de KB y control de reinicios',
+    'Revisa actualizaciones pendientes, instala parches y controla reinicios',
   'jitad.title': 'Active Directory y Acceso JIT',
   'jitad.subtitle':
-    'Cuentas AD efímeras con límite de tiempo para RDP/RPC, aprobación de cuatro ojos Nivel 0 y eliminación automática',
+    'Concede acceso temporal de administrador en Active Directory con caducidad automática',
   'secad.title': 'Seguridad de Equipos, LAPS Local y Gestión AD',
   'secad.subtitle':
-    'Cuentas locales y bóveda LAPS, cifrado BitLocker con respaldo en AD y operaciones de directorio',
+    'Gestiona cuentas locales, contraseñas LAPS, claves BitLocker y usuarios de AD',
   'monitor.title': 'Inventario y Monitorización',
   'monitor.subtitle':
-    'Descubrimiento de hardware/software, telemetría en vivo, reglas de alerta y remediación automática',
+    'Revisa el inventario de hardware y software, alertas y correcciones automáticas',
   'monitor.kpi.fleet': 'Flota analizada / en línea',
   'monitor.kpi.defender': 'Defender correcto',
   'monitor.kpi.low_disk': 'Equipos con poco disco',
@@ -325,10 +325,59 @@ export const es: Record<TranslationKey, string> = {
   'monitor.notify.jobs_queued': '{count} trabajo(s) en cola',
   'authgov.title': 'OIDC, RBAC y Gobernanza',
   'authgov.subtitle':
-    'Proveedores OIDC/SSO, cuentas locales de emergencia, aprobaciones dobles de scripts y auditoría inmutable',
+    'Configura inicio de sesión SSO, permisos, aprobaciones de scripts y auditoría',
+  'authgov.col.provider': 'Proveedor',
+  'authgov.col.issuer_url': 'URL del emisor',
+  'authgov.col.default_role_claim': 'Rol / claim predeterminado',
+  'authgov.col.email_name': 'Correo / nombre',
+  'authgov.col.role': 'Rol',
+  'authgov.col.last_login': 'Último inicio de sesión',
+  'authgov.col.requester': 'Solicitante',
+  'authgov.col.targets': 'Destinos',
+  'authgov.col.review': 'Revisión',
+  'authgov.col.target': 'Destino',
+  'authgov.col.details': 'Detalles',
+  'authgov.label.requester': 'Solicitante:',
+  'authgov.label.targets': 'Destinos:',
+  'authgov.empty.providers': 'No hay proveedores OIDC configurados.',
+  'authgov.empty.approvals': 'Ninguna solicitud de aprobación coincide con este filtro.',
+  'authgov.aria.sections': 'Secciones de autenticación y gobernanza',
+  'authgov.setting.enforce_auth': 'Exigir autenticación y RBAC (desactivar el modo abierto)',
+  'authgov.setting.breakglass': 'Permitir inicio de sesión local de emergencia (break-glass)',
+  'authgov.setting.two_person': 'Exigir aprobación de dos personas para scripts (4 ojos)',
+  'authgov.providers.title': 'Proveedores de identidad OIDC / SSO',
+  'authgov.users.title': 'Usuarios de la consola (locales y OIDC)',
+  'authgov.approvals.title': 'Cola de aprobación de scripts (dos personas)',
+  'authgov.filter.status': 'Filtro de estado',
+  'authgov.audit.title': 'Registro de auditoría inmutable',
+  'authgov.filter.audit': 'Buscar en el registro de auditoría',
+  'authgov.filter.audit_ph': 'Buscar actor, acción, ID de destino o detalles JSON…',
+  'authgov.oidc.discovery': 'Resultado del descubrimiento',
+  'authgov.oidc.client_secret': 'Client Secret (deja en blanco para mantenerlo)',
+  'authgov.oidc.redirect_url': 'URL de redirección',
+  'authgov.oidc.group_claim': 'Claim de grupos',
+  'authgov.oidc.default_role': 'Rol predeterminado',
+  'authgov.oidc.admin_groups': 'Grupos de administradores (separados por comas)',
+  'authgov.oidc.operator_groups': 'Grupos de operadores (separados por comas)',
+  'authgov.oidc.enabled': 'Proveedor activado',
+  'authgov.users.email': 'Correo electrónico',
+  'authgov.users.enabled': 'Cuenta activada',
+  'authgov.approvals.decision_note': 'Nota de decisión de la revisión',
+  'authgov.notify.saved': 'Ajustes de autenticación y gobernanza guardados',
+  'authgov.notify.save_failed': 'Error al guardar los ajustes',
+  'authgov.notify.missing_fields': 'Faltan campos',
+  'authgov.notify.save_provider_failed': 'Error al guardar el proveedor OIDC',
+  'authgov.notify.provider_deleted': 'Proveedor OIDC eliminado',
+  'authgov.notify.delete_failed': 'Error al eliminar',
+  'authgov.notify.user_updated': 'Usuario actualizado',
+  'authgov.notify.email_password_required': 'El correo y la contraseña son obligatorios',
+  'authgov.notify.user_created': 'Usuario local creado',
+  'authgov.notify.save_user_failed': 'Error al guardar el usuario',
+  'authgov.notify.user_deleted': 'Usuario eliminado',
+  'authgov.notify.delete_user_failed': 'Error al eliminar el usuario',
   'docs.title': 'Manual de Usuario',
   'docs.subtitle':
-    'Instrucciones paso a paso para cada página y tarea en la consola RMM',
+    'Instrucciones paso a paso para cada página y tarea de la consola',
   'docs.global_chrome.title': 'Primeros Pasos y Controles Comunes',
   'docs.open_manual': 'Manual',
 };

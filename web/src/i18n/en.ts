@@ -135,7 +135,7 @@ export const en = {
   // Settings view
   'settings.title': 'Console & Server Settings',
   'settings.subtitle':
-    'IBM Carbon v11 appearance, language preference, authentication summary, PKI enrollment, and embedded agent binaries',
+    'Customize theme, language, branding, installers, and RustDesk relay',
   'settings.appearance.title': 'Console Appearance & Language',
   'settings.appearance.light': 'Gray 10 (Light)',
   'settings.appearance.dark': 'Gray 100 (Dark)',
@@ -155,7 +155,7 @@ export const en = {
   // Endpoints view
   'endpoints.title': 'Endpoints & Fleet',
   'endpoints.subtitle':
-    'Real-time mTLS agent inventory, multi-tenant organization filtering, and bulk remote operations',
+    'View online status, organize devices into groups, and run bulk actions',
   'endpoints.stat.total': 'Total Endpoints',
   'endpoints.stat.online': 'Online',
   'endpoints.stat.offline': 'Offline',
@@ -168,7 +168,7 @@ export const en = {
 
   // Jobs view
   'jobs.title': 'Jobs & Activity',
-  'jobs.subtitle': 'Inspect recent signed jobs, exit codes, and stream live stdout/stderr output',
+  'jobs.subtitle': 'Review recent tasks, exit codes, and full output logs',
   'jobs.search_placeholder': 'Filter by endpoint, summary, kind, or status…',
   'jobs.col.endpoint': 'Endpoint',
   'jobs.col.summary': 'Summary',
@@ -182,17 +182,17 @@ export const en = {
   // Organizations & Groups view
   'orgs.title': 'Organizations & Groups',
   'orgs.subtitle':
-    'Multi-tenant client organizations, computer groups, and scoped enrollment tokens',
+    'Manage customers, device groups, and agent enrollment tokens',
 
   // Remote Scripting view
   'scripts.title': 'Remote Scripting',
   'scripts.subtitle':
-    'Execute Ed25519-signed PowerShell, CMD, Bash, or Python scripts across targeted endpoints',
+    'Run PowerShell, CMD, Bash, or Python scripts on selected computers',
 
   // Live Troubleshooting view
   'live.title': 'Live Troubleshooting',
   'live.subtitle':
-    'Interactive VT100/ConPTY terminal (xterm.js), zero-interruption Backstage tools, and RustDesk JIT',
+    'Open a remote terminal, manage processes and services, browse files, or launch RustDesk',
   'live.target_endpoint': 'Target Endpoint',
   'live.no_endpoints': 'No endpoints enrolled',
   'live.rustdesk_jit': 'RustDesk JIT Session',
@@ -209,10 +209,10 @@ export const en = {
   // Remaining 10 views
   'apps.title': 'Software & Deployments',
   'apps.subtitle':
-    'SeaweedFS-backed software repository, built-in catalog instantiation, upstream auto-upgrades, and stateful rollout tracking',
+    'Upload installers, deploy apps from the catalog, and track updates',
   'studio.title': 'YAML Template Studio',
   'studio.subtitle':
-    'Author, inherit, validate, and instantiate declarative software installer blueprints',
+    'Create, validate, and reuse YAML recipes for software installs',
   'admx.templates_title': 'ADMX Templates',
   'admx.filter.all': 'All',
   'admx.filter.browser': 'Browser',
@@ -224,25 +224,25 @@ export const en = {
   'admx.tag.custom': 'Custom',
   'admx.title': 'ADMX Policy Templates',
   'admx.subtitle':
-    'Native Windows Group Policy ADMX/ADML compiler to direct registry enforcement without requiring Active Directory GPO',
+    'Apply browser and Windows policy settings without Active Directory',
   'registry.title': 'Registry Editor & Policies',
   'registry.subtitle':
-    'Declarative Windows Registry operations, .reg import/export, and signed fleet enforcement',
+    'Push Windows Registry changes and import or export .reg files',
   'baselines.title': 'Security Baselines',
   'baselines.subtitle':
-    'CIS/Microsoft-aligned Windows hardening profiles compiled cleanly into auditable ADMX registry operations',
+    'Harden Windows computers with ready-to-use security profiles',
   'updates.title': 'Windows Updates & Patching',
   'updates.subtitle':
-    'Native WUA COM scanning, compliance dashboards, selective KB installation, and reboot governance',
+    'Check missing Windows updates, install patches, and control reboots',
   'jitad.title': 'Active Directory & JIT Access',
   'jitad.subtitle':
-    'Ephemeral time-bound AD accounts for RDP/RPC administration with Tier-0 four-eyes approval and automatic teardown',
+    'Grant temporary, expiring Active Directory admin access',
   'secad.title': 'Endpoint Security, Local LAPS & AD Management',
   'secad.subtitle':
-    'Local account & LAPS vaulting, BitLocker encryption & AD key escrow, and Active Directory directory operations',
+    'Manage local accounts, LAPS passwords, BitLocker keys, and AD users',
   'monitor.title': 'Inventory & Monitoring',
   'monitor.subtitle':
-    'Hardware/software asset discovery, live resource telemetry, alerting rules, and automated remediation',
+    'Check hardware and software inventory, health alerts, and automatic fixes',
   'monitor.kpi.fleet': 'Fleet Scanned / Online',
   'monitor.kpi.defender': 'Defender Healthy',
   'monitor.kpi.low_disk': 'Low Disk Hosts',
@@ -323,10 +323,59 @@ export const en = {
   'monitor.notify.jobs_queued': '{count} job(s) queued',
   'authgov.title': 'OIDC, RBAC & Governance',
   'authgov.subtitle':
-    'OIDC/SSO identity providers, local break-glass accounts, two-person script approvals, and immutable audit trail',
+    'Configure SSO sign-in, user access, script approvals, and audit logs',
+  'authgov.col.provider': 'Provider',
+  'authgov.col.issuer_url': 'Issuer URL',
+  'authgov.col.default_role_claim': 'Default Role / Claim',
+  'authgov.col.email_name': 'Email / Name',
+  'authgov.col.role': 'Role',
+  'authgov.col.last_login': 'Last Login',
+  'authgov.col.requester': 'Requester',
+  'authgov.col.targets': 'Targets',
+  'authgov.col.review': 'Review',
+  'authgov.col.target': 'Target',
+  'authgov.col.details': 'Details',
+  'authgov.label.requester': 'Requester:',
+  'authgov.label.targets': 'Targets:',
+  'authgov.empty.providers': 'No OIDC providers configured.',
+  'authgov.empty.approvals': 'No approval requests match this filter.',
+  'authgov.aria.sections': 'Auth and governance sections',
+  'authgov.setting.enforce_auth': 'Enforce Authentication & RBAC (disable Open Mode)',
+  'authgov.setting.breakglass': 'Allow Local Break-Glass Password Login',
+  'authgov.setting.two_person': 'Require Two-Person Script Approval (4-Eyes)',
+  'authgov.providers.title': 'OIDC / SSO Identity Providers',
+  'authgov.users.title': 'Console Users (Local & OIDC)',
+  'authgov.approvals.title': 'Two-Person Script Approval Queue',
+  'authgov.filter.status': 'Status Filter',
+  'authgov.audit.title': 'Immutable Audit Trail',
+  'authgov.filter.audit': 'Search audit logs',
+  'authgov.filter.audit_ph': 'Search actor, action, target ID, or JSON details…',
+  'authgov.oidc.discovery': 'Discovery Result',
+  'authgov.oidc.client_secret': 'Client Secret (leave blank to keep)',
+  'authgov.oidc.redirect_url': 'Redirect URL',
+  'authgov.oidc.group_claim': 'Group Claim',
+  'authgov.oidc.default_role': 'Default Role',
+  'authgov.oidc.admin_groups': 'Admin Groups (comma-separated)',
+  'authgov.oidc.operator_groups': 'Operator Groups (comma-separated)',
+  'authgov.oidc.enabled': 'Provider Enabled',
+  'authgov.users.email': 'Email',
+  'authgov.users.enabled': 'Account Enabled',
+  'authgov.approvals.decision_note': 'Review Decision Note',
+  'authgov.notify.saved': 'Auth & governance settings saved',
+  'authgov.notify.save_failed': 'Save settings failed',
+  'authgov.notify.missing_fields': 'Missing fields',
+  'authgov.notify.save_provider_failed': 'Save OIDC provider failed',
+  'authgov.notify.provider_deleted': 'OIDC provider deleted',
+  'authgov.notify.delete_failed': 'Delete failed',
+  'authgov.notify.user_updated': 'User updated',
+  'authgov.notify.email_password_required': 'Email and password are required',
+  'authgov.notify.user_created': 'Local user created',
+  'authgov.notify.save_user_failed': 'Save user failed',
+  'authgov.notify.user_deleted': 'User deleted',
+  'authgov.notify.delete_user_failed': 'Delete user failed',
   'docs.title': 'User Manual',
   'docs.subtitle':
-    'Step-by-step instructions for every page and task in the RMM console',
+    'Step-by-step instructions for every page and task in the console',
   'docs.global_chrome.title': 'Getting Started & Common Controls',
   'docs.open_manual': 'Manual',
 } as const;
