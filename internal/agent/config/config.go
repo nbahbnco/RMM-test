@@ -7,7 +7,7 @@ import (
 	"runtime"
 )
 
-const AgentVersion = "0.4.1"
+const AgentVersion = "0.6.0"
 
 type State struct {
 	AgentID              string `json:"agent_id"`

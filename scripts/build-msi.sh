@@ -14,10 +14,10 @@ WIXL_IMAGE="${WIXL_IMAGE:-rmm-wixl-builder:alpine3.21}"
 
 mkdir -p "${ASSETS_DIR}" "${OUT_DIR}"
 
-# Extract AgentVersion from internal/agent/config/config.go (e.g. 0.4.1 -> 0.4.1.0)
+# Extract AgentVersion from internal/agent/config/config.go (e.g. 0.6.0 -> 0.6.0.0)
 AGENT_VER="$(sed -n 's/^const AgentVersion = "\([0-9.]*\)"/\1/p' "${ROOT_DIR}/internal/agent/config/config.go" | head -n 1)"
 if [[ -z "${AGENT_VER}" ]]; then
-  AGENT_VER="0.4.1"
+  AGENT_VER="0.6.0"
 fi
 MSI_VERSION="${AGENT_VER}.0"
 

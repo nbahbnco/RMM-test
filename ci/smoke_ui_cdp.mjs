@@ -638,6 +638,20 @@ async function main() {
     } else {
       record('ui.settings.wix_msi_link', 'pass', `msi_link=${settingsInfo.hasMsi} (optional)`);
     }
+    const verCheck = await cdp.eval(`(async () => {
+      const resp = await fetch('/api/v1/agent-releases/builtin', { credentials: 'same-origin' });
+      const data = await resp.json();
+      const sv = data.server_version || '';
+      const rels = Array.isArray(data.releases) ? data.releases : [];
+      const relMatch = rels.length > 0 && rels.every((r) => r.version === sv);
+      const msiMatch = !data.msi || data.msi.version === sv;
+      return { server_version: sv, msi_version: data.msi?.version || '', count: rels.length, relMatch, msiMatch };
+    })()`);
+    record(
+      'ui.settings.agent_version_match',
+      verCheck?.server_version === '0.6.0' && verCheck?.relMatch && verCheck?.msiMatch ? 'pass' : 'fail',
+      JSON.stringify(verCheck),
+    );
     if (args.expectRelay) {
       const rdOk = settingsInfo.rdKeyLen > 10 && settingsInfo.hasRdCfg && settingsInfo.hasRdUri;
       record('ui.settings.rustdesk_relay', rdOk ? 'pass' : 'fail', JSON.stringify(settingsInfo));

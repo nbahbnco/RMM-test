@@ -60,8 +60,8 @@ export function SettingsView() {
         </div>
       </div>
 
-      <div className="rmm-grid-2" style={{ marginBottom: '1rem' }}>
-        <Tile>
+      <div className="rmm-grid-2" style={{ marginBottom: '1rem', alignItems: 'stretch' }}>
+        <Tile style={{ height: '100%' }}>
           <Stack gap={4}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="rmm-section-title" style={{ margin: 0 }}>
@@ -134,174 +134,190 @@ export function SettingsView() {
           </Stack>
         </Tile>
 
-        <Tile>
-          <Stack gap={4}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                {t('settings.auth.title')}
-              </h2>
-              <Button kind="ghost" size="sm" onClick={() => setActiveView('auth')}>
-                {t('settings.auth.open_btn')}
-              </Button>
-            </div>
-
-            <div>
-              <Tag size="sm" type={authStatus?.enforce_auth ? 'green' : 'warm-gray'}>
-                {authStatus?.enforce_auth
-                  ? t('settings.auth.strict_rbac')
-                  : t('settings.auth.open_mode')}
-              </Tag>{' '}
-              <Tag size="sm" type="blue">
-                {t('settings.auth.providers_count', {
-                  count: authStatus?.enabled_providers?.length ?? 0,
-                })}
-              </Tag>
-            </div>
-
-            <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
-              {authStatus?.authenticated && authStatus.user
-                ? t('settings.auth.signed_in_as', {
-                    email: authStatus.user.email,
-                    role: authStatus.user.role,
-                  })
-                : t('settings.auth.not_signed_in')}
-            </div>
-          </Stack>
-        </Tile>
-      </div>
-
-      <div className="rmm-grid-2">
-        <Tile>
-          <Stack gap={4}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                {t('settings.pki.title')}
-              </h2>
-              <Button kind="ghost" size="sm" onClick={() => setActiveView('orgs')}>
-                {t('settings.pki.manage_tokens')}
-              </Button>
-            </div>
-
-            <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-              <div style={{ flex: 1 }}>
-                <TextInput
-                  id="settings-default-token"
-                  labelText={t('settings.pki.default_token')}
-                  readOnly
-                  value={activeToken?.token || t('settings.pki.no_token')}
-                  className="rmm-mono"
-                />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
+          <Tile>
+            <Stack gap={4}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h2 className="rmm-section-title" style={{ margin: 0 }}>
+                  {t('settings.auth.title')}
+                </h2>
+                <Button kind="ghost" size="sm" onClick={() => setActiveView('auth')}>
+                  {t('settings.auth.open_btn')}
+                </Button>
               </div>
-              <Button
-                kind="secondary"
-                size="md"
-                renderIcon={Copy}
-                disabled={!activeToken}
-                onClick={() => {
-                  if (activeToken) {
-                    void navigator.clipboard.writeText(activeToken.token);
-                    notify('success', t('app.token_copied'));
-                  }
-                }}
-              >
-                {t('common.copy')}
-              </Button>
-            </div>
 
-            <div className="rmm-row">
-              <Button
-                as="a"
-                href="/api/v1/ca.pem"
-                download="rmm-ca.pem"
-                kind="tertiary"
-                size="sm"
-                renderIcon={Download}
-              >
-                Download Root CA (ca.pem)
-              </Button>
-              <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                {orgs.length} organization(s) · {tokens.filter((t) => !t.revoked).length} active token(s)
-              </span>
-            </div>
-          </Stack>
-        </Tile>
+              <div>
+                <Tag size="sm" type={authStatus?.enforce_auth ? 'green' : 'warm-gray'}>
+                  {authStatus?.enforce_auth
+                    ? t('settings.auth.strict_rbac')
+                    : t('settings.auth.open_mode')}
+                </Tag>{' '}
+                <Tag size="sm" type="blue">
+                  {t('settings.auth.providers_count', {
+                    count: authStatus?.enabled_providers?.length ?? 0,
+                  })}
+                </Tag>
+              </div>
 
-        <TableContainer
-          title={`Built-in Server Agent Binaries${builtinAgentMeta?.server_version ? ` (v${builtinAgentMeta.server_version})` : ''}`}
-        >
-          <Table size="sm">
-            <TableHead>
-              <TableRow>
-                <TableHeader>{t('settings.col.platform')}</TableHeader>
-                <TableHeader>{t('settings.col.sha_size')}</TableHeader>
-                <TableHeader>{t('settings.action.download')}</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {releases.length === 0 && !builtinAgentMeta?.msi ? (
-                <TableRow>
-                  <TableCell colSpan={3}>{t('settings.empty.binaries')}</TableCell>
-                </TableRow>
-              ) : (
-                <>
-                  {builtinAgentMeta?.msi && (
-                    <TableRow key="windows-amd64-msi">
-                      <TableCell>
-                        <strong>windows/amd64 MSI</strong>{' '}
-                        <Tag size="sm" type="green">
-                          WiX v{builtinAgentMeta.msi.version}
-                        </Tag>
-                      </TableCell>
-                      <TableCell className="rmm-mono">
-                        {builtinAgentMeta.msi.sha256.slice(0, 14)}… · {formatBytes(builtinAgentMeta.msi.size_bytes)}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          as="a"
-                          href={builtinAgentMeta.msi.download_url || '/api/v1/agent-installer/windows/amd64'}
-                          download={builtinAgentMeta.msi.filename}
-                          kind="ghost"
-                          size="sm"
-                          renderIcon={Download}
-                        >
-                          Download MSI
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {releases.map((b) => (
-                    <TableRow key={`${b.os}-${b.arch}`}>
-                      <TableCell>
-                        <strong>
-                          {b.os}/{b.arch}
-                        </strong>{' '}
-                        <Tag size="sm" type="blue">
-                          v{b.version}
-                        </Tag>
-                      </TableCell>
-                      <TableCell className="rmm-mono">
-                        {b.sha256.slice(0, 14)}… · {formatBytes(b.size_bytes)}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          as="a"
-                          href={b.download_url || `/api/v1/agent-binary/${b.os}/${b.arch}`}
-                          download={b.filename}
-                          kind="ghost"
-                          size="sm"
-                          renderIcon={Download}
-                        >
-                          Download
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
+                {authStatus?.authenticated && authStatus.user
+                  ? t('settings.auth.signed_in_as', {
+                      email: authStatus.user.email,
+                      role: authStatus.user.role,
+                    })
+                  : t('settings.auth.not_signed_in')}
+              </div>
+            </Stack>
+          </Tile>
+
+          <Tile style={{ flex: 1 }}>
+            <Stack gap={4}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h2 className="rmm-section-title" style={{ margin: 0 }}>
+                  {t('settings.pki.title')}
+                </h2>
+                <Button kind="ghost" size="sm" onClick={() => setActiveView('orgs')}>
+                  {t('settings.pki.manage_tokens')}
+                </Button>
+              </div>
+
+              <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
+                <div style={{ flex: 1 }}>
+                  <TextInput
+                    id="settings-default-token"
+                    labelText={t('settings.pki.default_token')}
+                    readOnly
+                    value={activeToken?.token || t('settings.pki.no_token')}
+                    className="rmm-mono"
+                  />
+                </div>
+                <Button
+                  kind="secondary"
+                  size="md"
+                  renderIcon={Copy}
+                  disabled={!activeToken}
+                  onClick={() => {
+                    if (activeToken) {
+                      void navigator.clipboard.writeText(activeToken.token);
+                      notify('success', t('app.token_copied'));
+                    }
+                  }}
+                >
+                  {t('common.copy')}
+                </Button>
+              </div>
+
+              <div className="rmm-row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <Button
+                  as="a"
+                  href="/api/v1/ca.pem"
+                  download="rmm-ca.pem"
+                  kind="tertiary"
+                  size="sm"
+                  renderIcon={Download}
+                >
+                  Download Root CA (ca.pem)
+                </Button>
+                <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
+                  {orgs.length} organization(s) · {tokens.filter((t) => !t.revoked).length} active token(s)
+                </span>
+              </div>
+            </Stack>
+          </Tile>
+        </div>
       </div>
+
+      <TableContainer
+        title={`Built-in Server Agent Binaries${builtinAgentMeta?.server_version ? ` (v${builtinAgentMeta.server_version})` : ''}`}
+      >
+        <Table size="sm">
+          <TableHead>
+            <TableRow>
+              <TableHeader>{t('settings.col.platform')}</TableHeader>
+              <TableHeader>{t('common.version')}</TableHeader>
+              <TableHeader>{t('settings.col.sha_size')}</TableHeader>
+              <TableHeader>{t('common.source')}</TableHeader>
+              <TableHeader style={{ textAlign: 'right' }}>{t('settings.action.download')}</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {releases.length === 0 && !builtinAgentMeta?.msi ? (
+              <TableRow>
+                <TableCell colSpan={5}>{t('settings.empty.binaries')}</TableCell>
+              </TableRow>
+            ) : (
+              <>
+                {builtinAgentMeta?.msi && (
+                  <TableRow key="windows-amd64-msi">
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <strong>windows/amd64 MSI</strong>
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <Tag size="sm" type="green">
+                        WiX v{builtinAgentMeta.msi.version}
+                      </Tag>
+                    </TableCell>
+                    <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap' }}>
+                      {builtinAgentMeta.msi.sha256.slice(0, 14)}… · {formatBytes(builtinAgentMeta.msi.size_bytes)}
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <Tag size="sm" type="cool-gray">
+                        {builtinAgentMeta.msi.source}
+                      </Tag>
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                      <Button
+                        as="a"
+                        href={builtinAgentMeta.msi.download_url || '/api/v1/agent-installer/windows/amd64'}
+                        download={builtinAgentMeta.msi.filename}
+                        kind="ghost"
+                        size="sm"
+                        renderIcon={Download}
+                      >
+                        Download MSI
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )}
+                {releases.map((b) => (
+                  <TableRow key={`${b.os}-${b.arch}`}>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <strong>
+                        {b.os}/{b.arch}
+                      </strong>
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <Tag size="sm" type="blue">
+                        v{b.version}
+                      </Tag>
+                    </TableCell>
+                    <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap' }}>
+                      {b.sha256.slice(0, 14)}… · {formatBytes(b.size_bytes)}
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
+                      <Tag size="sm" type="cool-gray">
+                        {b.source}
+                      </Tag>
+                    </TableCell>
+                    <TableCell style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                      <Button
+                        as="a"
+                        href={b.download_url || `/api/v1/agent-binary/${b.os}/${b.arch}`}
+                        download={b.filename}
+                        kind="ghost"
+                        size="sm"
+                        renderIcon={Download}
+                      >
+                        Download
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
       <div style={{ marginTop: '1rem' }}>
         <BrandingSection />

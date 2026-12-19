@@ -46,18 +46,14 @@ RUN mkdir -p internal/server/agentbin/assets && \
       fi; \
     fi
 
-# 2. Reuse (or build) matching bundled agent binaries in internal/server/agentbin/assets
+# 2. Always compile matching built-in agent binaries from source so server & agent versions never drift
 RUN mkdir -p internal/server/agentbin/assets && \
-    if [ ! -s internal/server/agentbin/assets/rmm-agent-windows-amd64.exe ]; then \
-      GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-        -o internal/server/agentbin/assets/rmm-agent-windows-amd64.exe \
-        ./cmd/rmm-agent; \
-    fi && \
-    if [ ! -s internal/server/agentbin/assets/rmm-agent-linux-amd64 ]; then \
-      GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
-        -o internal/server/agentbin/assets/rmm-agent-linux-amd64 \
-        ./cmd/rmm-agent; \
-    fi
+    GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+      -o internal/server/agentbin/assets/rmm-agent-windows-amd64.exe \
+      ./cmd/rmm-agent && \
+    GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+      -o internal/server/agentbin/assets/rmm-agent-linux-amd64 \
+      ./cmd/rmm-agent
 
 # 3. Build rmm-server with the compiled web SPA, RustDesk MSI, and agent binaries embedded
 RUN go build -trimpath -ldflags="-s -w" \
