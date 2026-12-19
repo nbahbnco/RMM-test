@@ -14,13 +14,13 @@ import {
 } from '@carbon/react';
 import {
   Activity,
+  ApiKey,
   Application,
   Book,
   ChartColumn,
   Code,
   Document,
   Enterprise,
-  Key,
   Laptop,
   Light,
   Locked,
@@ -228,7 +228,7 @@ export function CarbonShell({
                 title={t('app.copy_token_title', { token: activeToken.token })}
                 aria-label={t('app.copy_token_title', { token: activeToken.token })}
               >
-                <Key size={16} />
+                <ApiKey size={16} />
               </button>
             )}
 
