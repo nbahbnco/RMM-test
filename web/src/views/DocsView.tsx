@@ -77,6 +77,68 @@ const EXAMPLE_CATEGORIES = [
   'WinGet & ZIP',
 ];
 
+type SectionTabKey = 'guide' | 'reference' | 'examples' | 'troubleshooting';
+
+function getExampleSlug(ex: ManualExample): string {
+  return ex.title
+    .split('—')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function getAvailableTabs(entry: ManualPageEntry | null): { key: SectionTabKey; label: string }[] {
+  if (!entry) return [];
+  const list: { key: SectionTabKey; label: string }[] = [
+    { key: 'guide', label: `Guide (${entry.procedures.length})` },
+  ];
+  if (entry.tables && entry.tables.length > 0) {
+    list.push({ key: 'reference', label: `Reference (${entry.tables.length})` });
+  }
+  if (entry.examples && entry.examples.length > 0) {
+    list.push({ key: 'examples', label: `Examples (${entry.examples.length})` });
+  }
+  if (entry.troubleshooting && entry.troubleshooting.length > 0) {
+    list.push({ key: 'troubleshooting', label: `Troubleshooting (${entry.troubleshooting.length})` });
+  }
+  return list;
+}
+
+function readInitialDocsState(): {
+  docId: SelectedDocId;
+  tabIdx: number;
+  category: string;
+  exampleIdx: number;
+} {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    const rawDoc = qs.get('doc') || 'overview';
+    const entry = MANUAL_ENTRIES.find((e) => e.id === rawDoc);
+    const docId: SelectedDocId = entry ? entry.id : 'overview';
+
+    const rawCat = qs.get('cat') || 'All';
+    const category = EXAMPLE_CATEGORIES.includes(rawCat) ? rawCat : 'All';
+
+    const tabs = getAvailableTabs(entry ?? null);
+    const rawTab = qs.get('tab') || 'guide';
+    const foundTab = tabs.findIndex((t) => t.key === rawTab);
+    const tabIdx = foundTab >= 0 ? foundTab : 0;
+
+    let exampleIdx = 0;
+    const rawEx = qs.get('ex');
+    if (entry && rawEx && entry.examples) {
+      const list = entry.examples.filter((ex) => category === 'All' || classifyExample(ex) === category);
+      const foundEx = list.findIndex((ex) => getExampleSlug(ex) === rawEx);
+      if (foundEx >= 0) exampleIdx = foundEx;
+    }
+
+    return { docId, tabIdx, category, exampleIdx };
+  } catch {
+    return { docId: 'overview', tabIdx: 0, category: 'All', exampleIdx: 0 };
+  }
+}
+
 function entryMatchesQuery(entry: ManualPageEntry, q: string): {
   matches: boolean;
   sections: string[];
@@ -110,12 +172,13 @@ export function DocsView() {
   const { setActiveView, docTarget, clearDocTarget, notify } = useConsole();
   const { t } = useI18n();
 
-  const [selectedId, setSelectedId] = useState<SelectedDocId>('overview');
+  const [initialState] = useState(readInitialDocsState);
+  const [selectedId, setSelectedId] = useState<SelectedDocId>(initialState.docId);
   const [fromPageLink, setFromPageLink] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [sectionTabIdx, setSectionTabIdx] = useState(0);
-  const [exampleCategory, setExampleCategory] = useState('All');
-  const [selectedExampleIdx, setSelectedExampleIdx] = useState(0);
+  const [sectionTabIdx, setSectionTabIdx] = useState(initialState.tabIdx);
+  const [exampleCategory, setExampleCategory] = useState(initialState.category);
+  const [selectedExampleIdx, setSelectedExampleIdx] = useState(initialState.exampleIdx);
 
   const readerTopRef = useRef<HTMLDivElement | null>(null);
 
@@ -186,24 +249,49 @@ export function DocsView() {
   };
 
   // Build ordered sub-tabs for the active manual page
-  const pageTabs = useMemo(() => {
-    if (!activeEntry) return [];
-    const list: { key: 'guide' | 'reference' | 'examples' | 'troubleshooting'; label: string }[] = [
-      { key: 'guide', label: `Guide (${activeEntry.procedures.length})` },
-    ];
-    if (activeEntry.tables && activeEntry.tables.length > 0) {
-      list.push({ key: 'reference', label: `Reference (${activeEntry.tables.length})` });
-    }
-    if (activeEntry.examples && activeEntry.examples.length > 0) {
-      list.push({ key: 'examples', label: `Examples (${activeEntry.examples.length})` });
-    }
-    if (activeEntry.troubleshooting && activeEntry.troubleshooting.length > 0) {
-      list.push({ key: 'troubleshooting', label: `Troubleshooting (${activeEntry.troubleshooting.length})` });
-    }
-    return list;
-  }, [activeEntry]);
+  const pageTabs = useMemo(() => getAvailableTabs(activeEntry), [activeEntry]);
 
   const clampedTabIdx = Math.min(sectionTabIdx, Math.max(0, pageTabs.length - 1));
+  const activeTabKey = pageTabs[clampedTabIdx]?.key ?? 'guide';
+
+  // Keep URL query parameters synchronized with the active manual page/tab/example
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', 'docs');
+      if (selectedId === 'overview') {
+        url.searchParams.delete('doc');
+        url.searchParams.delete('tab');
+        url.searchParams.delete('cat');
+        url.searchParams.delete('ex');
+      } else {
+        url.searchParams.set('doc', selectedId);
+        if (activeTabKey !== 'guide') {
+          url.searchParams.set('tab', activeTabKey);
+        } else {
+          url.searchParams.delete('tab');
+        }
+        if (activeTabKey === 'examples') {
+          if (exampleCategory !== 'All') {
+            url.searchParams.set('cat', exampleCategory);
+          } else {
+            url.searchParams.delete('cat');
+          }
+          if (currentExample) {
+            url.searchParams.set('ex', getExampleSlug(currentExample));
+          } else {
+            url.searchParams.delete('ex');
+          }
+        } else {
+          url.searchParams.delete('cat');
+          url.searchParams.delete('ex');
+        }
+      }
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore history errors
+    }
+  }, [selectedId, activeTabKey, exampleCategory, currentExample]);
 
   return (
     <div>

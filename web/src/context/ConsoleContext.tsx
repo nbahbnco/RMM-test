@@ -89,9 +89,63 @@ function resolveInitialMode(): CarbonMode {
   return 'light';
 }
 
+const VALID_VIEWS = new Set<ViewId>([
+  'endpoints',
+  'orgs',
+  'scripts',
+  'apps',
+  'studio',
+  'admx',
+  'registry',
+  'baselines',
+  'updates',
+  'jitad',
+  'secad',
+  'live',
+  'monitor',
+  'jobs',
+  'auth',
+  'settings',
+  'docs',
+]);
+
+function resolveInitialView(): ViewId {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    const v = qs.get('view') as ViewId | null;
+    if (v && VALID_VIEWS.has(v)) return v;
+  } catch {
+    // ignore URL parsing errors
+  }
+  return 'endpoints';
+}
+
+function writeViewURL(view: ViewId, doc?: string) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', view);
+    if (view === 'docs') {
+      if (doc) {
+        url.searchParams.set('doc', doc);
+        url.searchParams.delete('tab');
+        url.searchParams.delete('cat');
+        url.searchParams.delete('ex');
+      }
+    } else {
+      url.searchParams.delete('doc');
+      url.searchParams.delete('tab');
+      url.searchParams.delete('cat');
+      url.searchParams.delete('ex');
+    }
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // ignore history errors
+  }
+}
+
 export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<CarbonMode>(resolveInitialMode);
-  const [activeView, setActiveView] = useState<ViewId>('endpoints');
+  const [activeView, setActiveViewState] = useState<ViewId>(resolveInitialView);
   const [docTarget, setDocTarget] = useState<Exclude<ViewId, 'docs'> | null>(null);
   const [liveAgentId, setLiveAgentId] = useState<string>('');
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
@@ -148,6 +202,19 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.add(carbonTheme === 'g100' ? 'cds--g100' : 'cds--g10');
   }, [carbonTheme, mode]);
 
+  const setActiveView = useCallback((v: ViewId) => {
+    setActiveViewState(v);
+    writeViewURL(v);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveViewState(resolveInitialView());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   // Expose window.switchView so automation harnesses (e.g. .lab/run-lab.mjs) work seamlessly
   useEffect(() => {
     (window as unknown as { switchView?: (v: ViewId) => void }).switchView = (v: ViewId) => {
@@ -156,11 +223,12 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     return () => {
       delete (window as unknown as { switchView?: (v: ViewId) => void }).switchView;
     };
-  }, []);
+  }, [setActiveView]);
 
   const openDocsFor = useCallback((viewId: Exclude<ViewId, 'docs'>) => {
     setDocTarget(viewId);
-    setActiveView('docs');
+    setActiveViewState('docs');
+    writeViewURL('docs', viewId);
   }, []);
 
   const clearDocTarget = useCallback(() => {

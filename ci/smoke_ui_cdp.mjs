@@ -474,6 +474,31 @@ async function main() {
       manualOk ? 'pass' : 'fail',
       `monitor -> "${manualJump?.h1}" (section=${manualJump?.hasSec}, selected=${manualJump?.highlighted})`,
     );
+
+    // 6d. Interactive check: GET query params preserve exact view & manual location across reload
+    const deepUrl = `${baseUrl}/?view=docs&doc=studio&tab=examples&ex=innosetup`;
+    await cdp.send('Page.navigate', { url: deepUrl });
+    await sleep(600);
+    await cdp.send('Page.reload', { ignoreCache: false });
+    await sleep(700);
+    const reloadCheck = await cdp.eval(`(() => {
+      const search = window.location.search;
+      const h2 = document.querySelector('[data-manual-section="studio"] h2')?.textContent?.trim() || '';
+      const exTitle = document.querySelector('[data-manual-section="studio"] h3')?.textContent?.trim() || '';
+      return { search, h2, exTitle };
+    })()`);
+    const reloadOk =
+      reloadCheck?.search.includes('view=docs') &&
+      reloadCheck?.search.includes('doc=studio') &&
+      reloadCheck?.search.includes('tab=examples') &&
+      reloadCheck?.search.includes('ex=innosetup') &&
+      reloadCheck?.h2.includes('YAML Template Studio') &&
+      reloadCheck?.exTitle.toLowerCase().includes('innosetup');
+    record(
+      'ui.interactive.url_reload_persistence',
+      reloadOk ? 'pass' : 'fail',
+      `${reloadCheck?.search} | "${reloadCheck?.h2}" | "${reloadCheck?.exTitle}"`,
+    );
     if (args.expectMsi) {
       record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
     } else {
