@@ -1006,17 +1006,34 @@ func (s *Store) ListJobs(ctx context.Context, agentID string, limit int) ([]Job,
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT j.id::text, j.org_id::text, j.agent_id::text, COALESCE(j.deployment_id::text, ''), COALESCE(j.wu_deployment_id::text, ''), COALESCE(j.reg_deployment_id::text, ''), COALESCE(a.hostname, ''),
-		       j.kind, j.summary, j.status, j.payload, j.exit_code, j.reboot_required, j.already_installed,
-		       j.stdout, j.stderr, j.error_message, j.failure_log_s3_key, j.duration_ms,
-		       j.created_at, j.started_at, j.completed_at, j.expires_at
-		FROM jobs j
-		LEFT JOIN agents a ON a.id = j.agent_id
-		WHERE ($1 = '' OR j.agent_id::text = $1)
-		ORDER BY j.created_at DESC
-		LIMIT $2
-	`, agentID, limit)
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if strings.TrimSpace(agentID) == "" {
+		rows, err = s.pool.Query(ctx, `
+			SELECT j.id::text, j.org_id::text, j.agent_id::text, COALESCE(j.deployment_id::text, ''), COALESCE(j.wu_deployment_id::text, ''), COALESCE(j.reg_deployment_id::text, ''), COALESCE(a.hostname, ''),
+			       j.kind, j.summary, j.status, j.payload, j.exit_code, j.reboot_required, j.already_installed,
+			       j.stdout, j.stderr, j.error_message, j.failure_log_s3_key, j.duration_ms,
+			       j.created_at, j.started_at, j.completed_at, j.expires_at
+			FROM jobs j
+			LEFT JOIN agents a ON a.id = j.agent_id
+			ORDER BY j.created_at DESC
+			LIMIT $1
+		`, limit)
+	} else {
+		rows, err = s.pool.Query(ctx, `
+			SELECT j.id::text, j.org_id::text, j.agent_id::text, COALESCE(j.deployment_id::text, ''), COALESCE(j.wu_deployment_id::text, ''), COALESCE(j.reg_deployment_id::text, ''), COALESCE(a.hostname, ''),
+			       j.kind, j.summary, j.status, j.payload, j.exit_code, j.reboot_required, j.already_installed,
+			       j.stdout, j.stderr, j.error_message, j.failure_log_s3_key, j.duration_ms,
+			       j.created_at, j.started_at, j.completed_at, j.expires_at
+			FROM jobs j
+			LEFT JOIN agents a ON a.id = j.agent_id
+			WHERE j.agent_id = $1::uuid
+			ORDER BY j.created_at DESC
+			LIMIT $2
+		`, strings.TrimSpace(agentID), limit)
+	}
 	if err != nil {
 		return nil, err
 	}

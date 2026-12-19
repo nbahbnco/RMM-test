@@ -150,11 +150,14 @@ func (s *Store) EnsureDefaultComputerGroups(ctx context.Context) error {
 func (s *Store) ListOrganizations(ctx context.Context) ([]Organization, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT o.id::text, o.name, o.slug, o.description, o.contact_email,
-		       (SELECT COUNT(*) FROM agents a WHERE a.org_id = o.id) AS agent_count,
-		       (SELECT COUNT(*) FROM org_groups og WHERE og.org_id = o.id) AS org_group_count,
-		       (SELECT COUNT(*) FROM enrollment_tokens t WHERE t.org_id = o.id AND NOT t.revoked) AS token_count,
+		       COALESCE(ac.cnt, 0) AS agent_count,
+		       COALESCE(ogc.cnt, 0) AS org_group_count,
+		       COALESCE(tc.cnt, 0) AS token_count,
 		       o.created_at, o.updated_at
 		FROM organizations o
+		LEFT JOIN (SELECT org_id, COUNT(*)::int AS cnt FROM agents GROUP BY org_id) ac ON ac.org_id = o.id
+		LEFT JOIN (SELECT org_id, COUNT(*)::int AS cnt FROM org_groups GROUP BY org_id) ogc ON ogc.org_id = o.id
+		LEFT JOIN (SELECT org_id, COUNT(*)::int AS cnt FROM enrollment_tokens WHERE NOT revoked GROUP BY org_id) tc ON tc.org_id = o.id
 		ORDER BY o.created_at ASC, o.name ASC
 	`)
 	if err != nil {

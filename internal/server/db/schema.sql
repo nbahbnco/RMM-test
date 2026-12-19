@@ -1285,3 +1285,55 @@ CREATE TABLE IF NOT EXISTS ui_branding (
     favicon_mime    TEXT NOT NULL DEFAULT '',
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Hot-path performance indexes (RustDesk Peer ID lookup, per-agent job listing, queued reconnect poll,
+-- background deployment retry pollers, and open-alert inventory rollup).
+CREATE INDEX IF NOT EXISTS idx_agents_rustdesk_id
+    ON agents(rustdesk_id, last_seen_at DESC)
+    WHERE rustdesk_id <> '';
+
+CREATE INDEX IF NOT EXISTS idx_jobs_agent_created
+    ON jobs(agent_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_agent_queued_standalone
+    ON jobs(agent_id, created_at ASC)
+    WHERE status = 'queued'
+      AND deployment_id IS NULL
+      AND wu_deployment_id IS NULL
+      AND reg_deployment_id IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_agent_deployments_due
+    ON agent_deployments(agent_id, next_retry_at)
+    WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_agent_deployments_in_progress
+    ON agent_deployments(agent_id)
+    WHERE status = 'in_progress';
+
+CREATE INDEX IF NOT EXISTS idx_reg_deployments_due
+    ON registry_deployments(agent_id, next_retry_at)
+    WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_reg_deployments_in_progress
+    ON registry_deployments(agent_id)
+    WHERE status = 'in_progress';
+
+CREATE INDEX IF NOT EXISTS idx_wu_deployments_due
+    ON windows_update_deployments(agent_id, next_retry_at)
+    WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_wu_deployments_in_progress
+    ON windows_update_deployments(agent_id)
+    WHERE status = 'in_progress';
+
+CREATE INDEX IF NOT EXISTS idx_agent_update_deployments_due
+    ON agent_update_deployments(agent_id, next_retry_at)
+    WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_monitor_alerts_active_agent
+    ON monitor_alerts(agent_id)
+    WHERE status IN ('open', 'acknowledged');
+
+CREATE INDEX IF NOT EXISTS idx_enrollment_tokens_org_active
+    ON enrollment_tokens(org_id)
+    WHERE NOT revoked;
