@@ -5,7 +5,8 @@
 > - Backend: `internal/server/db/schema.sql` (`users.locale`), `internal/server/api/i18n.go` (`GET`/`POST /api/v1/ui/prefs`, resolution chain `?locale=` → `users.locale` → `rmm_locale` cookie → `Accept-Language` → `RMM_DEFAULT_LOCALE`, `RMM_ENABLED_LOCALES`).
 > - Frontend: strongly-typed `I18nProvider` + `useI18n()` in `web/src/i18n/{en,es,index}.tsx` with header `EN`/`ES` switcher, Settings language selector, shell/auth/drawer translations, and `useI18n()` wired across all 16/16 Carbon views.
 > - Verification: `ci/smoke_ui_cdp.mjs` (`ui.interactive.locale_switch`).
-> - Remaining incremental work: translating interior body copy/modals/toasts of views and introducing stable `error.*` codes on `writeErr`.
+> - First extraction slice done: 145 shared UI strings (table headers, button labels, `labelText` field labels) across 13 views wired through `t()`, backed by 25 new `common.*` keys (en+es key-synced; catalogs verified identical-key, zero English-looking `es` values).
+> - Remaining incremental work: translating interior body copy/modals/toasts of views, server-side `error.*` codes on `writeErr`, and the `xx-pseudo` locale gate (§5.3).
 
 ## 1. Why this matters
 

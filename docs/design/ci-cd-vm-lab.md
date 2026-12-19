@@ -4,6 +4,11 @@
 > and Windows VM testing run **exclusively on the developer's local KVM host**
 > (`qemu:///session` + Docker Compose). Nothing depends on cloud runners,
 > external SaaS CI, or inbound SSH into test VMs.
+>
+> **Complementary GitHub-side layer (§5):** tag-driven *release publishing* and
+> scheduled *dependency security scanning* run on GitHub Actions
+> (`.github/workflows/release.yml`, `.github/workflows/security.yml`). They
+> never touch the VM lab and the lab pipeline never depends on them.
 
 ---
 
@@ -87,3 +92,36 @@
 ## 4. Golden Base Image Maintenance (Manual, Outside CI)
 
 Automated local CI **never** commits changes to base `.qcow2` images. To apply monthly Windows Updates or update `qemu-ga` in a base image, follow the `vm-env-control` skill's explicit merge workflow (`suspend → copy .TRANSIENT → resume & shutdown → qemu-img commit → qemu-img check`), keeping `/home/ivan/vmware/*/` permanently read-only as the factory rollback source.
+
+---
+
+## 5. GitHub-Side Release & Security Pipelines (Complementary)
+
+Two GitHub Actions workflows complement the local lab without depending on it:
+
+### 5.1 Release pipeline (`.github/workflows/release.yml`)
+
+- **Triggers:** push of a `v*` tag (full publish), or `workflow_dispatch` with an
+  optional existing `tag` input (full publish) / without one (build-only dry run).
+- **Jobs:** `Test` (go vet + `go test -p 1 ./...` against a throwaway
+  `postgres:17` service; Valkey-dependent tests skip) → `Build Server & Image`
+  (`scripts/build-server.sh`: web console + Windows/Linux agents + `rmm-server`
+  with the **pinned, SHA-256-verified upstream RustDesk MSI** embedded; container
+  image pushed to `ghcr.io/<lowercased-repo>:<tag>` and `:latest`) → `Release`
+  (GitHub Release bound to the tag: server, agents, combined `checksums.txt`,
+  auto-generated notes).
+- **Notably absent:** the RustDesk sidecar-fork Windows build was removed from
+  CI (see `docs/shared/rustdesk.md` — the fork recipe stays a local opt-in).
+
+### 5.2 Security pipeline (`.github/workflows/security.yml`)
+
+- **Triggers:** weekly cron (Mondays 05:00 UTC), `workflow_dispatch`, and PRs
+  touching lockfiles/Dockerfile/compose files.
+- **Scans:** `govulncheck` (reachable Go vulns), OSV lockfile scan (Go + npm),
+  `npm audit` (prod-only, high+), Trivy IaC scan honoring `.trivyignore` waivers.
+
+### 5.3 Update bot
+
+`.github/dependabot.yml` opens weekly grouped update PRs (gomod, npm, GitHub
+Actions, Dockerfile, compose). `renovate.json` exists as an alternative — install
+the Renovate app **or** keep Dependabot, not both, to avoid duplicate PRs.

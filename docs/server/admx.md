@@ -2,8 +2,8 @@
 
 **Location:** `internal/server/admx/` — `admx.go` (XML parser), `compiler.go`
 (policy selections → registry ops + `.reg` rendering), `presets.go` (baseline presets),
-`builtin/` (embedded bundles: `windows-security-baseline`, `google-chrome`,
-`microsoft-edge`, `mozilla-firefox`, `brave-browser`)
+`builtin/` (embedded bundles: `windows-security-baseline`, `common-browser-baseline`,
+`google-chrome`, `microsoft-edge`, `mozilla-firefox`, `brave-browser`)
 
 ## Why this module exists
 
@@ -40,12 +40,14 @@ Group Policy XML:
   and `$(presentation.*)` widgets (`parsePresentationWidgets` maps dropdowns/textboxes
   onto their underlying elements), so the console renders Microsoft's own wording.
 - **Template grouping** (`resolveTemplateGroup`): built-ins are tagged `windows` /
-  `browser` for the GUI switcher; uploads land in `custom`.
+  `browser` for the GUI switcher; uploads land in `custom`. The console's ADMX
+  Templates list renders a tag chip per template (`Global` for the common browser
+  baseline, `Browser`, `Windows`, `Custom`) plus an All/Browser/Windows/Custom filter.
 - **`recommended_state`** per policy: explicit attribute when authored, else
   `inferRecommendedState` heuristics off the explain text — this powers the console's
   "Recommended Baseline" badges and "Apply Recommended in View".
 
-**Built-ins vs custom:** the five embedded bundles (`builtinFS`, `builtinVendors/Groups/
+**Built-ins vs custom:** the six embedded bundles (`builtinFS`, `builtinVendors/Groups/
 Order` maps for display ordering) are always parsed via `LoadAll` alongside custom rows
 fetched from `admx_templates`; custom sources are pure pass-through — the module stays
 DB-free (the API supplies sources, exactly like catalog/`CustomSource`).
@@ -57,6 +59,12 @@ DB-free (the API supplies sources, exactly like catalog/`CustomSource`).
 
 - **`compileSinglePolicy`** — for `enabled`/`disabled` choices: emit the policy's
   `enabledValue`/`disabledValue` (or full `enabledList`/`disabledList`) ops, plus
+  **universal fan-out**: `enabledList`/`disabledList` items carry their own
+  `key`/`valueName`, so one policy can write the same setting to several registry
+  roots (the `common-browser-baseline` template uses this to apply one homepage /
+  password-manager / DoH setting to Chrome, Edge, Brave and Firefox). List-item
+  string values support `{element:<id>}` interpolation from the technician's input;
+  items that interpolate to empty are skipped (e.g. an optional DoH provider URL).
   **`cleanupElementsOps`** — delete leftover values for elements *not* configured, so
   switching a policy can't leave stale half-state behind (the classic GPO headache).
   `enforced`/element-driven policies compile each configured element through
@@ -68,6 +76,10 @@ DB-free (the API supplies sources, exactly like catalog/`CustomSource`).
 - **`NormalizeAndValidateOperation`** — every raw operation (hive allowlist HKLM/HKCU/
   HKCR/HKU, path normalization, value-type coercion, `WOW6432` flag) is validated here,
   so malformed intent is rejected at the API edge, not on the endpoint.
+- **Precedence** — `orderedSelections` stably sorts `common-browser-baseline`
+  selections to the front of the compile, so vendor-specific browser templates
+  (compiled later) override the same registry targets: the global template is the
+  fallback, vendor templates win.
 - **Determinism** — same selections ⇒ byte-identical op list (sorted, de-duplicated,
   last-write-wins): what the preview shows is exactly what deploys.
 - **`RenderRegFile`** — the same op stream rendered as authentic

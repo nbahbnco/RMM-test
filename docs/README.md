@@ -199,9 +199,9 @@ stubs so the Windows-first product still cross-compiles from Linux.
 | Doc | Status | One-liner |
 |---|---|---|
 | [branding-carbon.md](design/branding-carbon.md) | accepted (Phase 1 active) | IBM Carbon Design System v11 branding spec (`g10` Light + `g100` Dark), UI Shell & component tokens, interface framework evaluation (`@carbon/react` + Vite + `@xterm/xterm` recommendation), and phased migration plan |
-| [ci-cd-vm-lab.md](design/ci-cd-vm-lab.md) | implemented (local-only) | Local-only CI/CD protocol around the `qemu:///session` ephemeral Windows VM lab (`vmexec`), isolated `rmmci` stack, app deployment tests, and RustDesk JIT verification |
+| [ci-cd-vm-lab.md](design/ci-cd-vm-lab.md) | implemented (local-only + GitHub-side layer) | Local-only CI/CD protocol around the `qemu:///session` ephemeral Windows VM lab (`vmexec`), isolated `rmmci` stack, app deployment tests, and RustDesk JIT verification; plus the complementary GitHub Actions release pipeline (tag-driven, GHCR image, upstream RustDesk MSI) and weekly security scanning |
 | [dependency-security-lifecycle.md](design/dependency-security-lifecycle.md) | implemented (local-first) | Dependency update cadence (`renovate.json`), image pinning, layered vulnerability scanning (`ci/security-scan.sh`), SBOM generation, and remediation SLAs |
-| [translations.md](design/translations.md) | proposal | Console i18n architecture: embedded JSON catalogs, pre-login locale chain, `t()`/`applyI18n` runtime, per-view migration phases (en+es first), enum-label canonicalization pattern, CI string-coverage tooling |
+| [translations.md](design/translations.md) | implemented (incremental) | Console i18n (`web/src/i18n` en+es catalogs, server-resolved locale chain, `useI18n()`/`t()` across all views); first extraction slice done (shared table/button/label strings); interior copy, `error.*` codes and pseudo-locale gate remain |
 
 ## Cross-cutting mental models
 

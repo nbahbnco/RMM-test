@@ -40,6 +40,13 @@
   - `containers`: Dockerfile & Compose base image tag/digest updates.
 - **Quarterly planned upgrades:** Go minor releases, React major versions, PostgreSQL/Valkey major versions, Microsoft SCT ADMX baselines, and VM lab `virtio-win` / Windows base updates.
 
+> **GitHub-side counterpart:** `.github/dependabot.yml` mirrors the same grouping
+> with Dependabot (weekly, grouped: gomod/npm/actions/docker/compose) — use the
+> Renovate app **or** Dependabot, not both. Scheduled scanning runs in
+> `.github/workflows/security.yml` (weekly + on lockfile/Dockerfile PRs):
+> govulncheck, OSV lockfile scan, `npm audit`, and Trivy IaC with the same
+> `.trivyignore` waiver policy as the local script.
+
 ---
 
 ## 4. Layered Scanning Pipeline (`ci/security-scan.sh` / `make audit`)
