@@ -378,14 +378,25 @@ async function main() {
       if (newBtn) newBtn.click();
       return { hasEditor: Boolean(editor), keys };
     })()`);
-    await sleep(250);
+    await sleep(200);
+    // If the starter-kind picker opened, confirm with the default installer starter.
+    await cdp.eval(`(() => {
+      if (document.querySelector('#studio-starter')) {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Create Template'));
+        if (btn) btn.click();
+      }
+    })()`);
+    await cdp.waitFor(
+      `Boolean(document.querySelector('#studio-yaml-editor') && !document.querySelector('#studio-yaml-editor').readOnly)`,
+      3000,
+    );
     const diagCheck = await cdp.eval(`(() => {
       const ta = document.querySelector('#studio-yaml-editor');
       if (!ta) return { ok: false, reason: 'no textarea' };
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
       setter.call(ta, 'slug: BAD SLUG\\nname: "unclosed\\nextends: msi');
       ta.dispatchEvent(new Event('input', { bubbles: true }));
-      return { ok: true };
+      return { ok: true, readOnly: ta.readOnly };
     })()`);
     await sleep(200);
     const diagCount = await cdp.eval(`document.querySelectorAll('[data-testid="yaml-diagnostics"] .rmm-yaml-diag-row').length`);
