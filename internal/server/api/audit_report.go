@@ -26,7 +26,7 @@ const (
 type iso27001Meta struct {
 	ControlID    string
 	ControlTitle string
-	Severity     string // critical | high | medium | low | info
+	Impact       string // high | medium | low | info
 }
 
 func classifyISO27001(action, lang string) iso27001Meta {
@@ -41,80 +41,80 @@ func classifyISO27001(action, lang string) iso27001Meta {
 
 	ctrl := "A.8.15"
 	title := pick("Logging", "Registro de eventos")
-	sev := "info"
+	impact := "info"
 
 	switch {
 	case strings.Contains(a, "login_failed") || strings.Contains(a, "auth.oidc.failed"):
 		ctrl = "A.5.15 / A.8.5"
 		title = pick("Access control & secure authentication", "Control de acceso y autenticación segura")
-		sev = "high"
+		impact = "high"
 	case strings.HasPrefix(a, "auth.user."):
 		ctrl = "A.5.16 / A.5.18"
 		title = pick("Identity management & access rights", "Gestión de identidades y derechos de acceso")
 		if strings.Contains(a, "delete") {
-			sev = "high"
+			impact = "high"
 		} else {
-			sev = "medium"
+			impact = "medium"
 		}
 	case strings.HasPrefix(a, "auth.oidc_provider.") || strings.HasPrefix(a, "auth.settings."):
 		ctrl = "A.5.15 / A.8.9"
 		title = pick("Access control & configuration management", "Control de acceso y gestión de configuración")
-		sev = "high"
+		impact = "high"
 	case strings.HasPrefix(a, "auth."):
 		ctrl = "A.5.15 / A.8.5"
 		title = pick("Access control & secure authentication", "Control de acceso y autenticación segura")
-		sev = "info"
+		impact = "info"
 	case strings.HasPrefix(a, "script_approval."):
 		ctrl = "A.5.3 / A.8.2"
 		title = pick("Segregation of duties & privileged access", "Segregación de funciones y acceso privilegiado")
 		if strings.Contains(a, "approved") || strings.Contains(a, "rejected") {
-			sev = "medium"
+			impact = "medium"
 		}
 	case strings.HasPrefix(a, "jit_ad.") || strings.HasPrefix(a, "local_laps.") || strings.HasPrefix(a, "local_user.") || strings.HasPrefix(a, "ad."):
 		ctrl = "A.8.2 / A.5.18"
 		title = pick("Privileged access rights & identity review", "Derechos de acceso privilegiado y revisión")
 		if strings.Contains(a, "reveal") || strings.Contains(a, "delete") || strings.Contains(a, "revoke") || strings.Contains(a, "burn") {
-			sev = "high"
+			impact = "high"
 		} else {
-			sev = "medium"
+			impact = "medium"
 		}
 	case strings.HasPrefix(a, "audit."):
 		ctrl = "A.8.15 / A.8.16"
 		title = pick("Logging & monitoring activities", "Registro y actividades de monitorización")
-		sev = "low"
+		impact = "low"
 	case strings.HasPrefix(a, "software.") || strings.HasPrefix(a, "package.") || strings.HasPrefix(a, "template.") || strings.HasPrefix(a, "deployment."):
 		ctrl = "A.8.19 / A.8.32"
 		title = pick("Software installation & change management", "Instalación de software y gestión de cambios")
-		sev = "low"
+		impact = "low"
 	case strings.HasPrefix(a, "baseline.") || strings.HasPrefix(a, "registry.") || strings.HasPrefix(a, "admx.") || strings.HasPrefix(a, "update.") || strings.HasPrefix(a, "windows_update."):
 		ctrl = "A.8.8 / A.8.9"
 		title = pick("Vulnerability & configuration management", "Gestión de vulnerabilidades y configuración")
-		sev = "medium"
+		impact = "medium"
 	case strings.HasPrefix(a, "script.") || strings.HasPrefix(a, "job."):
 		ctrl = "A.8.9 / A.8.15"
 		title = pick("Configuration management & logging", "Gestión de configuración y registro")
-		sev = "low"
+		impact = "low"
 	case strings.HasPrefix(a, "token.") || strings.HasPrefix(a, "org.") || strings.HasPrefix(a, "group."):
 		ctrl = "A.5.15 / A.5.16"
 		title = pick("Access control & tenancy management", "Control de acceso y gestión de organizaciones")
 		if strings.Contains(a, "revoke") || strings.Contains(a, "delete") {
-			sev = "medium"
+			impact = "medium"
 		} else {
-			sev = "low"
+			impact = "low"
 		}
 	case strings.HasPrefix(a, "branding.") || strings.HasPrefix(a, "ui."):
 		ctrl = "A.8.9"
 		title = pick("Configuration management", "Gestión de configuración")
-		sev = "info"
+		impact = "info"
 	}
 
 	if strings.Contains(a, "delete") || strings.Contains(a, "revoke") || strings.Contains(a, "reveal") {
-		if sev == "info" || sev == "low" {
-			sev = "medium"
+		if impact == "info" || impact == "low" {
+			impact = "medium"
 		}
 	}
 
-	return iso27001Meta{ControlID: ctrl, ControlTitle: title, Severity: sev}
+	return iso27001Meta{ControlID: ctrl, ControlTitle: title, Impact: impact}
 }
 
 func parseAuditTimeParam(raw string, endOfDay bool) (*time.Time, error) {
@@ -163,16 +163,115 @@ func parseAuditFilterFromReq(r *http.Request) (db.AuditLogFilter, error) {
 	}, nil
 }
 
-func normalizeDetailsString(raw json.RawMessage) string {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return "{}"
+func (s *Server) parseAuditFilterWithUser(r *http.Request) (db.AuditLogFilter, *db.User, error) {
+	filter, err := parseAuditFilterFromReq(r)
+	if err != nil {
+		return db.AuditLogFilter{}, nil, err
 	}
-	var compact bytes.Buffer
-	if err := json.Compact(&compact, trimmed); err == nil {
-		return compact.String()
+	userID := strings.TrimSpace(r.URL.Query().Get("user_id"))
+	if userID == "" {
+		return filter, nil, nil
 	}
-	return string(trimmed)
+	u, err := s.store.GetUser(r.Context(), userID)
+	if err != nil || u == nil {
+		return db.AuditLogFilter{}, nil, fmt.Errorf("selected user %q not found", userID)
+	}
+	filter.SubjectUserID = u.ID
+	filter.SubjectEmail = u.Email
+	return filter, u, nil
+}
+
+// superfluousAuditKeys are redundant with dedicated columns/headers or always noisy in exported evidence.
+var superfluousAuditKeys = map[string]struct{}{
+	"org_id":   {},
+	"standard": {},
+}
+
+// falseDefaultAuditKeys are omitted when false to keep exported JSON concise.
+var falseDefaultAuditKeys = map[string]struct{}{
+	"truncated":         {},
+	"is_file":           {},
+	"already_installed": {},
+	"reboot_required":   {},
+	"scrub_triggered":   {},
+}
+
+func pruneAuditValue(v any, targetType, targetID string, isRoot bool) (any, bool) {
+	switch x := v.(type) {
+	case nil:
+		return nil, false
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return nil, false
+		}
+		return x, true
+	case []any:
+		out := make([]any, 0, len(x))
+		for _, item := range x {
+			if cleaned, ok := pruneAuditValue(item, "", "", false); ok {
+				out = append(out, cleaned)
+			}
+		}
+		if len(out) == 0 {
+			return nil, false
+		}
+		return out, true
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			if isRoot {
+				if _, drop := superfluousAuditKeys[k]; drop {
+					continue
+				}
+				if k == "agent_id" && strings.EqualFold(targetType, "agent") {
+					if sv, ok := val.(string); ok && sv == targetID {
+						continue
+					}
+				}
+				if k == "id" {
+					if sv, ok := val.(string); ok && sv == targetID {
+						continue
+					}
+				}
+				if bv, ok := val.(bool); ok && !bv {
+					if _, drop := falseDefaultAuditKeys[k]; drop {
+						continue
+					}
+				}
+			}
+			if cleaned, ok := pruneAuditValue(val, "", "", false); ok {
+				out[k] = cleaned
+			}
+		}
+		if len(out) == 0 {
+			return nil, false
+		}
+		return out, true
+	default:
+		return v, true
+	}
+}
+
+// cleanAuditDetailsJSON removes empty (null, "", [], {}) and superfluous/redundant fields deterministically.
+func cleanAuditDetailsJSON(e db.AuditLogEntry) string {
+	trimmed := bytes.TrimSpace(e.Details)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("{}")) {
+		return ""
+	}
+	var parsed any
+	if err := json.Unmarshal(trimmed, &parsed); err != nil {
+		return string(trimmed)
+	}
+	cleaned, ok := pruneAuditValue(parsed, e.TargetType, e.TargetID, true)
+	if !ok {
+		return ""
+	}
+	// encoding/json marshals map keys in deterministic alphabetical order.
+	b, err := json.Marshal(cleaned)
+	if err != nil {
+		return string(trimmed)
+	}
+	return string(b)
 }
 
 func hashAuditEntry(e db.AuditLogEntry) string {
@@ -185,7 +284,7 @@ func hashAuditEntry(e db.AuditLogEntry) string {
 		e.Action,
 		e.TargetType,
 		e.TargetID,
-		normalizeDetailsString(e.Details),
+		cleanAuditDetailsJSON(e),
 	)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -218,6 +317,7 @@ type auditReportContext struct {
 	GeneratedAt   time.Time
 	GeneratedBy   string
 	OrgScopeLabel string
+	AuditedUser   *db.User
 	Filter        db.AuditLogFilter
 	Entries       []db.AuditLogEntry
 	TotalMatching int
@@ -238,7 +338,7 @@ func renderAuditCSV(rc auditReportContext) ([]byte, error) {
 		"standard",
 		"iso_control",
 		"iso_control_title",
-		"severity",
+		"impact",
 		"event_id",
 		"timestamp_utc",
 		"org_id",
@@ -263,7 +363,7 @@ func renderAuditCSV(rc auditReportContext) ([]byte, error) {
 			rc.Standard,
 			meta.ControlID,
 			sanitizeCSVCell(meta.ControlTitle),
-			meta.Severity,
+			meta.Impact,
 			e.ID,
 			e.CreatedAt.UTC().Format(time.RFC3339),
 			e.OrgID,
@@ -272,7 +372,7 @@ func renderAuditCSV(rc auditReportContext) ([]byte, error) {
 			sanitizeCSVCell(e.Action),
 			sanitizeCSVCell(e.TargetType),
 			sanitizeCSVCell(e.TargetID),
-			sanitizeCSVCell(normalizeDetailsString(e.Details)),
+			sanitizeCSVCell(cleanAuditDetailsJSON(e)),
 			evHash,
 			rc.PayloadSHA256,
 		}
@@ -288,7 +388,7 @@ func renderAuditCSV(rc auditReportContext) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// GET /api/v1/audit-logs/export?format=csv|pdf&from=&to=&org_id=&actor=&action=&target_type=&q=&lang=en|es&include_users=true
+// GET /api/v1/audit-logs/export?format=csv|pdf&user_id=&from=&to=&org_id=&actor=&action=&target_type=&q=&lang=en|es&include_users=true
 func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	// ISO 27001 A.8.15 (Protection of log information): restrict full report export to admins when auth session is present.
 	if sess := sessionFromCtx(r.Context()); sess != nil && sess.Role != "admin" {
@@ -316,7 +416,7 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 		includeUsers = !strings.EqualFold(rawInc, "false") && rawInc != "0"
 	}
 
-	filter, err := parseAuditFilterFromReq(r)
+	filter, auditedUser, err := s.parseAuditFilterWithUser(r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -350,7 +450,10 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 
 	var users []db.User
 	if format == "pdf" && includeUsers {
-		if us, uErr := s.store.ListUsers(ctx); uErr == nil {
+		if auditedUser != nil {
+			// Data minimization: when auditing a single user, scope A.5.18 table to that account.
+			users = []db.User{*auditedUser}
+		} else if us, uErr := s.store.ListUsers(ctx); uErr == nil {
 			users = us
 		}
 	}
@@ -367,6 +470,7 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 		GeneratedAt:   now,
 		GeneratedBy:   actor,
 		OrgScopeLabel: orgLabel,
+		AuditedUser:   auditedUser,
 		Filter:        filter,
 		Entries:       entries,
 		TotalMatching: totalMatching,
@@ -391,28 +495,47 @@ func (s *Server) handleExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Record the export itself for ISO 27001 A.8.15 accountability (written after snapshotting so hash stays exact).
+	// Record the export itself for ISO 27001 A.8.15 accountability; omit empty/superfluous keys.
 	auditOrgID := s.defaultOrg
 	if filter.OrgID != "" {
 		auditOrgID = filter.OrgID
 	}
-	s.store.WriteAudit(ctx, auditOrgID, actor, "audit.report.export", "audit_report", reportID, map[string]any{
-		"standard":       iso27001Standard,
+	exportMeta := map[string]any{
 		"format":         format,
 		"lang":           lang,
 		"record_count":   len(entries),
 		"total_matching": totalMatching,
-		"truncated":      rc.Truncated,
-		"include_users":  includeUsers && format == "pdf",
 		"payload_sha256": payloadHash,
-		"org_id":         filter.OrgID,
-		"actor_filter":   filter.Actor,
-		"action_filter":  filter.Action,
-		"target_type":    filter.TargetType,
-		"query":          filter.Query,
-		"from":           formatOptTime(filter.From),
-		"to":             formatOptTime(filter.To),
-	})
+	}
+	if rc.Truncated {
+		exportMeta["truncated"] = true
+	}
+	if includeUsers && format == "pdf" {
+		exportMeta["include_users"] = true
+	}
+	if auditedUser != nil {
+		exportMeta["audited_user_id"] = auditedUser.ID
+		exportMeta["audited_user_email"] = auditedUser.Email
+	}
+	if filter.Actor != "" {
+		exportMeta["actor_filter"] = filter.Actor
+	}
+	if filter.Action != "" {
+		exportMeta["action_filter"] = filter.Action
+	}
+	if filter.TargetType != "" {
+		exportMeta["target_type"] = filter.TargetType
+	}
+	if filter.Query != "" {
+		exportMeta["query"] = filter.Query
+	}
+	if fromStr := formatOptTime(filter.From); fromStr != "" {
+		exportMeta["from"] = fromStr
+	}
+	if toStr := formatOptTime(filter.To); toStr != "" {
+		exportMeta["to"] = toStr
+	}
+	s.store.WriteAudit(ctx, auditOrgID, actor, "audit.report.export", "audit_report", reportID, exportMeta)
 
 	fileName := fmt.Sprintf("rmm-iso27001-audit-%s.%s", now.Format("20060102-150405Z"), ext)
 	w.Header().Set("Content-Type", contentType)
@@ -490,7 +613,6 @@ func pdfEscape(s string) string {
 		case r >= 0x20 && r <= 0x7E:
 			b = byte(r)
 		case r >= 0xA0 && r <= 0xFF:
-			// Latin-1 supplement matches WinAnsiEncoding directly (á, é, í, ó, ú, ñ, ü, ¿, ¡, etc.)
 			b = byte(r)
 		case r == '\u2013' || r == '\u2014':
 			b = '-'
@@ -499,9 +621,9 @@ func pdfEscape(s string) string {
 		case r == '\u201C' || r == '\u201D':
 			b = '"'
 		case r == '\u2022':
-			b = 0x95 // bullet in WinAnsi
+			b = 0x95
 		case r == '\u2026':
-			b = 0x85 // ellipsis in WinAnsi
+			b = 0x85
 		case r == '\u2192':
 			b = '>'
 		default:
@@ -575,7 +697,6 @@ func wrapTextChars(s string, maxChars, maxLines int) []string {
 			break
 		}
 		cut := maxChars
-		// Try breaking cleanly on whitespace or punctuation near the limit.
 		for j := maxChars; j > maxChars/2; j-- {
 			if runes[j] == ' ' || runes[j] == ',' || runes[j] == ';' || runes[j] == '/' || runes[j] == '_' {
 				cut = j + 1
@@ -592,7 +713,6 @@ func wrapTextChars(s string, maxChars, maxLines int) []string {
 }
 
 func (d *pdfDoc) build() []byte {
-	// Stamp running footer with Page X of Y on every page.
 	total := len(d.pages)
 	es := strings.EqualFold(d.rc.Lang, "es")
 	for i, p := range d.pages {
@@ -617,13 +737,10 @@ func (d *pdfDoc) build() []byte {
 		p.Write(footer.Bytes())
 	}
 
-	// Assemble PDF 1.4 object table
-	// 1: Catalog, 2: Pages, 3: F1 Helvetica, 4: F2 Helvetica-Bold, 5: F3 Courier
-	// Then per page: Page obj + Content stream obj
 	var out bytes.Buffer
 	out.WriteString("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
 	offsets := make([]int, 0, 5+2*total+1)
-	offsets = append(offsets, 0) // index 0 unused
+	offsets = append(offsets, 0)
 
 	writeObj := func(num int, body string) {
 		offsets = append(offsets, out.Len())
@@ -677,7 +794,6 @@ func renderAuditPDF(rc auditReportContext) []byte {
 	d := newPDFDoc(rc)
 	contentW := pdfPageW - pdfMargL - pdfMargR
 	drawPageBanner := func() {
-		// Subtle IBM Carbon dark bar at top of every page
 		d.rectFill(0, pdfPageH-30, pdfPageW, 30, 0.086, 0.086, 0.086)
 		d.text("F2", 9.0, pdfMargL, pdfPageH-19, 1, 1, 1,
 			lbl("RMM Console  |  ISO/IEC 27001:2022 Audit Report", "Consola RMM  |  Informe de Auditoría ISO/IEC 27001:2022"))
@@ -698,6 +814,9 @@ func renderAuditPDF(rc auditReportContext) []byte {
 
 	// Document Control Grid
 	boxH := 70.0
+	if rc.AuditedUser != nil {
+		boxH = 83.0
+	}
 	d.rectFill(pdfMargL, d.y-boxH, contentW, boxH, 0.957, 0.961, 0.969)
 	d.rectStroke(pdfMargL, d.y-boxH, contentW, boxH, 0.816, 0.835, 0.867, 0.6)
 	dateRange := lbl("All available records", "Todos los registros disponibles")
@@ -752,19 +871,27 @@ func renderAuditPDF(rc auditReportContext) []byte {
 	rowY -= 13
 	metaRow(col1X, rowY, lbl("Classification", "Clasificación"), lbl("Confidential - Internal/External Audit", "Confidencial - Auditoría Interna/Externa"))
 	metaRow(col2X, rowY, lbl("Records (Exported/Total)", "Registros (Exp./Total)"), recCount)
+	if rc.AuditedUser != nil {
+		rowY -= 13
+		userLabel := fmt.Sprintf("%s (%s)", rc.AuditedUser.Email, rc.AuditedUser.Role)
+		if rc.AuditedUser.DisplayName != "" && !strings.EqualFold(rc.AuditedUser.DisplayName, rc.AuditedUser.Email) {
+			userLabel = fmt.Sprintf("%s <%s> (%s)", rc.AuditedUser.DisplayName, rc.AuditedUser.Email, rc.AuditedUser.Role)
+		}
+		metaRow(col1X, rowY, lbl("Audited User", "Usuario auditado"), userLabel)
+	}
 	rowY -= 13
 	metaRow(col1X, rowY, lbl("Applied Filters", "Filtros aplicados"), strings.Join(wrapTextChars(filtersStr, 125, 1), ""))
 	d.y -= boxH + 14
 
 	// Aggregate metrics & control breakdown
 	uniqueActors := map[string]struct{}{}
-	sevCounts := map[string]int{"high": 0, "medium": 0, "low": 0, "info": 0}
+	impactCounts := map[string]int{"high": 0, "medium": 0, "low": 0, "info": 0}
 	ctrlCounts := map[string]int{}
 	ctrlTitles := map[string]string{}
 	for _, e := range rc.Entries {
 		uniqueActors[e.Actor] = struct{}{}
 		m := classifyISO27001(e.Action, rc.Lang)
-		sevCounts[m.Severity]++
+		impactCounts[m.Impact]++
 		ctrlCounts[m.ControlID]++
 		ctrlTitles[m.ControlID] = m.ControlTitle
 	}
@@ -777,15 +904,15 @@ func renderAuditPDF(rc auditReportContext) []byte {
 	cardW := (contentW - cardGap*4) / 5.0
 	cardH := 38.0
 	kpis := []struct {
-		label string
-		val   string
+		label   string
+		val     string
 		r, g, b float64
 	}{
 		{lbl("Total Events", "Eventos totales"), strconv.Itoa(len(rc.Entries)), 0.059, 0.384, 0.996},
 		{lbl("Unique Actors", "Actores únicos"), strconv.Itoa(len(uniqueActors)), 0.098, 0.502, 0.220},
-		{lbl("High Severity", "Severidad alta"), strconv.Itoa(sevCounts["high"]), 0.855, 0.118, 0.157},
-		{lbl("Medium Severity", "Severidad media"), strconv.Itoa(sevCounts["medium"]), 0.945, 0.761, 0.129},
-		{lbl("Low / Info", "Baja / Info"), strconv.Itoa(sevCounts["low"] + sevCounts["info"]), 0.32, 0.35, 0.39},
+		{lbl("High Impact", "Impacto alto"), strconv.Itoa(impactCounts["high"]), 0.855, 0.118, 0.157},
+		{lbl("Medium Impact", "Impacto medio"), strconv.Itoa(impactCounts["medium"]), 0.945, 0.761, 0.129},
+		{lbl("Low / Info", "Bajo / Info"), strconv.Itoa(impactCounts["low"] + impactCounts["info"]), 0.32, 0.35, 0.39},
 	}
 	for i, k := range kpis {
 		cx := pdfMargL + float64(i)*(cardW+cardGap)
@@ -847,10 +974,10 @@ func renderAuditPDF(rc auditReportContext) []byte {
 
 	// Section 2: User Access Rights Inventory (ISO 27001 A.5.18)
 	if rc.IncludeUsers && len(rc.Users) > 0 {
-		d.ensureSpace(54)
+		d.ensureSpace(58)
 		d.text("F2", 10.5, pdfMargL, d.y, 0.059, 0.384, 0.996,
 			lbl("2. User Access Rights Inventory (ISO/IEC 27001:2022 A.5.18)", "2. Inventario de Derechos de Acceso de Usuarios (ISO/IEC 27001:2022 A.5.18)"))
-		d.y -= 8
+		d.y -= 11
 		enabledUsers, disabledUsers, adminUsers := 0, 0, 0
 		for _, u := range rc.Users {
 			if u.Enabled {
@@ -930,7 +1057,7 @@ func renderAuditPDF(rc auditReportContext) []byte {
 		d.rectFill(pdfMargL, d.y-15, contentW, 15, 0.086, 0.086, 0.086)
 		d.text("F2", 6.6, pdfMargL+4, d.y-10.5, 1, 1, 1, lbl("Timestamp (UTC)", "Fecha / Hora (UTC)"))
 		d.text("F2", 6.6, pdfMargL+90, d.y-10.5, 1, 1, 1, lbl("ISO Ctrl", "Ctrl ISO"))
-		d.text("F2", 6.6, pdfMargL+156, d.y-10.5, 1, 1, 1, lbl("Sev.", "Sev."))
+		d.text("F2", 6.6, pdfMargL+156, d.y-10.5, 1, 1, 1, lbl("Imp.", "Imp."))
 		d.text("F2", 6.6, pdfMargL+188, d.y-10.5, 1, 1, 1, lbl("Actor", "Actor"))
 		d.text("F2", 6.6, pdfMargL+298, d.y-10.5, 1, 1, 1, lbl("Action", "Acción"))
 		d.text("F2", 6.6, pdfMargL+420, d.y-10.5, 1, 1, 1, lbl("Target", "Recurso"))
@@ -958,7 +1085,11 @@ func renderAuditPDF(rc auditReportContext) []byte {
 				targetStr += ":" + tid
 			}
 			targetLines := wrapTextChars(targetStr, 25, 2)
-			detailLines := wrapTextChars(normalizeDetailsString(e.Details), 64, 3)
+			detailStr := cleanAuditDetailsJSON(e)
+			if detailStr == "" {
+				detailStr = "-"
+			}
+			detailLines := wrapTextChars(detailStr, 64, 3)
 
 			maxLines := len(actorLines)
 			if len(actionLines) > maxLines {
@@ -979,7 +1110,7 @@ func renderAuditPDF(rc auditReportContext) []byte {
 				d.rectFill(pdfMargL, d.y-rowH, contentW, rowH, 0.972, 0.976, 0.984)
 			}
 			sr, sg, sb := 0.32, 0.35, 0.39
-			switch meta.Severity {
+			switch meta.Impact {
 			case "high":
 				sr, sg, sb = 0.855, 0.118, 0.157
 			case "medium":
@@ -990,7 +1121,7 @@ func renderAuditPDF(rc auditReportContext) []byte {
 			baseY := d.y - 9.0
 			d.text("F3", 6.1, pdfMargL+4, baseY, 0.15, 0.17, 0.20, ts)
 			d.text("F3", 6.0, pdfMargL+90, baseY, 0.059, 0.384, 0.996, strings.Join(wrapTextChars(meta.ControlID, 15, 1), ""))
-			d.text("F2", 6.1, pdfMargL+156, baseY, sr, sg, sb, strings.ToUpper(meta.Severity[:min(4, len(meta.Severity))]))
+			d.text("F2", 6.1, pdfMargL+156, baseY, sr, sg, sb, strings.ToUpper(meta.Impact[:min(4, len(meta.Impact))]))
 			for li, ln := range actorLines {
 				d.text("F1", 6.2, pdfMargL+188, baseY-float64(li)*8.2, 0.10, 0.12, 0.15, ln)
 			}
@@ -1027,7 +1158,6 @@ func renderAuditPDF(rc auditReportContext) []byte {
 		lbl("This export action is itself recorded in the immutable audit log (action: audit.report.export) for ISO/IEC 27001:2022 A.8.15 accountability.",
 			"Esta exportación queda registrada en el log inmutable de auditoría (acción: audit.report.export) conforme a ISO/IEC 27001:2022 A.8.15."))
 
-	// Signature lines
 	sigY := d.y - 54
 	d.line(pdfMargL+12, sigY, pdfMargL+240, sigY, 0.35, 0.38, 0.42, 0.6)
 	d.line(pdfMargL+275, sigY, pdfMargL+503, sigY, 0.35, 0.38, 0.42, 0.6)

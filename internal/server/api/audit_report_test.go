@@ -17,7 +17,7 @@ func TestClassifyISO27001(t *testing.T) {
 		action string
 		lang   string
 		ctrl   string
-		sev    string
+		impact string
 	}{
 		{"auth.user.create", "en", "A.5.16 / A.5.18", "medium"},
 		{"auth.user.delete", "es", "A.5.16 / A.5.18", "high"},
@@ -29,13 +29,47 @@ func TestClassifyISO27001(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := classifyISO27001(tc.action, tc.lang)
-		if got.ControlID != tc.ctrl || got.Severity != tc.sev {
+		if got.ControlID != tc.ctrl || got.Impact != tc.impact {
 			t.Errorf("classifyISO27001(%q, %q) = (%q, %q), want (%q, %q)",
-				tc.action, tc.lang, got.ControlID, got.Severity, tc.ctrl, tc.sev)
+				tc.action, tc.lang, got.ControlID, got.Impact, tc.ctrl, tc.impact)
 		}
 		if got.ControlTitle == "" {
 			t.Errorf("empty ControlTitle for %q", tc.action)
 		}
+	}
+}
+
+func TestCleanAuditDetailsJSON(t *testing.T) {
+	e := db.AuditLogEntry{
+		TargetType: "agent",
+		TargetID:   "agent-123",
+		Details: json.RawMessage(`{
+			"org_id": "org-1",
+			"standard": "ISO/IEC 27001:2022",
+			"agent_id": "agent-123",
+			"note": "",
+			"uuid": "   ",
+			"conn_id": null,
+			"empty_arr": [],
+			"empty_obj": {"nested_empty": ""},
+			"truncated": false,
+			"already_installed": false,
+			"is_file": false,
+			"enabled": false,
+			"exit_code": 0,
+			"action": "close",
+			"nested": {"keep": "yes", "drop": ""}
+		}`),
+	}
+	got := cleanAuditDetailsJSON(e)
+	want := `{"action":"close","enabled":false,"exit_code":0,"nested":{"keep":"yes"}}`
+	if got != want {
+		t.Fatalf("cleanAuditDetailsJSON mismatch:\n got: %s\nwant: %s", got, want)
+	}
+
+	emptyEntry := db.AuditLogEntry{Details: json.RawMessage(`{"note":"","empty":null,"arr":[],"obj":{}}`)}
+	if gotEmpty := cleanAuditDetailsJSON(emptyEntry); gotEmpty != "" {
+		t.Fatalf("expected empty string when all fields pruned, got %q", gotEmpty)
 	}
 }
 
@@ -74,11 +108,20 @@ func sampleAuditContext(n int, lang string) auditReportContext {
 			Action:     []string{"auth.user.create", "audit.report.export", "auth.local_login_failed", "software.deploy"}[i%4],
 			TargetType: "user",
 			TargetID:   fmt.Sprintf("usr-%04d", i+1),
-			Details:    json.RawMessage(`{"note":"Revisión ISO 27001 — acción auditada"}`),
+			Details:    json.RawMessage(`{"note":"Revisión ISO 27001 — acción auditada","empty":"","org_id":"org-1"}`),
 			CreatedAt:  now.Add(time.Duration(i) * time.Minute),
 		})
 	}
 	last := now.Add(-time.Hour)
+	u := db.User{
+		ID:          "u-1",
+		Email:       "admin@empresa.es",
+		DisplayName: "Iván Administrador",
+		Role:        "admin",
+		AuthSource:  "local",
+		Enabled:     true,
+		LastLoginAt: &last,
+	}
 	return auditReportContext{
 		ReportID:      "rpt-test-0001",
 		Standard:      iso27001Standard,
@@ -86,21 +129,12 @@ func sampleAuditContext(n int, lang string) auditReportContext {
 		GeneratedAt:   now,
 		GeneratedBy:   "admin@empresa.es",
 		OrgScopeLabel: "Organización Prueba (org-1)",
+		AuditedUser:   &u,
 		Entries:       entries,
 		TotalMatching: n,
 		PayloadSHA256: computePayloadSHA256(entries),
 		IncludeUsers:  true,
-		Users: []db.User{
-			{
-				ID:          "u-1",
-				Email:       "admin@empresa.es",
-				DisplayName: "Iván Administrador",
-				Role:        "admin",
-				AuthSource:  "local",
-				Enabled:     true,
-				LastLoginAt: &last,
-			},
-		},
+		Users:         []db.User{u},
 	}
 }
 
@@ -120,8 +154,11 @@ func TestRenderAuditCSV(t *testing.T) {
 	if len(rows) != 4 {
 		t.Fatalf("expected 1 header + 3 rows, got %d", len(rows))
 	}
-	if rows[0][0] != "report_id" || rows[0][2] != "iso_control" || rows[0][15] != "report_payload_sha256" {
+	if rows[0][0] != "report_id" || rows[0][2] != "iso_control" || rows[0][4] != "impact" || rows[0][15] != "report_payload_sha256" {
 		t.Fatalf("unexpected CSV headers: %v", rows[0])
+	}
+	if strings.Contains(rows[1][13], `"empty"`) || strings.Contains(rows[1][13], `"org_id"`) {
+		t.Fatalf("superfluous/empty fields leaked into CSV JSON: %s", rows[1][13])
 	}
 	if rows[1][15] != rc.PayloadSHA256 {
 		t.Fatalf("payload hash mismatch: %q != %q", rows[1][15], rc.PayloadSHA256)
@@ -140,8 +177,14 @@ func TestRenderAuditPDFMultiPage(t *testing.T) {
 	if !bytes.Contains(pdf, []byte(rc.PayloadSHA256)) {
 		t.Fatal("missing payload SHA-256 in PDF")
 	}
-	if !bytes.Contains(pdf, []byte("ISO/IEC 27001:2022")) {
-		t.Fatal("missing ISO/IEC 27001:2022 label")
+	if !bytes.Contains(pdf, []byte("Impacto alto")) || !bytes.Contains(pdf, []byte("Imp.")) {
+		t.Fatal("expected ISO 27001 Impact terminology in PDF")
+	}
+	if bytes.Contains(pdf, []byte("Severidad")) || bytes.Contains(pdf, []byte("Sev.")) {
+		t.Fatal("unexpected Severity terminology left in PDF")
+	}
+	if !bytes.Contains(pdf, []byte("Usuario auditado")) {
+		t.Fatal("expected Audited User metadata row in PDF")
 	}
 	if !bytes.Contains(pdf, []byte("A.5.18")) {
 		t.Fatal("missing A.5.18 User Access Rights Inventory section")

@@ -32,6 +32,7 @@ import {
   Edit,
   Power,
   Renew,
+  Report,
   Reset,
   TrashCan,
 } from '@carbon/icons-react';
@@ -79,32 +80,82 @@ interface OrgOption {
   label: string;
 }
 
-function classifyControlClient(action: string): { ctrl: string; sev: 'high' | 'medium' | 'low' | 'info' } {
+function classifyControlClient(action: string): { ctrl: string; impact: 'high' | 'medium' | 'low' | 'info' } {
   const a = (action || '').toLowerCase().trim();
-  if (a.includes('login_failed') || a.includes('auth.oidc.failed')) return { ctrl: 'A.5.15 / A.8.5', sev: 'high' };
-  if (a.startsWith('auth.user.')) return { ctrl: 'A.5.16 / A.5.18', sev: a.includes('delete') ? 'high' : 'medium' };
-  if (a.startsWith('auth.oidc_provider.') || a.startsWith('auth.settings.')) return { ctrl: 'A.5.15 / A.8.9', sev: 'high' };
-  if (a.startsWith('auth.')) return { ctrl: 'A.5.15 / A.8.5', sev: 'info' };
+  if (a.includes('login_failed') || a.includes('auth.oidc.failed')) return { ctrl: 'A.5.15 / A.8.5', impact: 'high' };
+  if (a.startsWith('auth.user.')) return { ctrl: 'A.5.16 / A.5.18', impact: a.includes('delete') ? 'high' : 'medium' };
+  if (a.startsWith('auth.oidc_provider.') || a.startsWith('auth.settings.')) return { ctrl: 'A.5.15 / A.8.9', impact: 'high' };
+  if (a.startsWith('auth.')) return { ctrl: 'A.5.15 / A.8.5', impact: 'info' };
   if (a.startsWith('script_approval.')) {
-    return { ctrl: 'A.5.3 / A.8.2', sev: a.includes('approved') || a.includes('rejected') ? 'medium' : 'info' };
+    return { ctrl: 'A.5.3 / A.8.2', impact: a.includes('approved') || a.includes('rejected') ? 'medium' : 'info' };
   }
   if (a.startsWith('jit_ad.') || a.startsWith('local_laps.') || a.startsWith('local_user.') || a.startsWith('ad.')) {
     const high = a.includes('reveal') || a.includes('delete') || a.includes('revoke') || a.includes('burn');
-    return { ctrl: 'A.8.2 / A.5.18', sev: high ? 'high' : 'medium' };
+    return { ctrl: 'A.8.2 / A.5.18', impact: high ? 'high' : 'medium' };
   }
-  if (a.startsWith('audit.')) return { ctrl: 'A.8.15 / A.8.16', sev: 'low' };
+  if (a.startsWith('audit.')) return { ctrl: 'A.8.15 / A.8.16', impact: 'low' };
   if (a.startsWith('software.') || a.startsWith('package.') || a.startsWith('template.') || a.startsWith('deployment.')) {
-    return { ctrl: 'A.8.19 / A.8.32', sev: 'low' };
+    return { ctrl: 'A.8.19 / A.8.32', impact: 'low' };
   }
   if (a.startsWith('baseline.') || a.startsWith('registry.') || a.startsWith('admx.') || a.startsWith('update.') || a.startsWith('windows_update.')) {
-    return { ctrl: 'A.8.8 / A.8.9', sev: 'medium' };
+    return { ctrl: 'A.8.8 / A.8.9', impact: 'medium' };
   }
-  if (a.startsWith('script.') || a.startsWith('job.')) return { ctrl: 'A.8.9 / A.8.15', sev: 'low' };
+  if (a.startsWith('script.') || a.startsWith('job.')) return { ctrl: 'A.8.9 / A.8.15', impact: 'low' };
   if (a.startsWith('token.') || a.startsWith('org.') || a.startsWith('group.')) {
-    return { ctrl: 'A.5.15 / A.5.16', sev: a.includes('revoke') || a.includes('delete') ? 'medium' : 'low' };
+    return { ctrl: 'A.5.15 / A.5.16', impact: a.includes('revoke') || a.includes('delete') ? 'medium' : 'low' };
   }
-  if (a.startsWith('branding.') || a.startsWith('ui.')) return { ctrl: 'A.8.9', sev: 'info' };
-  return { ctrl: 'A.8.15', sev: 'info' };
+  if (a.startsWith('branding.') || a.startsWith('ui.')) return { ctrl: 'A.8.9', impact: 'info' };
+  return { ctrl: 'A.8.15', impact: 'info' };
+}
+
+const SUPERFLUOUS_AUDIT_KEYS = new Set(['org_id', 'standard']);
+const FALSE_DEFAULT_AUDIT_KEYS = new Set([
+  'truncated',
+  'is_file',
+  'already_installed',
+  'reboot_required',
+  'scrub_triggered',
+]);
+
+function pruneAuditValue(value: unknown, targetType: string, targetId: string, isRoot: boolean): unknown {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string') return value.trim() === '' ? undefined : value;
+  if (Array.isArray(value)) {
+    const arr = value
+      .map((item) => pruneAuditValue(item, '', '', false))
+      .filter((item) => item !== undefined);
+    return arr.length > 0 ? arr : undefined;
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) {
+      if (isRoot) {
+        if (SUPERFLUOUS_AUDIT_KEYS.has(k)) continue;
+        if (k === 'agent_id' && targetType.toLowerCase() === 'agent' && v === targetId) continue;
+        if (k === 'id' && v === targetId) continue;
+        if (v === false && FALSE_DEFAULT_AUDIT_KEYS.has(k)) continue;
+      }
+      const cleaned = pruneAuditValue(v, '', '', false);
+      if (cleaned !== undefined) out[k] = cleaned;
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  }
+  return value;
+}
+
+function cleanAuditDetailsPreview(details: unknown, targetType: string, targetId: string): string {
+  let parsed: unknown = details;
+  if (typeof details === 'string') {
+    const trimmed = details.trim();
+    if (!trimmed || trimmed === 'null' || trimmed === '{}') return '-';
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return trimmed;
+    }
+  }
+  const cleaned = pruneAuditValue(parsed, targetType, targetId, true);
+  return cleaned === undefined ? '-' : JSON.stringify(cleaned);
 }
 
 function isoDateDaysAgo(days: number): string {
@@ -112,8 +163,8 @@ function isoDateDaysAgo(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function severityTagType(sev: 'high' | 'medium' | 'low' | 'info'): 'red' | 'warm-gray' | 'blue' | 'cool-gray' {
-  switch (sev) {
+function impactTagType(impact: 'high' | 'medium' | 'low' | 'info'): 'red' | 'warm-gray' | 'blue' | 'cool-gray' {
+  switch (impact) {
     case 'high':
       return 'red';
     case 'medium':
@@ -129,6 +180,7 @@ export function UserManagementView() {
   const { orgs, authStatus, notify } = useConsole();
   const { locale, t } = useI18n();
 
+  const [activeTab, setActiveTab] = useState(0);
   const [users, setUsers] = useState<ConsoleUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -153,6 +205,7 @@ export function UserManagementView() {
   });
 
   // ISO 27001 Audit Report filters
+  const [auditUserId, setAuditUserId] = useState('');
   const [auditFrom, setAuditFrom] = useState('');
   const [auditTo, setAuditTo] = useState('');
   const [auditOrgId, setAuditOrgId] = useState('');
@@ -181,6 +234,7 @@ export function UserManagementView() {
     (forExport: boolean) => {
       const qs = new URLSearchParams();
       if (!forExport) qs.set('limit', '200');
+      if (auditUserId.trim()) qs.set('user_id', auditUserId.trim());
       if (auditFrom.trim()) qs.set('from', auditFrom.trim());
       if (auditTo.trim()) qs.set('to', auditTo.trim());
       if (auditOrgId.trim()) qs.set('org_id', auditOrgId.trim());
@@ -194,7 +248,7 @@ export function UserManagementView() {
       }
       return qs;
     },
-    [auditFrom, auditTo, auditOrgId, auditActor, auditAction, auditTargetType, auditQuery, reportLang, includeUsersInPdf],
+    [auditUserId, auditFrom, auditTo, auditOrgId, auditActor, auditAction, auditTargetType, auditQuery, reportLang, includeUsersInPdf],
   );
 
   const loadData = useCallback(async () => {
@@ -339,6 +393,7 @@ export function UserManagementView() {
   };
 
   const resetAuditFilters = () => {
+    setAuditUserId('');
     setAuditFrom('');
     setAuditTo('');
     setAuditOrgId('');
@@ -346,6 +401,17 @@ export function UserManagementView() {
     setAuditAction('');
     setAuditTargetType('');
     setAuditQuery('');
+  };
+
+  const selectedAuditUser = useMemo(
+    () => users.find((u) => u.id === auditUserId) || null,
+    [users, auditUserId],
+  );
+
+  const openAuditForUser = (u: ConsoleUser) => {
+    setAuditUserId(u.id);
+    setAuditActor('');
+    setActiveTab(1);
   };
 
   const handleExport = async (format: 'csv' | 'pdf') => {
@@ -455,7 +521,7 @@ export function UserManagementView() {
         </Tile>
       </div>
 
-      <Tabs>
+      <Tabs selectedIndex={activeTab} onChange={({ selectedIndex }) => setActiveTab(selectedIndex)}>
         <TabList aria-label={t('users.aria.tabs')}>
           <Tab>{t('users.tab.users', { count: users.length })}</Tab>
           <Tab>{t('users.tab.audit', { count: auditLogs.length })}</Tab>
@@ -570,6 +636,9 @@ export function UserManagementView() {
                           </TableCell>
                           <TableCell style={{ whiteSpace: 'nowrap' }}>
                             <div className="rmm-row" style={{ gap: '0.25rem' }}>
+                              <Button kind="ghost" size="sm" renderIcon={Report} onClick={() => openAuditForUser(u)}>
+                                {t('users.btn.audit')}
+                              </Button>
                               <Button kind="ghost" size="sm" renderIcon={Edit} onClick={() => openEditUser(u)}>
                                 {t('users.btn.edit')}
                               </Button>
@@ -640,10 +709,26 @@ export function UserManagementView() {
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                       gap: '0.75rem',
                     }}
                   >
+                    <Select
+                      id="audit-user-select"
+                      size="sm"
+                      labelText={t('users.audit.user')}
+                      value={auditUserId}
+                      onChange={(e) => setAuditUserId(e.target.value)}
+                    >
+                      <SelectItem value="" text={t('users.audit.all_users')} />
+                      {users.map((u) => (
+                        <SelectItem
+                          key={u.id}
+                          value={u.id}
+                          text={`${u.display_name || u.email} (${u.email}) — ${u.role}`}
+                        />
+                      ))}
+                    </Select>
                     <TextInput
                       id="audit-from"
                       type="date"
@@ -687,7 +772,7 @@ export function UserManagementView() {
                       id="audit-actor"
                       size="sm"
                       labelText={t('users.audit.actor')}
-                      placeholder="admin@..."
+                      placeholder="admin@... / agent:..."
                       value={auditActor}
                       onChange={(e) => setAuditActor(e.target.value)}
                     />
@@ -725,6 +810,15 @@ export function UserManagementView() {
                       onChange={(e) => setAuditQuery(e.target.value)}
                     />
                   </div>
+
+                  {selectedAuditUser && (
+                    <InlineNotification
+                      kind="info"
+                      lowContrast
+                      title={t('users.audit.user_scope_note', { email: selectedAuditUser.email })}
+                      onCloseButtonClick={() => setAuditUserId('')}
+                    />
+                  )}
 
                   <div
                     style={{
@@ -805,7 +899,7 @@ export function UserManagementView() {
                     <TableRow>
                       <TableHeader>{t('common.time')}</TableHeader>
                       <TableHeader>{t('users.audit.col_control')}</TableHeader>
-                      <TableHeader>{t('users.audit.col_severity')}</TableHeader>
+                      <TableHeader>{t('users.audit.col_impact')}</TableHeader>
                       <TableHeader>Actor</TableHeader>
                       <TableHeader>{t('common.action')}</TableHeader>
                       <TableHeader>{t('authgov.col.target')}</TableHeader>
@@ -829,8 +923,8 @@ export function UserManagementView() {
                               {meta.ctrl}
                             </TableCell>
                             <TableCell style={{ whiteSpace: 'nowrap' }}>
-                              <Tag size="sm" type={severityTagType(meta.sev)}>
-                                {meta.sev.toUpperCase()}
+                              <Tag size="sm" type={impactTagType(meta.impact)}>
+                                {meta.impact.toUpperCase()}
                               </Tag>
                             </TableCell>
                             <TableCell style={{ whiteSpace: 'nowrap' }}>{a.actor}</TableCell>
@@ -844,7 +938,7 @@ export function UserManagementView() {
                               className="rmm-mono"
                               style={{ fontSize: '0.75rem', maxWidth: '420px', whiteSpace: 'normal', wordBreak: 'break-word' }}
                             >
-                              {typeof a.details === 'string' ? a.details : JSON.stringify(a.details || {})}
+                              {cleanAuditDetailsPreview(a.details, a.target_type, a.target_id)}
                             </TableCell>
                           </TableRow>
                         );

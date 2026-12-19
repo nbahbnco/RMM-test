@@ -101,15 +101,17 @@ type AuditLogEntry struct {
 }
 
 type AuditLogFilter struct {
-	OrgID      string
-	Actor      string
-	Action     string
-	TargetType string
-	Query      string
-	From       *time.Time
-	To         *time.Time
-	Limit      int
-	Ascending  bool
+	OrgID         string
+	Actor         string
+	Action        string
+	TargetType    string
+	Query         string
+	SubjectUserID string
+	SubjectEmail  string
+	From          *time.Time
+	To            *time.Time
+	Limit         int
+	Ascending     bool
 }
 
 var slugSanitizer = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -765,6 +767,23 @@ func buildAuditLogWhere(f AuditLogFilter) (string, []any, int) {
 		conds = append(conds, fmt.Sprintf("LOWER(a.target_type) = $%d", idx))
 		args = append(args, strings.ToLower(v))
 		idx++
+	}
+	if uid, em := strings.TrimSpace(f.SubjectUserID), strings.ToLower(strings.TrimSpace(f.SubjectEmail)); uid != "" || em != "" {
+		var subConds []string
+		if em != "" {
+			subConds = append(subConds, fmt.Sprintf("LOWER(a.actor) = $%d", idx))
+			args = append(args, em)
+			idx++
+			subConds = append(subConds, fmt.Sprintf("(LOWER(a.target_type) = 'user' AND LOWER(a.target_id) = $%d)", idx))
+			args = append(args, em)
+			idx++
+		}
+		if uid != "" {
+			subConds = append(subConds, fmt.Sprintf("(LOWER(a.target_type) = 'user' AND a.target_id = $%d)", idx))
+			args = append(args, uid)
+			idx++
+		}
+		conds = append(conds, "("+strings.Join(subConds, " OR ")+")")
 	}
 	if v := strings.TrimSpace(f.Query); v != "" {
 		conds = append(conds, fmt.Sprintf("(LOWER(a.actor) LIKE $%d OR LOWER(a.action) LIKE $%d OR LOWER(a.target_id) LIKE $%d OR LOWER(a.details::text) LIKE $%d)", idx, idx, idx, idx))

@@ -814,7 +814,7 @@ func (s *Server) handleRejectScriptRequest(w http.ResponseWriter, r *http.Reques
 // --- Immutable Audit Logs ---
 
 func (s *Server) handleListAuditLogs(w http.ResponseWriter, r *http.Request) {
-	filter, err := parseAuditFilterFromReq(r)
+	filter, _, err := s.parseAuditFilterWithUser(r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

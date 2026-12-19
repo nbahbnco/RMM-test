@@ -388,16 +388,24 @@ async function main() {
     const exportCheck = await cdp.eval(`(async () => {
       const csvRes = await fetch('/api/v1/audit-logs/export?format=csv&lang=es', { credentials: 'same-origin' });
       const csvText = await csvRes.text();
+      const csvHeader = (csvText.split(/\\r?\\n/)[0] || '').replace(/^\\uFEFF/, '');
       const csvHash = csvRes.headers.get('X-Audit-Payload-SHA256') || '';
       const pdfRes = await fetch('/api/v1/audit-logs/export?format=pdf&lang=es', { credentials: 'same-origin' });
       const pdfBuf = new Uint8Array(await pdfRes.arrayBuffer());
       const pdfHead = String.fromCharCode(...pdfBuf.slice(0, 8));
       const pdfHash = pdfRes.headers.get('X-Audit-Payload-SHA256') || '';
       const hasBtns = Boolean(document.querySelector('#audit-export-csv') && document.querySelector('#audit-export-pdf'));
+      const userSel = document.querySelector('#audit-user-select');
+      const hasUserSelect = Boolean(userSel && userSel.options && userSel.options.length >= 2);
+      const hasImpactCol = csvHeader.includes(',impact,') && !csvHeader.includes(',severity,');
+      const noEmptyJson = !csvText.includes('""org_id""') && !csvText.includes('""""""');
       return {
         hasBtns,
+        hasUserSelect,
+        hasImpactCol,
+        noEmptyJson,
         csvStatus: csvRes.status,
-        csvOk: csvRes.ok && csvText.includes('iso_control') && csvHash.length === 64,
+        csvOk: csvRes.ok && csvHeader.includes('iso_control') && hasImpactCol && csvHash.length === 64,
         pdfStatus: pdfRes.status,
         pdfType: pdfRes.headers.get('Content-Type') || '',
         pdfBytes: pdfBuf.length,
@@ -406,7 +414,7 @@ async function main() {
     })()`);
     record(
       'ui.interactive.iso27001_audit_export',
-      exportCheck?.hasBtns && exportCheck?.csvOk && exportCheck?.pdfOk ? 'pass' : 'fail',
+      exportCheck?.hasBtns && exportCheck?.hasUserSelect && exportCheck?.csvOk && exportCheck?.pdfOk ? 'pass' : 'fail',
       JSON.stringify(exportCheck),
     );
 
