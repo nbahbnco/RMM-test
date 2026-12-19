@@ -243,8 +243,8 @@ export function DocsView() {
 
   const copyExample = (title: string, code: string) => {
     void navigator.clipboard.writeText(code).then(
-      () => notify('success', 'Copied example', title),
-      () => notify('warning', 'Copy failed', 'Select and copy the snippet manually.'),
+      () => notify('success', t('docs.notify.example_copied'), title),
+      () => notify('warning', t('docs.notify.copy_failed'), 'Select and copy the snippet manually.'),
     );
   };
 
@@ -304,12 +304,12 @@ export function DocsView() {
 
       <div className="rmm-docs-layout">
         {/* Left Table of Contents Sidebar */}
-        <aside className="rmm-docs-toc" aria-label="User manual navigation">
+        <aside className="rmm-docs-toc" aria-label={t('docs.aria.nav')}>
           <Search
             id="docs-search"
             size="sm"
-            labelText="Search user manual"
-            placeholder="Filter pages, YAML, flags…"
+            labelText={t('docs.filter.search')}
+            placeholder={t('docs.filter.ph')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ marginBottom: '0.65rem' }}
@@ -370,37 +370,37 @@ export function DocsView() {
                   {t('docs.global_chrome.title')}
                 </h2>
                 <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', lineHeight: 1.55, color: 'var(--cds-text-secondary)' }}>
-                  Select any page from the table of contents on the left—or click the <strong>Manual</strong> button in
+                  Select any page from the table of contents on the left—or click the <strong>{t('docs.open_manual')}</strong> button in
                   any console page header—to open its focused step-by-step guide, reference tables, copyable examples,
                   and troubleshooting tips.
                 </p>
                 <div className="rmm-grid-2">
                   <div className="rmm-docs-procedure-card">
-                    <strong>Top Bar Shortcuts</strong>
+                    <strong>{t('docs.quick.top_bar')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
                       Copy the active enrollment token, toggle Light (g10) / Dark (g100), switch English / Español,
-                      refresh data, and open the <strong>Live Job Output</strong> drawer.
+                      refresh data, and open the <strong>{t('docs.quick.live_output')}</strong> drawer.
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
-                    <strong>Carry Selection Across Pages</strong>
+                    <strong>{t('docs.quick.carry_selection')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      Check computers in <strong>Endpoints &amp; Fleet</strong> to keep them pre-selected in Scripting,
-                      Software, Updates, and Inventory until you click <strong>Clear</strong>.
+                      Check computers in <strong>{t('docs.quick.endpoints')}</strong> to keep them pre-selected in Scripting,
+                      Software, Updates, and Inventory until you click <strong>{t('app.clear')}</strong>.
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
-                    <strong>Two-Person Approvals (4-Eyes)</strong>
+                    <strong>{t('docs.quick.two_person')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
                       When enabled, high-risk scripts and Tier-0 JIT AD requests pause under{' '}
-                      <strong>OIDC &amp; Authentication → Script Approvals</strong>.
+                      <strong>{t('docs.quick.oidc_approvals')}</strong>.
                     </div>
                   </div>
                   <div className="rmm-docs-procedure-card">
-                    <strong>Fast Software Setup</strong>
+                    <strong>{t('docs.quick.fast_software')}</strong>
                     <div style={{ fontSize: '0.85rem', marginTop: '0.25rem', lineHeight: 1.5 }}>
-                      Start with <strong>Software &amp; Deployments</strong> (22 ready apps) or{' '}
-                      <strong>YAML Template Studio</strong> (20 base installer examples with syntax highlighting &amp;
+                      Start with <strong>{t('docs.quick.software')}</strong> (22 ready apps) or{' '}
+                      <strong>{t('docs.quick.studio')}</strong> (20 base installer examples with syntax highlighting &amp;
                       autocomplete).
                     </div>
                   </div>
@@ -526,7 +526,7 @@ export function DocsView() {
                                 kind="info"
                                 lowContrast
                                 hideCloseButton
-                                title="Before you start"
+                                title={t('docs.section.before')}
                                 subtitle={activeEntry.prerequisites.join(' ')}
                               />
                             )}
@@ -556,7 +556,7 @@ export function DocsView() {
                                 kind="success"
                                 lowContrast
                                 hideCloseButton
-                                title="Good to know"
+                                title={t('docs.section.good_to_know')}
                                 subtitle={activeEntry.tips.join(' ')}
                               />
                             )}
@@ -625,7 +625,7 @@ export function DocsView() {
                               </div>
                             ) : (
                               <div className="rmm-docs-example-grid">
-                                <div className="rmm-docs-example-list" aria-label="Installer examples">
+                                <div className="rmm-docs-example-list" aria-label={t('docs.section.installer_examples')}>
                                   {filteredExamples.map((ex, idx) => {
                                     const shortName = ex.title.split('—')[0].trim();
                                     const isSel = currentExample?.title === ex.title;
@@ -674,10 +674,10 @@ export function DocsView() {
                             {(activeEntry.troubleshooting || []).map((tr) => (
                               <div key={tr.problem} className="rmm-docs-procedure-card">
                                 <div style={{ fontSize: '0.875rem', lineHeight: 1.6 }}>
-                                  <strong>Problem:</strong> {tr.problem}
+                                  <strong>{t('docs.quick.problem')}</strong> {tr.problem}
                                 </div>
                                 <div style={{ fontSize: '0.875rem', lineHeight: 1.6, marginTop: '0.25rem' }}>
-                                  <strong>Fix:</strong> {tr.fix}
+                                  <strong>{t('docs.quick.fix')}</strong> {tr.fix}
                                 </div>
                               </div>
                             ))}
