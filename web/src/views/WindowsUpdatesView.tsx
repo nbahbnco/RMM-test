@@ -273,12 +273,12 @@ export function WindowsUpdatesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Hostname</TableHeader>
+                    <TableHeader>{t('common.hostname')}</TableHeader>
                     <TableHeader>Compliance</TableHeader>
                     <TableHeader>Pending (Sec / Crit / Total)</TableHeader>
                     <TableHeader>WUA Service</TableHeader>
                     <TableHeader>Last Scanned</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -303,7 +303,7 @@ export function WindowsUpdatesView() {
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             <Button kind="ghost" size="sm" renderIcon={View} onClick={() => void inspectAgent(ep.agent_id)}>Inspect</Button>
-                            <Button kind="ghost" size="sm" renderIcon={Renew} disabled={!ep.agent_online} onClick={() => void handleScan([ep.agent_id])}>Scan</Button>
+                            <Button kind="ghost" size="sm" renderIcon={Renew} disabled={!ep.agent_online} onClick={() => void handleScan([ep.agent_id])}>{t('common.scan')}</Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -319,12 +319,12 @@ export function WindowsUpdatesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Endpoint</TableHeader>
-                    <TableHeader>Label</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.endpoint')}</TableHeader>
+                    <TableHeader>{t('common.label')}</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Installed / Failed</TableHeader>
-                    <TableHeader>Updated</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -386,19 +386,19 @@ export function WindowsUpdatesView() {
       >
         <Stack gap={4}>
           <TextInput id="wu-lbl" labelText="Rollout Label" value={deployLabel} onChange={(e) => setDeployLabel(e.target.value)} />
-          <Select id="wu-tmode" labelText="Target Scope" value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
+          <Select id="wu-tmode" labelText={t('common.target_scope')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
             <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online Windows Host'} />
             <SelectItem value="org" text="Organization" />
             <SelectItem value="group" text="Computer Group" />
           </Select>
           {targetMode === 'org' && (
-            <Select id="wu-org" labelText="Org" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+            <Select id="wu-org" labelText={t('common.org')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
               <SelectItem value="" text="Choose…" />
               {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
             </Select>
           )}
           {targetMode === 'group' && (
-            <Select id="wu-grp" labelText="Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+            <Select id="wu-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
               <SelectItem value="" text="Choose…" />
               {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
             </Select>
@@ -429,8 +429,8 @@ export function WindowsUpdatesView() {
                   <TableHead>
                     <TableRow>
                       <TableHeader>KB / Severity</TableHeader>
-                      <TableHeader>Title</TableHeader>
-                      <TableHeader>Size</TableHeader>
+                      <TableHeader>{t('common.title')}</TableHeader>
+                      <TableHeader>{t('common.size')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -452,7 +452,7 @@ export function WindowsUpdatesView() {
                   <TableHead>
                     <TableRow>
                       <TableHeader>KB</TableHeader>
-                      <TableHeader>Title</TableHeader>
+                      <TableHeader>{t('common.title')}</TableHeader>
                       <TableHeader>Result</TableHeader>
                       <TableHeader>Installed</TableHeader>
                     </TableRow>

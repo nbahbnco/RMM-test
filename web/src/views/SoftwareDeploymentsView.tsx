@@ -353,11 +353,11 @@ export function SoftwareDeploymentsView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Package</TableHeader>
-                    <TableHeader>Version</TableHeader>
+                    <TableHeader>{t('common.package')}</TableHeader>
+                    <TableHeader>{t('common.version')}</TableHeader>
                     <TableHeader>Type / Size</TableHeader>
                     <TableHeader>SHA-256</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -428,12 +428,12 @@ export function SoftwareDeploymentsView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Endpoint</TableHeader>
-                    <TableHeader>Package</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.endpoint')}</TableHeader>
+                    <TableHeader>{t('common.package')}</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Attempts</TableHeader>
-                    <TableHeader>Updated</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -543,7 +543,7 @@ export function SoftwareDeploymentsView() {
         <Stack gap={4}>
           <Select
             id="dep-target-mode"
-            labelText="Target Scope"
+            labelText={t('common.target_scope')}
             value={targetMode}
             onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}
           >
@@ -559,7 +559,7 @@ export function SoftwareDeploymentsView() {
             <SelectItem value="group" text="Global Computer Group" />
           </Select>
           {targetMode === 'org' && (
-            <Select id="dep-org" labelText="Organization" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+            <Select id="dep-org" labelText={t('common.organization')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
               <SelectItem value="" text="Choose organization…" />
               {orgs.map((o) => (
                 <SelectItem key={o.id} value={o.id} text={o.name} />
@@ -604,7 +604,7 @@ export function SoftwareDeploymentsView() {
         <Stack gap={4}>
           <TextInput id="up-name" labelText="Package Name" value={upName} onChange={(e) => setUpName(e.target.value)} />
           <div className="rmm-grid-2">
-            <TextInput id="up-ver" labelText="Version" value={upVersion} onChange={(e) => setUpVersion(e.target.value)} />
+            <TextInput id="up-ver" labelText={t('common.version')} value={upVersion} onChange={(e) => setUpVersion(e.target.value)} />
             <Select id="up-type" labelText="Installer Type" value={upType} onChange={(e) => setUpType(e.target.value)}>
               <SelectItem value="msi" text="Windows MSI (.msi)" />
               <SelectItem value="exe" text="Executable (.exe)" />

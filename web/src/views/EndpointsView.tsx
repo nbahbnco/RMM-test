@@ -454,7 +454,7 @@ export function EndpointsView() {
           <Stack gap={5}>
             <Select
               id="classify-org"
-              labelText="Organization"
+              labelText={t('common.organization')}
               value={editOrgId}
               onChange={(e) => {
                 setEditOrgId(e.target.value);

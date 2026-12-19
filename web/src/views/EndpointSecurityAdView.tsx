@@ -384,10 +384,10 @@ export function EndpointSecurityAdView() {
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
-                      <TableHeader>Hostname</TableHeader>
+                      <TableHeader>{t('common.hostname')}</TableHeader>
                       <TableHeader>Local Users / Admins</TableHeader>
                       <TableHeader>LAPS Status</TableHeader>
-                      <TableHeader>Actions</TableHeader>
+                      <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -420,7 +420,7 @@ export function EndpointSecurityAdView() {
                             </Button>
                             <Button kind="tertiary" size="sm" disabled={!r.online} onClick={() => void handleRotateLaps(r.agent_id)}>Rotate LAPS</Button>
                             {r.laps_has_password && (
-                              <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleRevealLaps(r.agent_id)}>Reveal</Button>
+                              <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleRevealLaps(r.agent_id)}>{t('common.reveal')}</Button>
                             )}
                           </div>
                         </TableCell>
@@ -438,11 +438,11 @@ export function EndpointSecurityAdView() {
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
-                      <TableHeader>Hostname</TableHeader>
+                      <TableHeader>{t('common.hostname')}</TableHeader>
                       <TableHeader>Deviations</TableHeader>
                       <TableHeader>Encryption</TableHeader>
                       <TableHeader>AD Escrow Keys</TableHeader>
-                      <TableHeader>Actions</TableHeader>
+                      <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -480,7 +480,7 @@ export function EndpointSecurityAdView() {
                         <TableCell className="rmm-mono">{b.ad_escrow_count}</TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
-                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'scan')}>Scan</Button>
+                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'scan')}>{t('common.scan')}</Button>
                             <Button kind="tertiary" size="sm" disabled={!b.online} renderIcon={Locked} onClick={() => void handleBitLockerAction(b.agent_id, 'setup')}>Enable</Button>
                             <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'backup-ad')}>Backup AD</Button>
                             <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'rotate')}>Rotate</Button>
@@ -516,7 +516,7 @@ export function EndpointSecurityAdView() {
                       <TableHeader>Computer</TableHeader>
                       <TableHeader>Recovery Key ID</TableHeader>
                       <TableHeader>Created in AD</TableHeader>
-                      <TableHeader>Action</TableHeader>
+                      <TableHeader>{t('common.action')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -580,8 +580,8 @@ export function EndpointSecurityAdView() {
                     <TableHead>
                       <TableRow>
                         <TableHeader>SAM / Name</TableHeader>
-                        <TableHeader>State</TableHeader>
-                        <TableHeader>Actions</TableHeader>
+                        <TableHeader>{t('common.state')}</TableHeader>
+                        <TableHeader>{t('common.actions')}</TableHeader>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -622,7 +622,7 @@ export function EndpointSecurityAdView() {
                     <TableHead>
                       <TableRow>
                         <TableHeader>GPO Name</TableHeader>
-                        <TableHeader>Status</TableHeader>
+                        <TableHeader>{t('common.status')}</TableHeader>
                         <TableHeader>Backup</TableHeader>
                       </TableRow>
                     </TableHead>
@@ -696,9 +696,9 @@ export function EndpointSecurityAdView() {
             <TableHead>
               <TableRow>
                 <TableHeader>Username</TableHeader>
-                <TableHeader>Status</TableHeader>
+                <TableHeader>{t('common.status')}</TableHeader>
                 <TableHeader>Groups</TableHeader>
-                <TableHeader>Actions</TableHeader>
+                <TableHeader>{t('common.actions')}</TableHeader>
               </TableRow>
             </TableHead>
             <TableBody>

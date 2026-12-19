@@ -269,9 +269,9 @@ export function JitAdView() {
                   <TableRow>
                     <TableHeader>Account / Domain</TableHeader>
                     <TableHeader>Role &amp; Requester</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Expires</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -309,7 +309,7 @@ export function JitAdView() {
                             )}
                             {s.status === 'active' && (
                               <>
-                                <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleReveal(s.id)}>Reveal</Button>
+                                <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleReveal(s.id)}>{t('common.reveal')}</Button>
                                 <Button kind="ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'extend')}>+30m</Button>
                                 <Button kind="danger--ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'revoke')}>Revoke</Button>
                               </>
@@ -328,7 +328,7 @@ export function JitAdView() {
             <Tile>
               <Stack gap={4}>
                 <div className="rmm-row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                  <Select id="adcfg-org" labelText="Organization" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
+                  <Select id="adcfg-org" labelText={t('common.organization')} value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
                     {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
                   </Select>
                   <div className="rmm-row">
@@ -394,7 +394,7 @@ export function JitAdView() {
         onRequestSubmit={() => void handleRequestSession()}
       >
         <Stack gap={4}>
-          <Select id="req-org" labelText="Organization" value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
+          <Select id="req-org" labelText={t('common.organization')} value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
             {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
           </Select>
           <Select id="req-preset" labelText="AD Role Preset" value={reqPreset} onChange={(e) => setReqPreset(e.target.value)}>

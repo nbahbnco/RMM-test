@@ -350,13 +350,13 @@ export function AdmxTemplatesView() {
                   <SelectItem value="group" text="Computer Group" />
                 </Select>
                 {targetMode === 'org' && (
-                  <Select id="admx-org" labelText="Organization" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+                  <Select id="admx-org" labelText={t('common.organization')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
                     <SelectItem value="" text="Choose…" />
                     {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
                   </Select>
                 )}
                 {targetMode === 'group' && (
-                  <Select id="admx-grp" labelText="Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+                  <Select id="admx-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
                     <SelectItem value="" text="Choose…" />
                     {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
                   </Select>
@@ -494,10 +494,10 @@ export function AdmxTemplatesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
                     <TableHeader>Settings</TableHeader>
-                    <TableHeader>Updated</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -540,11 +540,11 @@ export function AdmxTemplatesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Endpoint</TableHeader>
-                    <TableHeader>Label</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.endpoint')}</TableHeader>
+                    <TableHeader>{t('common.label')}</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Applied / Failed</TableHeader>
-                    <TableHeader>Updated</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -582,8 +582,8 @@ export function AdmxTemplatesView() {
       >
         <Stack gap={4}>
           <div className="rmm-grid-2">
-            <TextInput id="up-admx-slug" labelText="Slug" value={upSlug} onChange={(e) => setUpSlug(e.target.value)} />
-            <TextInput id="up-admx-name" labelText="Display Name" value={upName} onChange={(e) => setUpName(e.target.value)} />
+            <TextInput id="up-admx-slug" labelText={t('common.slug')} value={upSlug} onChange={(e) => setUpSlug(e.target.value)} />
+            <TextInput id="up-admx-name" labelText={t('common.display_name')} value={upName} onChange={(e) => setUpName(e.target.value)} />
           </div>
           <TextInput id="up-admx-vendor" labelText="Vendor" value={upVendor} onChange={(e) => setUpVendor(e.target.value)} />
           <TextArea id="up-admx-xml" labelText="ADMX XML" rows={6} value={upAdmx} onChange={(e) => setUpAdmx(e.target.value)} />

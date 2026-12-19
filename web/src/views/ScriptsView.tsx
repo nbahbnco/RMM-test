@@ -178,7 +178,7 @@ export function ScriptsView() {
             <div className="rmm-grid-2">
               <Select
                 id="script-target-mode"
-                labelText="Target Scope"
+                labelText={t('common.target_scope')}
                 value={targetMode}
                 onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}
               >
@@ -190,7 +190,7 @@ export function ScriptsView() {
               {targetMode === 'org' && (
                 <Select
                   id="script-target-org"
-                  labelText="Organization"
+                  labelText={t('common.organization')}
                   value={targetOrgId}
                   onChange={(e) => setTargetOrgId(e.target.value)}
                 >
@@ -288,10 +288,10 @@ export function ScriptsView() {
           <Table size="md">
             <TableHead>
               <TableRow>
-                <TableHeader>Name</TableHeader>
+                <TableHeader>{t('common.name')}</TableHeader>
                 <TableHeader>Shell</TableHeader>
                 <TableHeader>Context</TableHeader>
-                <TableHeader>Action</TableHeader>
+                <TableHeader>{t('common.action')}</TableHeader>
               </TableRow>
             </TableHead>
             <TableBody>

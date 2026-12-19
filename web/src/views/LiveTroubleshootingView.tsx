@@ -750,7 +750,7 @@ export function LiveTroubleshootingView() {
                     <TableHeader>User</TableHeader>
                     <TableHeader>Memory</TableHeader>
                     <TableHeader>Threads</TableHeader>
-                    <TableHeader>Action</TableHeader>
+                    <TableHeader>{t('common.action')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -810,9 +810,9 @@ export function LiveTroubleshootingView() {
                 <TableHead>
                   <TableRow>
                     <TableHeader>Service</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Startup</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -925,9 +925,9 @@ export function LiveTroubleshootingView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
-                    <TableHeader>Size</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
+                    <TableHeader>{t('common.size')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>

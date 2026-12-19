@@ -564,12 +564,12 @@ export function InventoryMonitoringView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Hostname</TableHeader>
+                    <TableHeader>{t('common.hostname')}</TableHeader>
                     <TableHeader>Hardware / Domain</TableHeader>
                     <TableHeader>Live CPU / RAM / Free Disk</TableHeader>
                     <TableHeader>Security Posture</TableHeader>
                     <TableHeader>Inventory</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -688,7 +688,7 @@ export function InventoryMonitoringView() {
               <div className="rmm-row" style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Select
                   id="alert-status-filter"
-                  labelText="Status"
+                  labelText={t('common.status')}
                   size="sm"
                   value={alertStatus}
                   onChange={(e) => setAlertStatus(e.target.value)}
@@ -701,7 +701,7 @@ export function InventoryMonitoringView() {
                 </Select>
                 <Select
                   id="alert-sev-filter"
-                  labelText="Severity"
+                  labelText={t('common.severity')}
                   size="sm"
                   value={alertSeverity}
                   onChange={(e) => setAlertSeverity(e.target.value)}
@@ -715,12 +715,12 @@ export function InventoryMonitoringView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Severity</TableHeader>
+                    <TableHeader>{t('common.severity')}</TableHeader>
                     <TableHeader>Endpoint &amp; Rule</TableHeader>
                     <TableHeader>Message / Value</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Last Seen</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -818,10 +818,10 @@ export function InventoryMonitoringView() {
                   <TableRow>
                     <TableHeader>Rule Name</TableHeader>
                     <TableHeader>Condition</TableHeader>
-                    <TableHeader>Severity</TableHeader>
+                    <TableHeader>{t('common.severity')}</TableHeader>
                     <TableHeader>Remediation</TableHeader>
-                    <TableHeader>State</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.state')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -1002,7 +1002,7 @@ export function InventoryMonitoringView() {
                                 <TableHeader>Capacity</TableHeader>
                                 <TableHeader>Type / Speed</TableHeader>
                                 <TableHeader>Manufacturer</TableHeader>
-                                <TableHeader>Serial</TableHeader>
+                                <TableHeader>{t('common.serial')}</TableHeader>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1028,10 +1028,10 @@ export function InventoryMonitoringView() {
                               <TableRow>
                                 <TableHeader>Model</TableHeader>
                                 <TableHeader>Bus / Media</TableHeader>
-                                <TableHeader>Size</TableHeader>
+                                <TableHeader>{t('common.size')}</TableHeader>
                                 <TableHeader>Health</TableHeader>
                                 <TableHeader>Firmware</TableHeader>
-                                <TableHeader>Serial</TableHeader>
+                                <TableHeader>{t('common.serial')}</TableHeader>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1142,10 +1142,10 @@ export function InventoryMonitoringView() {
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
-                                <TableHeader>Name</TableHeader>
+                                <TableHeader>{t('common.name')}</TableHeader>
                                 <TableHeader>Driver</TableHeader>
                                 <TableHeader>Port</TableHeader>
-                                <TableHeader>Status</TableHeader>
+                                <TableHeader>{t('common.status')}</TableHeader>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1171,7 +1171,7 @@ export function InventoryMonitoringView() {
                                 <TableHeader>Device</TableHeader>
                                 <TableHeader>Class</TableHeader>
                                 <TableHeader>VID:PID</TableHeader>
-                                <TableHeader>Status</TableHeader>
+                                <TableHeader>{t('common.status')}</TableHeader>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1194,8 +1194,8 @@ export function InventoryMonitoringView() {
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
-                                <TableHeader>Name</TableHeader>
-                                <TableHeader>State</TableHeader>
+                                <TableHeader>{t('common.name')}</TableHeader>
+                                <TableHeader>{t('common.state')}</TableHeader>
                                 <TableHeader>VM ID</TableHeader>
                               </TableRow>
                             </TableHead>
@@ -1259,7 +1259,7 @@ export function InventoryMonitoringView() {
                   <TableHead>
                     <TableRow>
                       <TableHeader>Application</TableHeader>
-                      <TableHeader>Version</TableHeader>
+                      <TableHeader>{t('common.version')}</TableHeader>
                       <TableHeader>Publisher</TableHeader>
                     </TableRow>
                   </TableHead>
@@ -1279,9 +1279,9 @@ export function InventoryMonitoringView() {
                   <TableHead>
                     <TableRow>
                       <TableHeader>Log / ID</TableHeader>
-                      <TableHeader>Source</TableHeader>
+                      <TableHeader>{t('common.source')}</TableHeader>
                       <TableHeader>Message</TableHeader>
-                      <TableHeader>Time</TableHeader>
+                      <TableHeader>{t('common.time')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -1318,7 +1318,7 @@ export function InventoryMonitoringView() {
           />
           <TextInput
             id="rule-desc"
-            labelText="Description"
+            labelText={t('common.description')}
             value={ruleForm.description}
             onChange={(e) => setRuleForm({ ...ruleForm, description: e.target.value })}
           />
@@ -1366,7 +1366,7 @@ export function InventoryMonitoringView() {
           <div className="rmm-grid-2">
             <Select
               id="rule-severity"
-              labelText="Severity"
+              labelText={t('common.severity')}
               value={ruleForm.severity}
               onChange={(e) => setRuleForm({ ...ruleForm, severity: e.target.value })}
             >

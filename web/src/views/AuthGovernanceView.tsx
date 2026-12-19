@@ -472,8 +472,8 @@ export function AuthGovernanceView() {
                       <TableHeader>Provider</TableHeader>
                       <TableHeader>Issuer URL</TableHeader>
                       <TableHeader>Default Role / Claim</TableHeader>
-                      <TableHeader>Status</TableHeader>
-                      <TableHeader>Actions</TableHeader>
+                      <TableHeader>{t('common.status')}</TableHeader>
+                      <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -527,10 +527,10 @@ export function AuthGovernanceView() {
                   <TableRow>
                     <TableHeader>Email / Name</TableHeader>
                     <TableHeader>Role</TableHeader>
-                    <TableHeader>Source</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.source')}</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Last Login</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -589,8 +589,8 @@ export function AuthGovernanceView() {
                     <TableHeader>Script</TableHeader>
                     <TableHeader>Requester</TableHeader>
                     <TableHeader>Targets</TableHeader>
-                    <TableHeader>Status</TableHeader>
-                    <TableHeader>Created</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
+                    <TableHeader>{t('common.created')}</TableHeader>
                     <TableHeader>Review</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -644,9 +644,9 @@ export function AuthGovernanceView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Time</TableHeader>
+                    <TableHeader>{t('common.time')}</TableHeader>
                     <TableHeader>Actor</TableHeader>
-                    <TableHeader>Action</TableHeader>
+                    <TableHeader>{t('common.action')}</TableHeader>
                     <TableHeader>Target</TableHeader>
                     <TableHeader>Details</TableHeader>
                   </TableRow>
@@ -684,8 +684,8 @@ export function AuthGovernanceView() {
       >
         <Stack gap={4}>
           <div className="rmm-grid-2">
-            <TextInput id="oidc-name" labelText="Display Name" value={oidcForm.name} onChange={(e) => setOidcForm({ ...oidcForm, name: e.target.value })} />
-            <TextInput id="oidc-slug" labelText="Slug" value={oidcForm.slug} onChange={(e) => setOidcForm({ ...oidcForm, slug: e.target.value })} />
+            <TextInput id="oidc-name" labelText={t('common.display_name')} value={oidcForm.name} onChange={(e) => setOidcForm({ ...oidcForm, name: e.target.value })} />
+            <TextInput id="oidc-slug" labelText={t('common.slug')} value={oidcForm.slug} onChange={(e) => setOidcForm({ ...oidcForm, slug: e.target.value })} />
           </div>
           <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
             <div style={{ flex: 1 }}>
@@ -726,7 +726,7 @@ export function AuthGovernanceView() {
       >
         <Stack gap={4}>
           <TextInput id="usr-email" labelText="Email" disabled={Boolean(editingUserId)} value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
-          <TextInput id="usr-name" labelText="Display Name" value={userForm.display_name} onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })} />
+          <TextInput id="usr-name" labelText={t('common.display_name')} value={userForm.display_name} onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })} />
           <Select id="usr-role" labelText="Role" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
             <SelectItem value="admin" text="Admin" />
             <SelectItem value="operator" text="Operator" />

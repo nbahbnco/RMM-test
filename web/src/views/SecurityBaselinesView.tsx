@@ -256,26 +256,26 @@ export function SecurityBaselinesView() {
                   <div style={{ flex: 1, minWidth: '220px' }}>
                     <TextInput id="bl-name" labelText="Baseline Policy Name" value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
                   </div>
-                  <Select id="bl-tmode" labelText="Target Scope" value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
+                  <Select id="bl-tmode" labelText={t('common.target_scope')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
                     <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online'} />
                     <SelectItem value="org" text="Organization" />
                     <SelectItem value="group" text="Computer Group" />
                   </Select>
                   {targetMode === 'org' && (
-                    <Select id="bl-org" labelText="Org" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+                    <Select id="bl-org" labelText={t('common.org')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
                       <SelectItem value="" text="Choose…" />
                       {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
                     </Select>
                   )}
                   {targetMode === 'group' && (
-                    <Select id="bl-grp" labelText="Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+                    <Select id="bl-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
                       <SelectItem value="" text="Choose…" />
                       {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
                     </Select>
                   )}
                   <Button kind="secondary" size="md" renderIcon={Code} onClick={() => void compileBaseline()}>Compile &amp; Preview</Button>
-                  <Button kind="tertiary" size="md" renderIcon={Save} onClick={() => void handleSave()}>Save</Button>
-                  <Button kind="primary" size="md" renderIcon={Play} onClick={() => void handleDeploy()}>Deploy</Button>
+                  <Button kind="tertiary" size="md" renderIcon={Save} onClick={() => void handleSave()}>{t('common.save')}</Button>
+                  <Button kind="primary" size="md" renderIcon={Play} onClick={() => void handleDeploy()}>{t('common.deploy')}</Button>
                 </div>
               </Tile>
 
@@ -370,10 +370,10 @@ export function SecurityBaselinesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
                     <TableHeader>Compiled Ops</TableHeader>
-                    <TableHeader>Updated</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -387,7 +387,7 @@ export function SecurityBaselinesView() {
                         <TableCell>{formatRelativeTime(p.updated_at)}</TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
-                            <Button kind="primary" size="sm" renderIcon={Play} onClick={() => void handleDeploy(p.id)}>Deploy</Button>
+                            <Button kind="primary" size="sm" renderIcon={Play} onClick={() => void handleDeploy(p.id)}>{t('common.deploy')}</Button>
                             <Button
                               kind="danger--ghost"
                               size="sm"
@@ -414,11 +414,11 @@ export function SecurityBaselinesView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Endpoint</TableHeader>
+                    <TableHeader>{t('common.endpoint')}</TableHeader>
                     <TableHeader>Baseline</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Applied / Failed</TableHeader>
-                    <TableHeader>Updated</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>

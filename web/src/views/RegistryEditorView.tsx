@@ -233,21 +233,21 @@ export function RegistryEditorView() {
                   <SelectItem value="group" text="Computer Group" />
                 </Select>
                 {targetMode === 'org' && (
-                  <Select id="reg-org" labelText="Org" value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
+                  <Select id="reg-org" labelText={t('common.org')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
                     <SelectItem value="" text="Choose…" />
                     {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
                   </Select>
                 )}
                 {targetMode === 'group' && (
-                  <Select id="reg-grp" labelText="Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+                  <Select id="reg-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
                     <SelectItem value="" text="Choose…" />
                     {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
                   </Select>
                 )}
                 <Button kind="secondary" size="md" renderIcon={Add} onClick={addOp}>Add Op</Button>
                 <Button kind="secondary" size="md" renderIcon={Code} onClick={() => void handlePreview()}>Preview</Button>
-                <Button kind="tertiary" size="md" renderIcon={Save} onClick={() => void handleSave()}>Save</Button>
-                <Button kind="primary" size="md" renderIcon={Play} onClick={() => void handleDeploy()}>Deploy</Button>
+                <Button kind="tertiary" size="md" renderIcon={Save} onClick={() => void handleSave()}>{t('common.save')}</Button>
+                <Button kind="primary" size="md" renderIcon={Play} onClick={() => void handleDeploy()}>{t('common.deploy')}</Button>
               </div>
             </Tile>
 
@@ -255,7 +255,7 @@ export function RegistryEditorView() {
               {ops.map((op, i) => (
                 <Tile key={i}>
                   <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-                    <Select id={`op-act-${i}`} labelText="Action" size="sm" value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
+                    <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
                       <SelectItem value="set_value" text="Set Value" />
                       <SelectItem value="create_key" text="Create Key" />
                       <SelectItem value="delete_value" text="Delete Value" />
@@ -277,7 +277,7 @@ export function RegistryEditorView() {
                     )}
                     {op.action === 'set_value' && (
                       <>
-                        <Select id={`op-vt-${i}`} labelText="Type" size="sm" value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
+                        <Select id={`op-vt-${i}`} labelText={t('common.type')} size="sm" value={op.value_type || 'REG_SZ'} onChange={(e) => updateOp(i, { value_type: e.target.value as RegistryOperation['value_type'] })}>
                           <SelectItem value="REG_SZ" text="REG_SZ" />
                           <SelectItem value="REG_DWORD" text="REG_DWORD" />
                           <SelectItem value="REG_QWORD" text="REG_QWORD" />
@@ -309,10 +309,10 @@ export function RegistryEditorView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
                     <TableHeader>Operations</TableHeader>
-                    <TableHeader>Updated</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.updated')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -329,7 +329,7 @@ export function RegistryEditorView() {
                             <Button kind="ghost" size="sm" onClick={() => { setPolicyName(p.name); setOps(p.custom_ops || p.compiled_ops || []); }}>
                               Load
                             </Button>
-                            <Button kind="primary" size="sm" renderIcon={Play} onClick={() => void handleDeploy(p.id)}>Deploy</Button>
+                            <Button kind="primary" size="sm" renderIcon={Play} onClick={() => void handleDeploy(p.id)}>{t('common.deploy')}</Button>
                             <Button
                               kind="danger--ghost"
                               size="sm"
@@ -356,11 +356,11 @@ export function RegistryEditorView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Endpoint</TableHeader>
-                    <TableHeader>Label</TableHeader>
-                    <TableHeader>Status</TableHeader>
+                    <TableHeader>{t('common.endpoint')}</TableHeader>
+                    <TableHeader>{t('common.label')}</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>Applied / Failed</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>

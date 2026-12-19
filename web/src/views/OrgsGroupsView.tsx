@@ -182,12 +182,12 @@ export function OrgsGroupsView() {
               <Table size="md">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
-                    <TableHeader>Slug</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
+                    <TableHeader>{t('common.slug')}</TableHeader>
                     <TableHeader>Contact</TableHeader>
-                    <TableHeader>Description</TableHeader>
-                    <TableHeader>Created</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.description')}</TableHeader>
+                    <TableHeader>{t('common.created')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -227,10 +227,10 @@ export function OrgsGroupsView() {
               <Table size="md">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Name</TableHeader>
-                    <TableHeader>Slug</TableHeader>
-                    <TableHeader>Description</TableHeader>
-                    <TableHeader>Endpoints</TableHeader>
+                    <TableHeader>{t('common.name')}</TableHeader>
+                    <TableHeader>{t('common.slug')}</TableHeader>
+                    <TableHeader>{t('common.description')}</TableHeader>
+                    <TableHeader>{t('common.endpoints')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -256,10 +256,10 @@ export function OrgsGroupsView() {
               <Table size="md">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Organization</TableHeader>
+                    <TableHeader>{t('common.organization')}</TableHeader>
                     <TableHeader>Group Name</TableHeader>
-                    <TableHeader>Slug</TableHeader>
-                    <TableHeader>Endpoints</TableHeader>
+                    <TableHeader>{t('common.slug')}</TableHeader>
+                    <TableHeader>{t('common.endpoints')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -300,12 +300,12 @@ export function OrgsGroupsView() {
               <Table size="md">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Label</TableHeader>
-                    <TableHeader>Organization</TableHeader>
+                    <TableHeader>{t('common.label')}</TableHeader>
+                    <TableHeader>{t('common.organization')}</TableHeader>
                     <TableHeader>Token</TableHeader>
                     <TableHeader>Usage</TableHeader>
-                    <TableHeader>Status</TableHeader>
-                    <TableHeader>Actions</TableHeader>
+                    <TableHeader>{t('common.status')}</TableHeader>
+                    <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -371,7 +371,7 @@ export function OrgsGroupsView() {
             />
             <TextInput
               id="new-org-desc"
-              labelText="Description"
+              labelText={t('common.description')}
               value={orgDesc}
               onChange={(e) => setOrgDesc(e.target.value)}
             />
@@ -399,7 +399,7 @@ export function OrgsGroupsView() {
             />
             <TextInput
               id="new-grp-desc"
-              labelText="Description"
+              labelText={t('common.description')}
               value={groupDesc}
               onChange={(e) => setGroupDesc(e.target.value)}
             />
@@ -421,7 +421,7 @@ export function OrgsGroupsView() {
           <Stack gap={4}>
             <Select
               id="new-tok-org"
-              labelText="Organization"
+              labelText={t('common.organization')}
               value={tokOrgId}
               onChange={(e) => setTokOrgId(e.target.value)}
             >
@@ -431,7 +431,7 @@ export function OrgsGroupsView() {
             </Select>
             <TextInput
               id="new-tok-label"
-              labelText="Label"
+              labelText={t('common.label')}
               placeholder="e.g. Branch Workstations"
               value={tokLabel}
               onChange={(e) => setTokLabel(e.target.value)}
