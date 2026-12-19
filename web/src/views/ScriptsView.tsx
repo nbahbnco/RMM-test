@@ -63,7 +63,7 @@ export function ScriptsView() {
 
   const handleSaveScript = async () => {
     if (!name.trim() || !body.trim()) {
-      notify('warning', 'Missing fields', 'Script name and body are required.');
+      notify('warning', t('scripts.notify.missing_fields'), 'Script name and body are required.');
       return;
     }
     setBusy(true);
@@ -79,10 +79,10 @@ export function ScriptsView() {
         }),
       });
       setSelectedScriptId(saved.id);
-      notify('success', 'Script signed & saved', `${saved.name} (Ed25519 signed)`);
+      notify('success', t('scripts.notify.signed_saved'), `${saved.name} (Ed25519 signed)`);
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Save failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('scripts.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -103,19 +103,19 @@ export function ScriptsView() {
           ? selectedAgentIds
           : agents.filter((a) => a.online).slice(0, 1).map((a) => a.id);
       if (ids.length === 0) {
-        notify('warning', 'No target endpoint', 'Select at least one endpoint in Endpoints & Fleet.');
+        notify('warning', t('scripts.notify.no_target'), 'Select at least one endpoint in Endpoints & Fleet.');
         return;
       }
       payload.agent_ids = ids;
     } else if (targetMode === 'org') {
       if (!targetOrgId) {
-        notify('warning', 'Choose an organization');
+        notify('warning', t('scripts.notify.choose_org'));
         return;
       }
       payload.org_ids = [targetOrgId];
     } else if (targetMode === 'group') {
       if (!targetGroupId) {
-        notify('warning', 'Choose a global computer group');
+        notify('warning', t('scripts.notify.choose_group'));
         return;
       }
       payload.group_ids = [targetGroupId];
@@ -130,16 +130,16 @@ export function ScriptsView() {
       if (res.approval_required) {
         notify(
           'warning',
-          'Four-Eyes Approval Required',
+          t('scripts.notify.four_eyes_required'),
           `Held for peer review (${res.approval_request?.id?.slice(0, 8) || 'pending'}).`,
         );
       } else if (res.jobs && res.jobs.length > 0) {
-        notify('success', 'Script dispatched', `${res.jobs.length} job(s) queued.`);
+        notify('success', t('scripts.notify.dispatched'), `${res.jobs.length} job(s) queued.`);
         openJobInDrawer(res.jobs[0]);
       }
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Dispatch failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('scripts.notify.dispatch_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -160,7 +160,7 @@ export function ScriptsView() {
       <div className="rmm-grid-split">
         <Tile>
           <Stack gap={4}>
-            <h2 className="rmm-section-title">Script Editor &amp; Dispatch</h2>
+            <h2 className="rmm-section-title">{t('scripts.editor.title')}</h2>
 
             <InlineNotification
               kind="info"
@@ -204,7 +204,7 @@ export function ScriptsView() {
               {targetMode === 'group' && (
                 <Select
                   id="script-target-group"
-                  labelText="Global Computer Group"
+                  labelText={t('scripts.filter.global_group')}
                   value={targetGroupId}
                   onChange={(e) => setTargetGroupId(e.target.value)}
                 >
@@ -218,7 +218,7 @@ export function ScriptsView() {
 
             <TextInput
               id="script-name"
-              labelText="Script Name"
+              labelText={t('scripts.form.script_name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -238,7 +238,7 @@ export function ScriptsView() {
 
               <Select
                 id="script-runas"
-                labelText="Execution Context"
+                labelText={t('scripts.form.execution_context')}
                 value={runAs}
                 onChange={(e) => setRunAs(e.target.value)}
               >
@@ -258,7 +258,7 @@ export function ScriptsView() {
 
             <TextArea
               id="script-body"
-              labelText="Script Source"
+              labelText={t('scripts.form.script_source')}
               rows={12}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -290,14 +290,14 @@ export function ScriptsView() {
               <TableRow>
                 <TableHeader>{t('common.name')}</TableHeader>
                 <TableHeader>Shell</TableHeader>
-                <TableHeader>Context</TableHeader>
+                <TableHeader>{t('scripts.col.context')}</TableHeader>
                 <TableHeader>{t('common.action')}</TableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
               {scripts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4}>No saved scripts yet.</TableCell>
+                  <TableCell colSpan={4}>{t('scripts.empty.saved')}</TableCell>
                 </TableRow>
               ) : (
                 scripts.map((sc) => (

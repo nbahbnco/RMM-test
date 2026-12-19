@@ -217,6 +217,22 @@ export const es: Record<TranslationKey, string> = {
   'scripts.title': 'Scripts Remotos',
   'scripts.subtitle':
     'Ejecuta scripts PowerShell, CMD, Bash o Python en los equipos seleccionados',
+  'scripts.editor.title': 'Editor y envío de scripts',
+  'scripts.col.context': 'Contexto',
+  'scripts.empty.saved': 'Aún no hay scripts guardados.',
+  'scripts.filter.global_group': 'Grupo global de equipos',
+  'scripts.form.script_name': 'Nombre del script',
+  'scripts.form.execution_context': 'Contexto de ejecución',
+  'scripts.form.script_source': 'Código del script',
+  'scripts.notify.missing_fields': 'Faltan campos',
+  'scripts.notify.signed_saved': 'Script firmado y guardado',
+  'scripts.notify.save_failed': 'Error al guardar',
+  'scripts.notify.no_target': 'No hay equipo de destino',
+  'scripts.notify.choose_org': 'Elige una organización',
+  'scripts.notify.choose_group': 'Elige un grupo global de equipos',
+  'scripts.notify.four_eyes_required': 'Se requiere aprobación de cuatro ojos',
+  'scripts.notify.dispatched': 'Script enviado',
+  'scripts.notify.dispatch_failed': 'Error en el envío',
 
   // Live Troubleshooting view
   'live.title': 'Diagnóstico en Vivo',

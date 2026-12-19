@@ -215,6 +215,22 @@ export const en = {
   'scripts.title': 'Remote Scripting',
   'scripts.subtitle':
     'Run PowerShell, CMD, Bash, or Python scripts on selected computers',
+  'scripts.editor.title': 'Script Editor & Dispatch',
+  'scripts.col.context': 'Context',
+  'scripts.empty.saved': 'No saved scripts yet.',
+  'scripts.filter.global_group': 'Global Computer Group',
+  'scripts.form.script_name': 'Script Name',
+  'scripts.form.execution_context': 'Execution Context',
+  'scripts.form.script_source': 'Script Source',
+  'scripts.notify.missing_fields': 'Missing fields',
+  'scripts.notify.signed_saved': 'Script signed & saved',
+  'scripts.notify.save_failed': 'Save failed',
+  'scripts.notify.no_target': 'No target endpoint',
+  'scripts.notify.choose_org': 'Choose an organization',
+  'scripts.notify.choose_group': 'Choose a global computer group',
+  'scripts.notify.four_eyes_required': 'Four-Eyes Approval Required',
+  'scripts.notify.dispatched': 'Script dispatched',
+  'scripts.notify.dispatch_failed': 'Dispatch failed',
 
   // Live Troubleshooting view
   'live.title': 'Live Troubleshooting',
