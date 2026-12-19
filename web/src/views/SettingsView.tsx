@@ -237,7 +237,7 @@ export function SettingsView() {
               <TableHeader>{t('common.version')}</TableHeader>
               <TableHeader>{t('settings.col.sha_size')}</TableHeader>
               <TableHeader>{t('common.source')}</TableHeader>
-              <TableHeader style={{ textAlign: 'right' }}>{t('settings.action.download')}</TableHeader>
+              <TableHeader>{t('settings.action.download')}</TableHeader>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -265,7 +265,7 @@ export function SettingsView() {
                         {builtinAgentMeta.msi.source}
                       </Tag>
                     </TableCell>
-                    <TableCell style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
                       <Button
                         as="a"
                         href={builtinAgentMeta.msi.download_url || '/api/v1/agent-installer/windows/amd64'}
@@ -299,7 +299,7 @@ export function SettingsView() {
                         {b.source}
                       </Tag>
                     </TableCell>
-                    <TableCell style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <TableCell style={{ whiteSpace: 'nowrap' }}>
                       <Button
                         as="a"
                         href={b.download_url || `/api/v1/agent-binary/${b.os}/${b.arch}`}
