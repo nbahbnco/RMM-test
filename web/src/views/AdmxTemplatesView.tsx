@@ -62,6 +62,13 @@ interface AdmxTemplateDetail extends AdmxTemplateSummary {
   policies: AdmxPolicy[];
 }
 
+// windows-security-baseline stays embedded as the internal compile backend for
+// the Security Baselines section (CompileBaseline resolves it directly), but it
+// is not listed in the ADMX template browser: Windows hardening is configured
+// there, and anyone wanting Microsoft's official bundle can upload it from
+// Microsoft as a custom template.
+const HIDDEN_TEMPLATE_SLUGS = new Set(['windows-security-baseline']);
+
 interface PolicySelection {
   template_slug: string;
   policy_name: string;
@@ -126,11 +133,12 @@ export function AdmxTemplatesView() {
         apiJSON<SavedPolicy[]>('/api/v1/registry/policies?module=admx').catch(() => []),
         apiJSON<RegDeployment[]>('/api/v1/registry/deployments?module=admx').catch(() => []),
       ]);
-      setTemplates(tmpls || []);
+      const visible = (tmpls || []).filter((x) => !HIDDEN_TEMPLATE_SLUGS.has(x.slug));
+      setTemplates(visible);
       setSavedPolicies(pols || []);
       setDeployments(deps || []);
-      if (!activeSlug && tmpls.length > 0) {
-        setActiveSlug(tmpls[0].slug);
+      if (!activeSlug && visible.length > 0) {
+        setActiveSlug(visible[0].slug);
       }
     } finally {
       setBusy(false);
@@ -294,6 +302,12 @@ export function AdmxTemplatesView() {
     return templates.filter((x) => (x.group || 'custom') === groupFilter);
   }, [templates, groupFilter]);
 
+  // Only offer filter chips for groups that actually have visible templates.
+  const visibleGroups = useMemo(() => {
+    const present = new Set(templates.map((x) => x.group || 'custom'));
+    return (['browser', 'windows', 'custom'] as const).filter((g) => present.has(g));
+  }, [templates]);
+
   const filteredPolicies = useMemo(() => {
     const list = detail?.policies ?? [];
     const q = policySearch.trim().toLowerCase();
@@ -383,7 +397,7 @@ export function AdmxTemplatesView() {
               <Tile>
                 <h3 className="rmm-section-title">{t('admx.templates_title')} ({visibleTemplates.length})</h3>
                 <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-                  {(['all', 'browser', 'windows', 'custom'] as const).map((g) => (
+                  {(['all', ...visibleGroups] as readonly ('all' | 'browser' | 'windows' | 'custom')[]).map((g) => (
                     <Button
                       key={g}
                       kind="ghost"

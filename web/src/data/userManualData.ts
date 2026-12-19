@@ -847,13 +847,13 @@ detection_rule:
     group: 'automation',
     title: 'ADMX Templates',
     purpose:
-      'Browse, configure, preview, and enforce authentic Windows and browser Group Policy (.admx/.adml) settings on any enrolled computer—even standalone/workgroup machines with no Active Directory.',
+      'Browse, configure, preview, and enforce authentic browser and custom vendor Group Policy (.admx/.adml) settings on any enrolled computer—even standalone/workgroup machines with no Active Directory. Windows security hardening lives in the dedicated Security Baselines section.',
     procedures: [
       {
         title: 'Build a policy using a built-in ADMX bundle',
         steps: [
           'Open the ADMX Policy Builder tab.',
-          'Pick a template bundle (such as Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, or Microsoft Windows Security Baseline).',
+          'Pick a template bundle (Common Browser Baseline, Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, or an imported custom vendor template). Windows hardening is configured in the Security Baselines section; to manage Microsoft’s official Windows Security Baseline ADMX here, import it from Microsoft as a custom template.',
           'Use Filter policies to search by setting name or category.',
           'Enable or disable individual settings and fill in any requested inputs (text boxes, dropdowns, lists, or numbers).',
           'Click Preview to review the exact Windows Registry entries that will be enforced (and optionally export a .reg file).',

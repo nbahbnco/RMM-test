@@ -47,6 +47,13 @@ Group Policy XML:
   `inferRecommendedState` heuristics off the explain text — this powers the console's
   "Recommended Baseline" badges and "Apply Recommended in View".
 
+**Hidden built-in:** `windows-security-baseline` remains embedded and compilable
+(`ResolveOne`/`CompileBundle`/`CompileBaseline` all resolve it) but is *not listed*
+in the console's ADMX template browser — Windows hardening is configured through the
+dedicated Security Baselines section, whose engine compiles its pillars against this
+bundle. Teams that prefer Microsoft's official ADMX can upload it as a custom
+template. The console filters the slug out client-side (`HIDDEN_TEMPLATE_SLUGS`).
+
 **Built-ins vs custom:** the six embedded bundles (`builtinFS`, `builtinVendors/Groups/
 Order` maps for display ordering) are always parsed via `LoadAll` alongside custom rows
 fetched from `admx_templates`; custom sources are pure pass-through — the module stays
