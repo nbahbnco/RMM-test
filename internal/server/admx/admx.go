@@ -77,10 +77,14 @@ type EnumOption struct {
 
 // Element represents a configurable child input inside an ADMX <policy><elements> block.
 type Element struct {
-	ID            string       `json:"id"`
-	Type          string       `json:"type"` // text | decimal | qword | boolean | enum | list | multiText
-	Label         string       `json:"label"`
-	Key           string       `json:"key,omitempty"`
+	ID    string `json:"id"`
+	Type  string `json:"type"` // text | decimal | qword | boolean | enum | list | multiText
+	Label string `json:"label"`
+	Key   string `json:"key,omitempty"`
+	// FanoutKeys duplicates a list element's numbered values into additional
+	// registry subkeys (the common-browser-baseline universal policies use this
+	// to apply one URL block/allow list to several browsers at once).
+	FanoutKeys    []string     `json:"fanout_keys,omitempty"`
 	ValueName     string       `json:"value_name,omitempty"`
 	ValuePrefix   string       `json:"value_prefix,omitempty"`
 	Required      bool         `json:"required,omitempty"`
@@ -819,11 +823,18 @@ func parsePolicyElements(
 
 		case "list":
 			_ = dec.Skip()
+			var fanout []string
+			for _, k := range strings.Split(attr["fanout"], ";") {
+				if nk := normalizeRegKeyPath(k); nk != "" {
+					fanout = append(fanout, nk)
+				}
+			}
 			out = append(out, Element{
 				ID:            id,
 				Type:          "list",
 				Label:         lbl,
 				Key:           elemKey,
+				FanoutKeys:    fanout,
 				ValuePrefix:   attr["valuePrefix"],
 				Additive:      strings.EqualFold(attr["additive"], "true"),
 				ExplicitValue: strings.EqualFold(attr["explicitValue"], "true"),

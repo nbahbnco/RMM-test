@@ -19,8 +19,8 @@ func loadCommon(t *testing.T) *TemplateDetail {
 
 func TestCommonPasswordManagerFansOutToAllBrowsers(t *testing.T) {
 	td := loadCommon(t)
-	if len(td.Policies) != 3 {
-		t.Fatalf("expected 3 universal policies, got %d", len(td.Policies))
+	if len(td.Policies) != 6 {
+		t.Fatalf("expected 6 universal policies, got %d", len(td.Policies))
 	}
 	ops, err := CompileBundle([]PolicySelection{{
 		TemplateSlug: "common-browser-baseline",
@@ -129,6 +129,150 @@ func TestCommonDohSkipsEmptyOptionalProviderURL(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected interpolated ProviderURL, got %+v", ops)
+	}
+}
+
+func TestCommonPrivateBrowsingDisabledFansOut(t *testing.T) {
+	loadCommon(t)
+	ops, err := CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonPrivateBrowsingDisabled",
+		State:        "enabled",
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	want := map[string]string{
+		`Software\Policies\Google\Chrome`:       "IncognitoModeAvailability",
+		`Software\Policies\Microsoft\Edge`:      "InPrivateModeAvailability",
+		`Software\Policies\BraveSoftware\Brave`: "IncognitoModeAvailability",
+		`Software\Policies\Mozilla\Firefox`:     "DisablePrivateBrowsing",
+	}
+	if len(ops) != len(want) {
+		t.Fatalf("expected %d ops, got %d: %+v", len(want), len(ops), ops)
+	}
+	for _, op := range ops {
+		name, ok := want[op.KeyPath]
+		if !ok || op.ValueName != name || op.Value != "1" {
+			t.Fatalf("unexpected op: %+v", op)
+		}
+		delete(want, op.KeyPath)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing targets: %v", want)
+	}
+
+	// Disabled restores availability (0) everywhere.
+	ops, err = CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonPrivateBrowsingDisabled",
+		State:        "disabled",
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	for _, op := range ops {
+		if op.Value != "0" {
+			t.Fatalf("disabled state should write 0 everywhere, got %+v", op)
+		}
+	}
+}
+
+func TestCommonURLListFanoutNumberedValues(t *testing.T) {
+	loadCommon(t)
+	ops, err := CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonURLBlocklist",
+		State:        "enabled",
+		Elements:     map[string]any{"URLBlockList": "https://evil.example\nhttps://ads.example"},
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	// 4 subkeys x (1 create_key + 2 numbered values) = 12 ops.
+	if len(ops) != 12 {
+		t.Fatalf("expected 12 ops, got %d: %+v", len(ops), ops)
+	}
+	subkeys := map[string]bool{}
+	for _, op := range ops {
+		subkeys[op.KeyPath] = true
+		if op.Action == "set_value" && op.ValueType != "REG_SZ" {
+			t.Fatalf("list values must be REG_SZ: %+v", op)
+		}
+	}
+	for _, k := range []string{
+		`Software\Policies\Google\Chrome\URLBlocklist`,
+		`Software\Policies\Microsoft\Edge\URLBlocklist`,
+		`Software\Policies\BraveSoftware\Brave\URLBlocklist`,
+		`Software\Policies\Mozilla\Firefox\WebsiteFilter\Block`,
+	} {
+		if !subkeys[k] {
+			t.Fatalf("missing fan-out subkey %q", k)
+		}
+	}
+
+	// Allowlist: Chromium browsers only (Firefox has no equivalent).
+	ops, err = CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonURLAllowlist",
+		State:        "enabled",
+		Elements:     map[string]any{"URLAllowList": "https://intranet.corp"},
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	for _, op := range ops {
+		if strings.Contains(strings.ToLower(op.KeyPath), "firefox") {
+			t.Fatalf("allowlist must not target Firefox: %+v", op)
+		}
+	}
+
+	// Not Configured cleans up every fan-out subkey.
+	ops, err = CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonURLBlocklist",
+		State:        "not_configured",
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	deletions := 0
+	for _, op := range ops {
+		if op.Action == "delete_key" {
+			deletions++
+		}
+	}
+	if deletions != 4 {
+		t.Fatalf("expected 4 delete_key ops (one per subkey), got %d: %+v", deletions, ops)
+	}
+}
+
+func TestCommonDohDisabledMeansUnavailable(t *testing.T) {
+	loadCommon(t)
+	ops, err := CompileBundle([]PolicySelection{{
+		TemplateSlug: "common-browser-baseline",
+		PolicyName:   "CommonDnsOverHttps",
+		State:        "disabled",
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	var chromeOff, firefoxZero bool
+	for _, op := range ops {
+		// delete_value is fine only for the optional template/provider URL;
+		// the mode itself must be forced off.
+		if op.Action == "delete_value" && op.ValueName != "DnsOverHttpsTemplates" && op.ValueName != "ProviderURL" {
+			t.Fatalf("disabled state must force values off, not just delete: %+v", op)
+		}
+		if op.ValueName == "DnsOverHttpsMode" && op.Value == "off" {
+			chromeOff = true
+		}
+		if op.ValueName == "Enabled" && op.Value == "0" {
+			firefoxZero = true
+		}
+	}
+	if !chromeOff || !firefoxZero {
+		t.Fatalf("expected Chrome mode=off + Firefox Enabled=0, got %+v", ops)
 	}
 }
 

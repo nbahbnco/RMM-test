@@ -219,13 +219,15 @@ func cleanupElementsOps(hive string, pol *Policy, src string) []protocol.Registr
 	var ops []protocol.RegistryOperation
 	for _, el := range pol.Elements {
 		if el.Type == "list" {
-			if el.Key != "" && !strings.EqualFold(el.Key, pol.Key) {
-				ops = append(ops, protocol.RegistryOperation{
-					Action:      "delete_key",
-					Hive:        hive,
-					KeyPath:     el.Key,
-					SourceLabel: src,
-				})
+			for _, keyPath := range append([]string{el.Key}, el.FanoutKeys...) {
+				if keyPath != "" && !strings.EqualFold(keyPath, pol.Key) {
+					ops = append(ops, protocol.RegistryOperation{
+						Action:      "delete_key",
+						Hive:        hive,
+						KeyPath:     keyPath,
+						SourceLabel: src,
+					})
+				}
 			}
 			continue
 		}
@@ -471,29 +473,33 @@ func compileElement(hive string, el Element, rawVal any, hasVal bool, src string
 
 		items := toLines(rawVal)
 		var ops []protocol.RegistryOperation
-		if !el.Additive {
-			ops = append(ops, protocol.RegistryOperation{
-				Action:      "create_key",
-				Hive:        hive,
-				KeyPath:     el.Key,
-				ClearKey:    true,
-				SourceLabel: src,
-			})
-		}
-		for i, item := range items {
-			valName := strconv.Itoa(i + 1)
-			if el.ValuePrefix != "" {
-				valName = el.ValuePrefix + strconv.Itoa(i+1)
+		// The primary key plus any fan-out keys receive the same numbered values
+		// (universal cross-browser URL lists).
+		for _, keyPath := range append([]string{el.Key}, el.FanoutKeys...) {
+			if !el.Additive {
+				ops = append(ops, protocol.RegistryOperation{
+					Action:      "create_key",
+					Hive:        hive,
+					KeyPath:     keyPath,
+					ClearKey:    true,
+					SourceLabel: src,
+				})
 			}
-			ops = append(ops, protocol.RegistryOperation{
-				Action:      "set_value",
-				Hive:        hive,
-				KeyPath:     el.Key,
-				ValueName:   valName,
-				ValueType:   "REG_SZ",
-				Value:       item,
-				SourceLabel: src,
-			})
+			for i, item := range items {
+				valName := strconv.Itoa(i + 1)
+				if el.ValuePrefix != "" {
+					valName = el.ValuePrefix + strconv.Itoa(i+1)
+				}
+				ops = append(ops, protocol.RegistryOperation{
+					Action:      "set_value",
+					Hive:        hive,
+					KeyPath:     keyPath,
+					ValueName:   valName,
+					ValueType:   "REG_SZ",
+					Value:       item,
+					SourceLabel: src,
+				})
+			}
 		}
 		return ops, nil
 	}

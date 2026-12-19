@@ -13,7 +13,16 @@
       <string id="CommonPasswordManagerEnabled_Explain">Enables (1) or disables (0) the built-in password manager / saving-and-filling of passwords in Chrome, Edge, Brave and Firefox with one setting. Vendor-specific extras (e.g. Brave rewards, Firefox "offer to save logins") stay in their own templates.</string>
 
       <string id="CommonDnsOverHttps">DNS-over-HTTPS (all browsers)</string>
-      <string id="CommonDnsOverHttps_Explain">Enforces DNS-over-HTTPS across browsers that support it: Chrome (DnsOverHttpsMode=secure, optional provider template) and Firefox (DNSOverHTTPS Enabled + ProviderURL). Edge and Brave inherit their platform DoH defaults; tune them in their own templates if needed.</string>
+      <string id="CommonDnsOverHttps_Explain">Enforces DNS-over-HTTPS across browsers that support it: Chrome (DnsOverHttpsMode=secure, optional provider template) and Firefox (DNSOverHTTPS Enabled + ProviderURL). Disabled makes the option unavailable everywhere (Chrome DnsOverHttpsMode=off, Firefox Enabled=0) instead of falling back to browser defaults. Edge and Brave inherit their platform DoH defaults; tune them in their own templates if needed.</string>
+
+      <string id="CommonPrivateBrowsingDisabled">Incognito / private browsing (all browsers)</string>
+      <string id="CommonPrivateBrowsingDisabled_Explain">Enabled disables incognito/private mode in every supported browser at once: Chrome and Brave (IncognitoModeAvailability=1), Edge (InPrivateModeAvailability=1) and Firefox (DisablePrivateBrowsing=1). Disabled makes the modes available again (value 0). Not Configured removes the policy values entirely.</string>
+
+      <string id="CommonURLBlocklist">Blocked URLs (all browsers)</string>
+      <string id="CommonURLBlocklist_Explain">Applies the same list of blocked URL patterns (one per line) to Chrome, Edge and Brave (URLBlocklist) and Firefox (WebsiteFilter Block) in a single deployment. Per-browser pattern syntax differences are the vendor templates' responsibility.</string>
+
+      <string id="CommonURLAllowlist">Allowed URLs (Chromium browsers)</string>
+      <string id="CommonURLAllowlist_Explain">Applies the same list of allowed URL patterns (one per line) to Chrome, Edge and Brave (URLAllowlist). Firefox has no policy equivalent of an allowlist, so it is not covered; use its WebsiteFilter Block policy in the Firefox template instead.</string>
     </stringTable>
     <presentationTable>
       <presentation id="HomepageURL">
@@ -26,6 +35,16 @@
         <textBox refId="DohProviderURL">
           <label>DNS-over-HTTPS provider URL (optional)</label>
           <defaultValue>https://dns.cloudflare.com/dns-query</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="URLBlockList">
+        <textBox refId="URLBlockList">
+          <label>Blocked URL patterns (one per line)</label>
+        </textBox>
+      </presentation>
+      <presentation id="URLAllowList">
+        <textBox refId="URLAllowList">
+          <label>Allowed URL patterns (one per line)</label>
         </textBox>
       </presentation>
     </presentationTable>

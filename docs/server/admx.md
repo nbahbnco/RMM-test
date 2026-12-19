@@ -65,6 +65,11 @@ DB-free (the API supplies sources, exactly like catalog/`CustomSource`).
   password-manager / DoH setting to Chrome, Edge, Brave and Firefox). List-item
   string values support `{element:<id>}` interpolation from the technician's input;
   items that interpolate to empty are skipped (e.g. an optional DoH provider URL).
+  `list` elements additionally accept a `fanout="key1;key2;…"` attribute that
+  duplicates their numbered values into extra registry subkeys — the universal
+  URL block/allow policies use it to write the same pattern list into the
+  Chrome/Edge/Brave `URLBlocklist`/`URLAllowlist` subkeys and Firefox's
+  `WebsiteFilter\Block` at once (cleanup deletes every fan-out subkey).
   **`cleanupElementsOps`** — delete leftover values for elements *not* configured, so
   switching a policy can't leave stale half-state behind (the classic GPO headache).
   `enforced`/element-driven policies compile each configured element through

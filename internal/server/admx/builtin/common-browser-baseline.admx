@@ -58,12 +58,45 @@
         <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled"><value><decimal value="1"/></value></item>
         <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="ProviderURL"><value><string>{element:DohProviderURL}</string></value></item>
       </enabledList>
+      <!-- Disabled means the option is NOT available: force DoH off everywhere
+           instead of merely removing the policy values (which would leave the
+           browsers' defaults in control). -->
       <disabledList>
-        <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsMode"><value><delete/></value></item>
+        <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsMode"><value><string>off</string></value></item>
         <item key="Software\Policies\Google\Chrome" valueName="DnsOverHttpsTemplates"><value><delete/></value></item>
-        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled"><value><delete/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="Enabled"><value><decimal value="0"/></value></item>
         <item key="Software\Policies\Mozilla\Firefox\DNSOverHTTPS" valueName="ProviderURL"><value><delete/></value></item>
       </disabledList>
+    </policy>
+
+    <policy name="CommonPrivateBrowsingDisabled" class="Both" displayName="$(string.CommonPrivateBrowsingDisabled)" explainText="$(string.CommonPrivateBrowsingDisabled_Explain)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
+      <enabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="IncognitoModeAvailability"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\Microsoft\Edge" valueName="InPrivateModeAvailability"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="IncognitoModeAvailability"><value><decimal value="1"/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox" valueName="DisablePrivateBrowsing"><value><decimal value="1"/></value></item>
+      </enabledList>
+      <disabledList>
+        <item key="Software\Policies\Google\Chrome" valueName="IncognitoModeAvailability"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\Microsoft\Edge" valueName="InPrivateModeAvailability"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\BraveSoftware\Brave" valueName="IncognitoModeAvailability"><value><decimal value="0"/></value></item>
+        <item key="Software\Policies\Mozilla\Firefox" valueName="DisablePrivateBrowsing"><value><decimal value="0"/></value></item>
+      </disabledList>
+    </policy>
+
+    <policy name="CommonURLBlocklist" class="Both" displayName="$(string.CommonURLBlocklist)" explainText="$(string.CommonURLBlocklist_Explain)" presentation="$(presentation.URLBlockList)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
+      <elements>
+        <list id="URLBlockList" key="Software\Policies\Google\Chrome\URLBlocklist" fanout="Software\Policies\Microsoft\Edge\URLBlocklist;Software\Policies\BraveSoftware\Brave\URLBlocklist;Software\Policies\Mozilla\Firefox\WebsiteFilter\Block" />
+      </elements>
+    </policy>
+
+    <policy name="CommonURLAllowlist" class="Both" displayName="$(string.CommonURLAllowlist)" explainText="$(string.CommonURLAllowlist_Explain)" presentation="$(presentation.URLAllowList)" key="Software\Policies\Google\Chrome">
+      <parentCategory ref="cb_common" />
+      <elements>
+        <list id="URLAllowList" key="Software\Policies\Google\Chrome\URLAllowlist" fanout="Software\Policies\Microsoft\Edge\URLAllowlist;Software\Policies\BraveSoftware\Brave\URLAllowlist" />
+      </elements>
     </policy>
   </policies>
 </policyDefinitions>
