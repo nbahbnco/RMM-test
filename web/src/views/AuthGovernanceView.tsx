@@ -188,10 +188,10 @@ export function AuthGovernanceView() {
         body: JSON.stringify(settings),
       });
       setSettings(updated);
-      notify('success', 'Auth & governance settings saved');
+      notify('success', t('authgov.notify.saved'));
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Save settings failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -260,7 +260,7 @@ export function AuthGovernanceView() {
 
   const handleSaveOidc = async () => {
     if (!oidcForm.name.trim() || !oidcForm.issuer_url.trim() || !oidcForm.client_id.trim()) {
-      notify('warning', 'Missing fields', 'Name, Issuer URL, and Client ID are required.');
+      notify('warning', t('authgov.notify.missing_fields'), 'Name, Issuer URL, and Client ID are required.');
       return;
     }
     try {
@@ -279,7 +279,7 @@ export function AuthGovernanceView() {
       await loadAll();
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Save OIDC provider failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.save_provider_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -287,10 +287,10 @@ export function AuthGovernanceView() {
     if (!window.confirm(`Delete OIDC provider "${p.name}"?`)) return;
     try {
       await apiJSON(`/api/v1/auth/providers/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
-      notify('success', 'OIDC provider deleted', p.name);
+      notify('success', t('authgov.notify.provider_deleted'), p.name);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.delete_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -324,10 +324,10 @@ export function AuthGovernanceView() {
             password: userForm.password || undefined,
           }),
         });
-        notify('success', 'User updated', userForm.email);
+        notify('success', t('authgov.notify.user_updated'), userForm.email);
       } else {
         if (!userForm.email.trim() || !userForm.password) {
-          notify('warning', 'Email and password are required');
+          notify('warning', t('authgov.notify.email_password_required'));
           return;
         }
         await apiJSON('/api/v1/auth/users', {
@@ -339,12 +339,12 @@ export function AuthGovernanceView() {
             password: userForm.password,
           }),
         });
-        notify('success', 'Local user created', userForm.email);
+        notify('success', t('authgov.notify.user_created'), userForm.email);
       }
       setUserModalOpen(false);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Save user failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.save_user_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -352,10 +352,10 @@ export function AuthGovernanceView() {
     if (!window.confirm(`Delete user "${u.email}"?`)) return;
     try {
       await apiJSON(`/api/v1/auth/users/${encodeURIComponent(u.id)}`, { method: 'DELETE' });
-      notify('success', 'User deleted', u.email);
+      notify('success', t('authgov.notify.user_deleted'), u.email);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Delete user failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.delete_user_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -396,7 +396,7 @@ export function AuthGovernanceView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="Auth and governance sections">
+        <TabList aria-label={t('authgov.aria.sections')}>
           <Tab>Settings &amp; OIDC ({providers.length})</Tab>
           <Tab>Users ({users.length})</Tab>
           <Tab>Script Approvals ({approvals.filter((a) => a.status === 'pending').length})</Tab>
@@ -419,19 +419,19 @@ export function AuthGovernanceView() {
                   <Stack gap={4}>
                     <Toggle
                       id="auth-enforce"
-                      labelText="Enforce Authentication & RBAC (disable Open Mode)"
+                      labelText={t('authgov.setting.enforce_auth')}
                       toggled={settings.enforce_auth}
                       onToggle={(v) => setSettings({ ...settings, enforce_auth: v })}
                     />
                     <Toggle
                       id="auth-local"
-                      labelText="Allow Local Break-Glass Password Login"
+                      labelText={t('authgov.setting.breakglass')}
                       toggled={settings.allow_local_login}
                       onToggle={(v) => setSettings({ ...settings, allow_local_login: v })}
                     />
                     <Toggle
                       id="auth-4eyes"
-                      labelText="Require Two-Person Script Approval (4-Eyes)"
+                      labelText={t('authgov.setting.two_person')}
                       toggled={settings.require_script_approval}
                       onToggle={(v) => setSettings({ ...settings, require_script_approval: v })}
                     />
@@ -460,7 +460,7 @@ export function AuthGovernanceView() {
                 </div>
               </Tile>
 
-              <TableContainer title="OIDC / SSO Identity Providers">
+              <TableContainer title={t('authgov.providers.title')}>
                 <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                   <Button kind="primary" size="sm" renderIcon={Add} onClick={openCreateOidc}>
                     Add OIDC Provider
@@ -469,9 +469,9 @@ export function AuthGovernanceView() {
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
-                      <TableHeader>Provider</TableHeader>
-                      <TableHeader>Issuer URL</TableHeader>
-                      <TableHeader>Default Role / Claim</TableHeader>
+                      <TableHeader>{t('authgov.col.provider')}</TableHeader>
+                      <TableHeader>{t('authgov.col.issuer_url')}</TableHeader>
+                      <TableHeader>{t('authgov.col.default_role_claim')}</TableHeader>
                       <TableHeader>{t('common.status')}</TableHeader>
                       <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
@@ -479,7 +479,7 @@ export function AuthGovernanceView() {
                   <TableBody>
                     {providers.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5}>No OIDC providers configured.</TableCell>
+                        <TableCell colSpan={5}>{t('authgov.empty.providers')}</TableCell>
                       </TableRow>
                     ) : (
                       providers.map((p) => (
@@ -516,7 +516,7 @@ export function AuthGovernanceView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Console Users (Local & OIDC)">
+            <TableContainer title={t('authgov.users.title')}>
               <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Button kind="primary" size="sm" renderIcon={Add} onClick={openCreateUser}>
                   Create Local User
@@ -525,11 +525,11 @@ export function AuthGovernanceView() {
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Email / Name</TableHeader>
-                    <TableHeader>Role</TableHeader>
+                    <TableHeader>{t('authgov.col.email_name')}</TableHeader>
+                    <TableHeader>{t('authgov.col.role')}</TableHeader>
                     <TableHeader>{t('common.source')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Last Login</TableHeader>
+                    <TableHeader>{t('authgov.col.last_login')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -568,11 +568,11 @@ export function AuthGovernanceView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Two-Person Script Approval Queue">
+            <TableContainer title={t('authgov.approvals.title')}>
               <div className="rmm-row" style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Select
                   id="approval-status"
-                  labelText="Status Filter"
+                  labelText={t('authgov.filter.status')}
                   size="sm"
                   value={approvalFilter}
                   onChange={(e) => setApprovalFilter(e.target.value)}
@@ -587,17 +587,17 @@ export function AuthGovernanceView() {
                 <TableHead>
                   <TableRow>
                     <TableHeader>Script</TableHeader>
-                    <TableHeader>Requester</TableHeader>
-                    <TableHeader>Targets</TableHeader>
+                    <TableHeader>{t('authgov.col.requester')}</TableHeader>
+                    <TableHeader>{t('authgov.col.targets')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>{t('common.created')}</TableHeader>
-                    <TableHeader>Review</TableHeader>
+                    <TableHeader>{t('authgov.col.review')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {approvals.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6}>No approval requests match this filter.</TableCell>
+                      <TableCell colSpan={6}>{t('authgov.empty.approvals')}</TableCell>
                     </TableRow>
                   ) : (
                     approvals.map((ap) => (
@@ -630,13 +630,13 @@ export function AuthGovernanceView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Immutable Audit Trail">
+            <TableContainer title={t('authgov.audit.title')}>
               <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Search
                   id="audit-search"
                   size="sm"
-                  labelText="Search audit logs"
-                  placeholder="Search actor, action, target ID, or JSON details…"
+                  labelText={t('authgov.filter.audit')}
+                  placeholder={t('authgov.filter.audit_ph')}
                   value={auditQuery}
                   onChange={(e) => setAuditQuery(e.target.value)}
                 />
@@ -647,8 +647,8 @@ export function AuthGovernanceView() {
                     <TableHeader>{t('common.time')}</TableHeader>
                     <TableHeader>Actor</TableHeader>
                     <TableHeader>{t('common.action')}</TableHeader>
-                    <TableHeader>Target</TableHeader>
-                    <TableHeader>Details</TableHeader>
+                    <TableHeader>{t('authgov.col.target')}</TableHeader>
+                    <TableHeader>{t('authgov.col.details')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -689,30 +689,30 @@ export function AuthGovernanceView() {
           </div>
           <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
             <div style={{ flex: 1 }}>
-              <TextInput id="oidc-issuer" labelText="Issuer URL" value={oidcForm.issuer_url} onChange={(e) => setOidcForm({ ...oidcForm, issuer_url: e.target.value })} />
+              <TextInput id="oidc-issuer" labelText={t('authgov.col.issuer_url')} value={oidcForm.issuer_url} onChange={(e) => setOidcForm({ ...oidcForm, issuer_url: e.target.value })} />
             </div>
             <Button kind="secondary" size="md" onClick={() => void handleProbeDiscovery()}>
               Test Discovery
             </Button>
           </div>
-          {probeMsg && <InlineNotification kind="info" lowContrast hideCloseButton title="Discovery Result" subtitle={probeMsg} />}
+          {probeMsg && <InlineNotification kind="info" lowContrast hideCloseButton title={t('authgov.oidc.discovery')} subtitle={probeMsg} />}
           <div className="rmm-grid-2">
             <TextInput id="oidc-cid" labelText="Client ID" value={oidcForm.client_id} onChange={(e) => setOidcForm({ ...oidcForm, client_id: e.target.value })} />
-            <TextInput id="oidc-csec" type="password" labelText="Client Secret (leave blank to keep)" value={oidcForm.client_secret} onChange={(e) => setOidcForm({ ...oidcForm, client_secret: e.target.value })} />
+            <TextInput id="oidc-csec" type="password" labelText={t('authgov.oidc.client_secret')} value={oidcForm.client_secret} onChange={(e) => setOidcForm({ ...oidcForm, client_secret: e.target.value })} />
           </div>
-          <TextInput id="oidc-redir" labelText="Redirect URL" value={oidcForm.redirect_url} onChange={(e) => setOidcForm({ ...oidcForm, redirect_url: e.target.value })} />
+          <TextInput id="oidc-redir" labelText={t('authgov.oidc.redirect_url')} value={oidcForm.redirect_url} onChange={(e) => setOidcForm({ ...oidcForm, redirect_url: e.target.value })} />
           <div className="rmm-grid-2">
-            <TextInput id="oidc-claim" labelText="Group Claim" value={oidcForm.group_claim} onChange={(e) => setOidcForm({ ...oidcForm, group_claim: e.target.value })} />
-            <Select id="oidc-role" labelText="Default Role" value={oidcForm.default_role} onChange={(e) => setOidcForm({ ...oidcForm, default_role: e.target.value })}>
+            <TextInput id="oidc-claim" labelText={t('authgov.oidc.group_claim')} value={oidcForm.group_claim} onChange={(e) => setOidcForm({ ...oidcForm, group_claim: e.target.value })} />
+            <Select id="oidc-role" labelText={t('authgov.oidc.default_role')} value={oidcForm.default_role} onChange={(e) => setOidcForm({ ...oidcForm, default_role: e.target.value })}>
               <SelectItem value="deny" text="Deny (require group match)" />
               <SelectItem value="viewer" text="Viewer" />
               <SelectItem value="operator" text="Operator" />
               <SelectItem value="admin" text="Admin" />
             </Select>
           </div>
-          <TextInput id="oidc-adm" labelText="Admin Groups (comma-separated)" value={oidcForm.admin_groups} onChange={(e) => setOidcForm({ ...oidcForm, admin_groups: e.target.value })} />
-          <TextInput id="oidc-op" labelText="Operator Groups (comma-separated)" value={oidcForm.operator_groups} onChange={(e) => setOidcForm({ ...oidcForm, operator_groups: e.target.value })} />
-          <Toggle id="oidc-en" labelText="Provider Enabled" toggled={oidcForm.enabled} onToggle={(v) => setOidcForm({ ...oidcForm, enabled: v })} />
+          <TextInput id="oidc-adm" labelText={t('authgov.oidc.admin_groups')} value={oidcForm.admin_groups} onChange={(e) => setOidcForm({ ...oidcForm, admin_groups: e.target.value })} />
+          <TextInput id="oidc-op" labelText={t('authgov.oidc.operator_groups')} value={oidcForm.operator_groups} onChange={(e) => setOidcForm({ ...oidcForm, operator_groups: e.target.value })} />
+          <Toggle id="oidc-en" labelText={t('authgov.oidc.enabled')} toggled={oidcForm.enabled} onToggle={(v) => setOidcForm({ ...oidcForm, enabled: v })} />
         </Stack>
       </Modal>
 
@@ -725,16 +725,16 @@ export function AuthGovernanceView() {
         onRequestSubmit={() => void handleSaveUser()}
       >
         <Stack gap={4}>
-          <TextInput id="usr-email" labelText="Email" disabled={Boolean(editingUserId)} value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
+          <TextInput id="usr-email" labelText={t('authgov.users.email')} disabled={Boolean(editingUserId)} value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
           <TextInput id="usr-name" labelText={t('common.display_name')} value={userForm.display_name} onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })} />
-          <Select id="usr-role" labelText="Role" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
+          <Select id="usr-role" labelText={t('authgov.col.role')} value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
             <SelectItem value="admin" text="Admin" />
             <SelectItem value="operator" text="Operator" />
             <SelectItem value="viewer" text="Viewer" />
           </Select>
           <TextInput id="usr-pass" type="password" labelText={editingUserId ? 'Reset Password (optional)' : 'Password'} value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
           {editingUserId && (
-            <Toggle id="usr-en" labelText="Account Enabled" toggled={userForm.enabled} onToggle={(v) => setUserForm({ ...userForm, enabled: v })} />
+            <Toggle id="usr-en" labelText={t('authgov.users.enabled')} toggled={userForm.enabled} onToggle={(v) => setUserForm({ ...userForm, enabled: v })} />
           )}
         </Stack>
       </Modal>
@@ -751,7 +751,7 @@ export function AuthGovernanceView() {
         {reviewItem && (
           <Stack gap={4}>
             <div>
-              <strong>Requester:</strong> {reviewItem.requester_actor} · <strong>Targets:</strong> {reviewItem.target_summary}
+              <strong>{t('authgov.label.requester')}</strong> {reviewItem.requester_actor} · <strong>{t('authgov.label.targets')}</strong> {reviewItem.target_summary}
             </div>
             <pre className="rmm-drawer-pre" style={{ background: '#161616', padding: '0.75rem', borderRadius: 2 }}>
               {reviewItem.script_body}
@@ -760,7 +760,7 @@ export function AuthGovernanceView() {
               <>
                 <TextInput
                   id="approval-note"
-                  labelText="Review Decision Note"
+                  labelText={t('authgov.approvals.decision_note')}
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
                 />
