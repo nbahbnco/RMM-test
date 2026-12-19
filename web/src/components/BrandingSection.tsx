@@ -4,6 +4,7 @@ import { Reset, Save, TrashCan, Upload } from '@carbon/icons-react';
 import { apiJSON } from '../api/client';
 import type { UIBranding } from '../api/types';
 import { useConsole } from '../context/ConsoleContext';
+import { useI18n } from '../i18n';
 import { contrastText, DEFAULT_BRANDING, isValidHex } from './brandingTheme';
 
 function ColorField({
@@ -51,6 +52,7 @@ function ColorField({
 }
 
 export function BrandingSection() {
+  const { t } = useI18n();
   const { branding, setBranding, notify } = useConsole();
 
   const [lightPrimary, setLightPrimary] = useState(branding.light_primary);
@@ -77,7 +79,7 @@ export function BrandingSection() {
 
   const handleSaveColors = async () => {
     if (!colorsValid) {
-      notify('warning', 'Invalid hex color', 'All four colors must use #RRGGBB format.');
+      notify('warning', t('settings.branding.invalid_hex'), t('settings.branding.invalid_hex_detail'));
       return;
     }
     setBusy(true);
@@ -92,9 +94,9 @@ export function BrandingSection() {
         }),
       });
       setBranding(updated);
-      notify('success', 'Branding colors saved', 'Applied live across Light (g10) and Dark (g100) modes.');
+      notify('success', t('settings.branding.notify_saved'), 'Applied live across Light (g10) and Dark (g100) modes.');
     } catch (ex) {
-      notify('error', 'Failed to save branding', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('settings.branding.notify_save_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -108,9 +110,9 @@ export function BrandingSection() {
         body: JSON.stringify({ reset: true }),
       });
       setBranding(updated);
-      notify('success', 'Reset to Carbon defaults', 'Default IBM Carbon v11 colors restored.');
+      notify('success', t('settings.branding.reset'), t('settings.branding.reset_detail'));
     } catch (ex) {
-      notify('error', 'Failed to reset branding', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('settings.branding.notify_reset_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -119,7 +121,7 @@ export function BrandingSection() {
   const handleUploadAsset = async (kind: 'icon' | 'favicon', file: File | null) => {
     if (!file) return;
     if (file.size > 512 * 1024) {
-      notify('warning', 'File too large', 'Maximum allowed size is 512 KB.');
+      notify('warning', t('settings.branding.notify_file_too_large'), t('settings.branding.file_too_large_detail'));
       return;
     }
     const fd = new FormData();
@@ -169,8 +171,7 @@ export function BrandingSection() {
               Branding &amp; Custom Theme
             </h2>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
-              Upload a header icon and browser favicon (PNG, SVG, ICO, WebP, JPEG up to 512 KB) and customize primary and
-              secondary colors separately for Light and Dark modes.
+              {t('settings.branding.section_hint')}
             </p>
           </div>
           <Tag size="sm" type="blue">
@@ -183,7 +184,7 @@ export function BrandingSection() {
           <div style={{ border: '1px solid var(--cds-border-subtle-01)', padding: '0.85rem', background: 'var(--cds-layer-02)' }}>
             <Stack gap={3}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>Brand Icon (Header)</strong>
+                <strong>{t('settings.branding.icon')}</strong>
                 <Tag size="sm" type={branding.has_icon ? 'green' : 'cool-gray'}>
                   {branding.has_icon ? 'Custom' : 'None'}
                 </Tag>
@@ -199,7 +200,7 @@ export function BrandingSection() {
                     background: '#f4f4f4',
                     border: '1px solid #c6c6c6',
                   }}
-                  title="Preview on Light"
+                  title={t('settings.branding.preview_light')}
                 >
                   {branding.has_icon && branding.icon_url ? (
                     <img src={branding.icon_url} alt="Brand icon light" style={{ maxWidth: '30px', maxHeight: '30px', objectFit: 'contain' }} />
@@ -217,7 +218,7 @@ export function BrandingSection() {
                     background: '#161616',
                     border: '1px solid #393939',
                   }}
-                  title="Preview on Dark"
+                  title={t('settings.branding.preview_dark')}
                 >
                   {branding.has_icon && branding.icon_url ? (
                     <img src={branding.icon_url} alt="Brand icon dark" style={{ maxWidth: '30px', maxHeight: '30px', objectFit: 'contain' }} />
@@ -259,7 +260,7 @@ export function BrandingSection() {
           <div style={{ border: '1px solid var(--cds-border-subtle-01)', padding: '0.85rem', background: 'var(--cds-layer-02)' }}>
             <Stack gap={3}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>Favicon (Browser Tab)</strong>
+                <strong>{t('settings.branding.favicon')}</strong>
                 <Tag size="sm" type={branding.has_favicon ? 'green' : 'cool-gray'}>
                   {branding.has_favicon ? 'Custom' : 'Default'}
                 </Tag>
@@ -275,7 +276,7 @@ export function BrandingSection() {
                     background: 'var(--cds-layer-01)',
                     border: '1px solid var(--cds-border-subtle-01)',
                   }}
-                  title="Favicon preview"
+                  title={t('settings.branding.favicon_preview')}
                 >
                   <img
                     src={branding.has_favicon && branding.favicon_url ? branding.favicon_url : '/favicon.svg'}
@@ -320,7 +321,7 @@ export function BrandingSection() {
           <div style={{ border: '1px solid var(--cds-border-subtle-01)', padding: '0.85rem', background: 'var(--cds-layer-02)' }}>
             <Stack gap={3}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>Light Mode Colors (g10)</strong>
+                <strong>{t('settings.branding.light_colors')}</strong>
                 <span className="rmm-mono" style={{ fontSize: '0.72rem', color: 'var(--cds-text-secondary)' }}>
                   default {DEFAULT_BRANDING.light_primary} / {DEFAULT_BRANDING.light_secondary}
                 </span>
@@ -375,7 +376,7 @@ export function BrandingSection() {
           <div style={{ border: '1px solid var(--cds-border-subtle-01)', padding: '0.85rem', background: 'var(--cds-layer-02)' }}>
             <Stack gap={3}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>Dark Mode Colors (g100)</strong>
+                <strong>{t('settings.branding.dark_colors')}</strong>
                 <span className="rmm-mono" style={{ fontSize: '0.72rem', color: 'var(--cds-text-secondary)' }}>
                   default {DEFAULT_BRANDING.dark_primary} / {DEFAULT_BRANDING.dark_secondary}
                 </span>
@@ -445,7 +446,7 @@ export function BrandingSection() {
             disabled={busy}
             onClick={() => void handleResetColors()}
           >
-            Reset to Carbon Defaults
+            {t('settings.branding.reset')}
           </Button>
         </div>
       </Stack>
