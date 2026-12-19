@@ -424,9 +424,9 @@ export function AdmxTemplatesView() {
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                          <div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
                             <strong>{pol.display_name}</strong>
-                            <div className="rmm-mono" style={{ fontSize: '0.7rem', color: 'var(--cds-text-secondary)' }}>
+                            <div className="rmm-mono" style={{ fontSize: '0.7rem', color: 'var(--cds-text-secondary)', wordBreak: 'break-all', lineHeight: 1.5 }}>
                               {pol.category_path || pol.class} · {pol.key}
                             </div>
                             {pol.explain_text && (
@@ -435,20 +435,23 @@ export function AdmxTemplatesView() {
                               </div>
                             )}
                           </div>
-                          <Select
-                            id={`pol-${pol.name}`}
-                            labelText=""
-                            hideLabel
-                            size="sm"
-                            value={st}
-                            onChange={(e) =>
-                              setPolicyState(pol, e.target.value as 'enabled' | 'disabled' | 'not_configured')
-                            }
-                          >
-                            <SelectItem value="not_configured" text="Not Configured" />
-                            <SelectItem value="enabled" text="Enabled" />
-                            <SelectItem value="disabled" text="Disabled" />
-                          </Select>
+                          <div style={{ flexShrink: 0, width: '11rem' }}>
+                            <Select
+                              id={`pol-${pol.name}`}
+                              labelText=""
+                              hideLabel
+                              size="sm"
+                              style={{ width: '100%' }}
+                              value={st}
+                              onChange={(e) =>
+                                setPolicyState(pol, e.target.value as 'enabled' | 'disabled' | 'not_configured')
+                              }
+                            >
+                              <SelectItem value="not_configured" text="Not Configured" />
+                              <SelectItem value="enabled" text="Enabled" />
+                              <SelectItem value="disabled" text="Disabled" />
+                            </Select>
+                          </div>
                         </div>
 
                         {st === 'enabled' && (pol.elements || []).length > 0 && (
