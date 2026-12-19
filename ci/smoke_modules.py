@@ -548,7 +548,13 @@ def main() -> int:
 
         # ISO 27001 exports (CSV, PDF, XLSX, ODS + user_id scoped)
         c_csv, csv_b, csv_h = api.call_raw("GET", "/api/v1/audit-logs/export?format=csv&lang=en", content_type=None)
-        csv_ok = c_csv == 200 and "text/csv" in csv_h.get("content-type", "") and b"Impact" in csv_b and b"ISO/IEC 27001:2022" in csv_b
+        csv_ok = (
+            c_csv == 200
+            and "text/csv" in csv_h.get("content-type", "")
+            and b"impact" in csv_b
+            and b"iso_control" in csv_b
+            and b"ISO/IEC 27001:2022" in csv_b
+        )
 
         c_pdf, pdf_b, _ = api.call_raw("GET", "/api/v1/audit-logs/export?format=pdf&lang=es", content_type=None)
         pdf_ok = c_pdf == 200 and pdf_b.startswith(b"%PDF-") and b"%%EOF" in pdf_b[-64:]
