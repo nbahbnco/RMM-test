@@ -194,24 +194,25 @@ export function YamlTemplateEditor({
         }}
       >
         <span style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-          Template YAML Definition · Press <span className="rmm-mono">Ctrl+Space</span> for autocomplete ·{' '}
-          <span className="rmm-mono">Tab</span> inserts 2 spaces
+          {t('yaml.editor.title')} · {t('yaml.editor.hint_press')}{' '}
+          <span className="rmm-mono">Ctrl+Space</span> {t('yaml.editor.hint_autocomplete')}{' '}
+          <span className="rmm-mono">Tab</span> {t('yaml.editor.hint_indent')}
         </span>
         <div className="rmm-row" style={{ gap: '0.375rem' }}>
           {errorCount === 0 && warningCount === 0 ? (
             <Tag size="sm" type="green">
-              Syntax OK
+              {t('yaml.editor.syntax_ok')}
             </Tag>
           ) : (
             <>
               {errorCount > 0 && (
                 <Tag size="sm" type="red">
-                  {errorCount} error{errorCount > 1 ? 's' : ''}
+                  {errorCount > 1 ? t('yaml.editor.error_many', { count: errorCount }) : t('yaml.editor.error_one', { count: errorCount })}
                 </Tag>
               )}
               {warningCount > 0 && (
                 <Tag size="sm" type="warm-gray">
-                  {warningCount} warning{warningCount > 1 ? 's' : ''}
+                  {warningCount > 1 ? t('yaml.editor.warning_many', { count: warningCount }) : t('yaml.editor.warning_one', { count: warningCount })}
                 </Tag>
               )}
             </>
@@ -296,7 +297,7 @@ export function YamlTemplateEditor({
               onClick={() => jumpToLine(d.line)}
             >
               <Tag size="sm" type={d.severity === 'error' ? 'red' : 'warm-gray'}>
-                Line {d.line}
+                {t('yaml.diag.line', { line: d.line })}
               </Tag>
               <span>{d.message}</span>
             </button>

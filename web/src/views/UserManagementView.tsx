@@ -581,9 +581,9 @@ export function UserManagementView() {
                   onChange={(e) => setRoleFilter(e.target.value)}
                 >
                   <SelectItem value="all" text={t('users.filter.all_roles')} />
-                  <SelectItem value="admin" text="Admin" />
-                  <SelectItem value="operator" text="Operator" />
-                  <SelectItem value="viewer" text="Viewer" />
+                  <SelectItem value="admin" text={t('common.role.admin')} />
+                  <SelectItem value="operator" text={t('common.role.operator')} />
+                  <SelectItem value="viewer" text={t('common.role.viewer')} />
                 </Select>
                 <Select
                   id="users-status-filter"
@@ -916,7 +916,12 @@ export function UserManagementView() {
                         format: lastExport.format.toUpperCase(),
                         file: lastExport.fileName,
                       })}
-                      subtitle={`ID: ${lastExport.reportId} · Records: ${lastExport.recordCount}/${lastExport.totalCount} · SHA-256: ${lastExport.sha256}`}
+                      subtitle={t('users.audit.last_export_meta', {
+                        id: lastExport.reportId,
+                        records: lastExport.recordCount,
+                        total: lastExport.totalCount,
+                        sha: lastExport.sha256,
+                      })}
                       onCloseButtonClick={() => setLastExport(null)}
                     />
                   )}
@@ -945,7 +950,7 @@ export function UserManagementView() {
                       <TableHeader>{t('common.time')}</TableHeader>
                       <TableHeader>{t('users.audit.col_control')}</TableHeader>
                       <TableHeader>{t('users.audit.col_impact')}</TableHeader>
-                      <TableHeader>Actor</TableHeader>
+                      <TableHeader>{t('common.actor')}</TableHeader>
                       <TableHeader>{t('common.action')}</TableHeader>
                       <TableHeader>{t('authgov.col.target')}</TableHeader>
                       <TableHeader>{t('authgov.col.details')}</TableHeader>
@@ -1112,9 +1117,9 @@ export function UserManagementView() {
             value={userForm.role}
             onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
           >
-            <SelectItem value="admin" text="Admin" />
-            <SelectItem value="operator" text="Operator" />
-            <SelectItem value="viewer" text="Viewer" />
+            <SelectItem value="admin" text={t('common.role.admin')} />
+            <SelectItem value="operator" text={t('common.role.operator')} />
+            <SelectItem value="viewer" text={t('common.role.viewer')} />
           </Select>
           <FilterableMultiSelect
             id="um-allowed-orgs"

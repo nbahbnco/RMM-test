@@ -146,7 +146,7 @@ export function WindowsUpdatesView() {
         method: 'POST',
         body: JSON.stringify({ agent_ids: ids, include_optional: true, include_drivers: false }),
       });
-      notify('success', t('updates.notify.scan_dispatched'), `${res.jobs?.length ?? 0} job(s)`);
+      notify('success', t('updates.notify.scan_dispatched'), t('updates.notify.jobs_count', { count: res.jobs?.length ?? 0 }));
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
     } catch (ex) {
       notify('error', t('updates.notify.scan_failed'), ex instanceof Error ? ex.message : String(ex));
@@ -187,7 +187,7 @@ export function WindowsUpdatesView() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify('success', t('updates.notify.rollout_queued'), `${res.deployments?.length ?? 0} endpoint(s)`);
+      notify('success', t('updates.notify.rollout_queued'), t('updates.notify.endpoints_count', { count: res.deployments?.length ?? 0 }));
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       setDeployOpen(false);
       await loadAll();
@@ -225,13 +225,13 @@ export function WindowsUpdatesView() {
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Play} onClick={() => setDeployOpen(true)}>
-            Deploy Updates
+            {t('updates.action.deploy_updates')}
           </Button>
           <Button kind="secondary" size="md" renderIcon={Search} onClick={() => void handleScan()}>
-            Scan Fleet
+            {t('updates.action.scan_fleet')}
           </Button>
           <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         </div>
       </div>
@@ -242,7 +242,7 @@ export function WindowsUpdatesView() {
           <div className="rmm-kpi-value">
             {overview?.scanned_hosts ?? 0} / {overview?.total_windows_hosts ?? 0}
           </div>
-          <div className="rmm-kpi-sub">{overview?.online_hosts ?? 0} online</div>
+          <div className="rmm-kpi-sub">{t('updates.kpi.online', { count: overview?.online_hosts ?? 0 })}</div>
         </Tile>
         <Tile className="rmm-kpi-tile rmm-kpi-tile--success">
           <div className="rmm-kpi-label">{t('updates.kpi.compliant')}</div>
@@ -252,19 +252,19 @@ export function WindowsUpdatesView() {
         <Tile className="rmm-kpi-tile">
           <div className="rmm-kpi-label">{t('updates.kpi.security_pending')}</div>
           <div className="rmm-kpi-value">{overview?.security_pending_hosts ?? 0}</div>
-          <div className="rmm-kpi-sub">{overview?.total_security_updates ?? 0} security KBs pending</div>
+          <div className="rmm-kpi-sub">{t('updates.kpi.security_kb_pending', { count: overview?.total_security_updates ?? 0 })}</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
           <div className="rmm-kpi-label">{t('updates.kpi.reboot_required')}</div>
           <div className="rmm-kpi-value">{overview?.reboot_pending_hosts ?? 0}</div>
-          <div className="rmm-kpi-sub">{overview?.total_pending_updates ?? 0} total updates pending</div>
+          <div className="rmm-kpi-sub">{t('updates.kpi.updates_pending', { count: overview?.total_pending_updates ?? 0 })}</div>
         </Tile>
       </div>
 
       <Tabs>
         <TabList aria-label={t('updates.aria.tabs')}>
-          <Tab>Endpoint Compliance ({overview?.endpoints?.length ?? 0})</Tab>
-          <Tab>Rollout Deployments ({deployments.length})</Tab>
+          <Tab>{t('updates.tab.endpoint_compliance')} ({overview?.endpoints?.length ?? 0})</Tab>
+          <Tab>{t('updates.tab.rollout_deployments')} ({deployments.length})</Tab>
         </TabList>
 
         <TabPanels>
@@ -299,7 +299,7 @@ export function WindowsUpdatesView() {
                           {ep.security_count} / {ep.critical_count} / {ep.pending_count}
                         </TableCell>
                         <TableCell>{ep.wu_service_status || '-'}</TableCell>
-                        <TableCell>{ep.scanned_at ? formatRelativeTime(ep.scanned_at) : 'Never'}</TableCell>
+                        <TableCell>{ep.scanned_at ? formatRelativeTime(ep.scanned_at) : t('updates.never_scanned')}</TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             <Button kind="ghost" size="sm" renderIcon={View} onClick={() => void inspectAgent(ep.agent_id)}>{t('updates.action.inspect')}</Button>
@@ -351,7 +351,7 @@ export function WindowsUpdatesView() {
                                 await loadAll();
                               }}
                             >
-                              Retry
+                              {t('updates.action.retry')}
                             </Button>
                             <Button
                               kind="danger--ghost"
@@ -362,7 +362,7 @@ export function WindowsUpdatesView() {
                                 await loadAll();
                               }}
                             >
-                              Remove
+                              {t('updates.action.remove')}
                             </Button>
                           </div>
                         </TableCell>
@@ -378,28 +378,28 @@ export function WindowsUpdatesView() {
 
       <Modal
         open={deployOpen}
-        modalHeading="Deploy Windows Updates"
-        primaryButtonText="Queue Installation"
-        secondaryButtonText="Cancel"
+        modalHeading={t('updates.deploy_modal.title')}
+        primaryButtonText={t('updates.deploy_modal.queue')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setDeployOpen(false)}
         onRequestSubmit={() => void handleDeploy()}
       >
         <Stack gap={4}>
           <TextInput id="wu-lbl" labelText={t('updates.rollout.label')} value={deployLabel} onChange={(e) => setDeployLabel(e.target.value)} />
           <Select id="wu-tmode" labelText={t('common.target_scope')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
-            <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online Windows Host'} />
-            <SelectItem value="org" text="Organization" />
-            <SelectItem value="group" text="Computer Group" />
+            <SelectItem value="selected" text={selectedAgentIds.length > 0 ? t('updates.rollout.selected_count', { count: selectedAgentIds.length }) : t('updates.rollout.first_online_host')} />
+            <SelectItem value="org" text={t('common.organization')} />
+            <SelectItem value="group" text={t('apps.filter.computer_group')} />
           </Select>
           {targetMode === 'org' && (
             <Select id="wu-org" labelText={t('common.org')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
-              <SelectItem value="" text="Choose…" />
+              <SelectItem value="" text={t('updates.rollout.choose')} />
               {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
             </Select>
           )}
           {targetMode === 'group' && (
             <Select id="wu-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
-              <SelectItem value="" text="Choose…" />
+              <SelectItem value="" text={t('updates.rollout.choose')} />
               {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
             </Select>
           )}
@@ -414,14 +414,14 @@ export function WindowsUpdatesView() {
         open={Boolean(detail)}
         size="lg"
         passiveModal
-        modalHeading={`Windows Updates — ${detail?.agent_hostname || ''}`}
+        modalHeading={t('updates.details_modal.title', { hostname: detail?.agent_hostname || '' })}
         onRequestClose={() => setDetail(null)}
       >
         {detail && (
           <Tabs>
             <TabList aria-label={t('updates.aria.details')}>
-              <Tab>Pending Updates ({detail.pending_updates?.length ?? 0})</Tab>
-              <Tab>Recent History ({detail.recent_history?.length ?? 0})</Tab>
+              <Tab>{t('updates.tab.pending_updates')} ({detail.pending_updates?.length ?? 0})</Tab>
+              <Tab>{t('updates.tab.recent_history')} ({detail.recent_history?.length ?? 0})</Tab>
             </TabList>
             <TabPanels>
               <TabPanel>

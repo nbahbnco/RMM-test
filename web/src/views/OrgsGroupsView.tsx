@@ -78,7 +78,7 @@ export function OrgsGroupsView() {
   };
 
   const handleDeleteOrg = async (id: string, name: string) => {
-    if (!window.confirm(`Delete organization "${name}"?`)) return;
+    if (!window.confirm(t('orgs.confirm.delete_org', { name }))) return;
     try {
       await apiJSON(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'DELETE' });
       notify('success', t('orgs.notify.org_deleted'), name);
@@ -164,10 +164,10 @@ export function OrgsGroupsView() {
 
       <Tabs>
         <TabList aria-label={t('orgs.aria.sections')}>
-          <Tab>Organizations ({orgs.length})</Tab>
-          <Tab>Global Computer Groups ({groups.length})</Tab>
-          <Tab>Organization Groups ({orgGroups.length})</Tab>
-          <Tab>Enrollment Tokens ({tokens.length})</Tab>
+          <Tab>{t('orgs.tab.orgs')} ({orgs.length})</Tab>
+          <Tab>{t('orgs.tab.global_groups')} ({groups.length})</Tab>
+          <Tab>{t('orgs.tab.org_groups')} ({orgGroups.length})</Tab>
+          <Tab>{t('orgs.tab.tokens')} ({tokens.length})</Tab>
         </TabList>
         <TabPanels>
           <TabPanel>
@@ -175,7 +175,7 @@ export function OrgsGroupsView() {
               <TableToolbar>
                 <TableToolbarContent>
                   <Button renderIcon={Add} onClick={() => setOrgModal(true)}>
-                    New Organization
+                    {t('orgs.action.new_org')}
                   </Button>
                 </TableToolbarContent>
               </TableToolbar>
@@ -204,7 +204,7 @@ export function OrgsGroupsView() {
                           size="sm"
                           hasIconOnly
                           renderIcon={TrashCan}
-                          iconDescription="Delete organization"
+                          iconDescription={t('common.delete')}
                           onClick={() => void handleDeleteOrg(o.id, o.name)}
                         />
                       </TableCell>
@@ -220,7 +220,7 @@ export function OrgsGroupsView() {
               <TableToolbar>
                 <TableToolbarContent>
                   <Button renderIcon={Add} onClick={() => setGroupModal(true)}>
-                    New Global Group
+                    {t('orgs.action.new_global_group')}
                   </Button>
                 </TableToolbarContent>
               </TableToolbar>
@@ -293,7 +293,7 @@ export function OrgsGroupsView() {
                       setTokenModal(true);
                     }}
                   >
-                    Create Token
+                    {t('orgs.action.create_token')}
                   </Button>
                 </TableToolbarContent>
               </TableToolbar>
@@ -302,24 +302,24 @@ export function OrgsGroupsView() {
                   <TableRow>
                     <TableHeader>{t('common.label')}</TableHeader>
                     <TableHeader>{t('common.organization')}</TableHeader>
-                    <TableHeader>Token</TableHeader>
+                    <TableHeader>{t('orgs.col.token')}</TableHeader>
                     <TableHeader>{t('orgs.col.usage')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {tokens.map((t) => (
-                    <TableRow key={t.id}>
-                      <TableCell style={{ fontWeight: 600 }}>{t.label}</TableCell>
-                      <TableCell>{t.org_name || t.org_id.slice(0, 8)}</TableCell>
-                      <TableCell className="rmm-mono">{t.token}</TableCell>
+                  {tokens.map((tok) => (
+                    <TableRow key={tok.id}>
+                      <TableCell style={{ fontWeight: 600 }}>{tok.label}</TableCell>
+                      <TableCell>{tok.org_name || tok.org_id.slice(0, 8)}</TableCell>
+                      <TableCell className="rmm-mono">{tok.token}</TableCell>
                       <TableCell className="rmm-tabular">
-                        {t.used_count} / {t.max_uses > 0 ? t.max_uses : '∞'}
+                        {tok.used_count} / {tok.max_uses > 0 ? tok.max_uses : '∞'}
                       </TableCell>
                       <TableCell>
-                        <Tag size="sm" type={t.revoked ? 'red' : 'green'}>
-                          {t.revoked ? 'Revoked' : 'Active'}
+                        <Tag size="sm" type={tok.revoked ? 'red' : 'green'}>
+                          {tok.revoked ? t('orgs.status.revoked') : t('orgs.status.active')}
                         </Tag>
                       </TableCell>
                       <TableCell>
@@ -329,17 +329,17 @@ export function OrgsGroupsView() {
                             size="sm"
                             hasIconOnly
                             renderIcon={Copy}
-                            iconDescription="Copy token"
-                            onClick={() => void copyToken(t.token)}
+                            iconDescription={t('orgs.action.copy_token')}
+                            onClick={() => void copyToken(tok.token)}
                           />
-                          {!t.revoked && (
+                          {!tok.revoked && (
                             <Button
                               kind="danger--ghost"
                               size="sm"
                               hasIconOnly
                               renderIcon={TrashCan}
-                              iconDescription="Revoke token"
-                              onClick={() => void handleRevokeToken(t.id)}
+                              iconDescription={t('orgs.action.revoke_token')}
+                              onClick={() => void handleRevokeToken(tok.id)}
                             />
                           )}
                         </div>
@@ -354,7 +354,7 @@ export function OrgsGroupsView() {
       </Tabs>
 
       <ComposedModal open={orgModal} onClose={() => setOrgModal(false)} size="sm">
-        <ModalHeader label="Tenancy" title={t('orgs.action.create_org')} />
+        <ModalHeader label={t('orgs.modal.tenancy')} title={t('orgs.action.create_org')} />
         <ModalBody>
           <Stack gap={4}>
             <TextInput
@@ -379,16 +379,16 @@ export function OrgsGroupsView() {
         </ModalBody>
         <ModalFooter>
           <Button kind="secondary" onClick={() => setOrgModal(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button kind="primary" disabled={busy} onClick={() => void handleCreateOrg()}>
-            Create
+            {t('common.create')}
           </Button>
         </ModalFooter>
       </ComposedModal>
 
       <ComposedModal open={groupModal} onClose={() => setGroupModal(false)} size="sm">
-        <ModalHeader label="Fleet Classification" title={t('orgs.action.create_global_group')} />
+        <ModalHeader label={t('orgs.modal.fleet_classification')} title={t('orgs.action.create_global_group')} />
         <ModalBody>
           <Stack gap={4}>
             <TextInput
@@ -407,16 +407,16 @@ export function OrgsGroupsView() {
         </ModalBody>
         <ModalFooter>
           <Button kind="secondary" onClick={() => setGroupModal(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button kind="primary" disabled={busy} onClick={() => void handleCreateGroup()}>
-            Create
+            {t('common.create')}
           </Button>
         </ModalFooter>
       </ComposedModal>
 
       <ComposedModal open={tokenModal} onClose={() => setTokenModal(false)} size="sm">
-        <ModalHeader label="Agent Provisioning" title={t('orgs.action.issue_token')} />
+        <ModalHeader label={t('orgs.modal.agent_provisioning')} title={t('orgs.action.issue_token')} />
         <ModalBody>
           <Stack gap={4}>
             <Select
@@ -438,7 +438,7 @@ export function OrgsGroupsView() {
             />
             <NumberInput
               id="new-tok-uses"
-              label="Max Uses (0 = unlimited)"
+              label={t('orgs.form.max_uses')}
               min={0}
               value={tokMaxUses}
               onChange={(_, { value }) => setTokMaxUses(Number(value) || 0)}
@@ -447,10 +447,10 @@ export function OrgsGroupsView() {
         </ModalBody>
         <ModalFooter>
           <Button kind="secondary" onClick={() => setTokenModal(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button kind="primary" disabled={busy} onClick={() => void handleCreateToken()}>
-            Issue Token
+            {t('orgs.action.issue_token')}
           </Button>
         </ModalFooter>
       </ComposedModal>

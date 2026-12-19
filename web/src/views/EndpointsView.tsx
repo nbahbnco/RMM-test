@@ -42,15 +42,15 @@ import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
-const HEADERS = [
-  { key: 'hostname', header: 'Endpoint' },
-  { key: 'status', header: 'Status' },
-  { key: 'org', header: 'Organization & Groups' },
-  { key: 'os', header: 'OS / Agent' },
-  { key: 'user', header: 'Active User' },
-  { key: 'last_seen', header: 'Last Seen' },
-  { key: 'actions', header: 'Actions' },
-];
+const HEADER_KEYS = [
+  { key: 'hostname', headerKey: 'common.endpoint' },
+  { key: 'status', headerKey: 'common.status' },
+  { key: 'org', headerKey: 'endpoints.col.org_groups' },
+  { key: 'os', headerKey: 'endpoints.col.os_agent' },
+  { key: 'user', headerKey: 'endpoints.col.active_user' },
+  { key: 'last_seen', headerKey: 'monitor.col.last_seen' },
+  { key: 'actions', headerKey: 'common.actions' },
+] as const;
 
 export function EndpointsView() {
   const {
@@ -80,6 +80,11 @@ export function EndpointsView() {
 
   const onlineCount = useMemo(() => agents.filter((a) => a.online).length, [agents]);
 
+  const HEADERS = useMemo(
+    () => HEADER_KEYS.map((h) => ({ key: h.key, header: t(h.headerKey) })),
+    [t],
+  );
+
   const filteredAgents = useMemo(() => {
     const q = search.trim().toLowerCase();
     return agents.filter((a) => {
@@ -102,14 +107,14 @@ export function EndpointsView() {
       filteredAgents.map((a) => ({
         id: a.id,
         hostname: a.hostname,
-        status: a.online ? 'Online' : 'Offline',
-        org: a.org_name || 'Default',
+        status: a.online ? t('common.online') : t('common.offline'),
+        org: a.org_name || t('endpoints.org.default'),
         os: `${a.os}/${a.arch} ${a.os_version || ''}`,
         user: a.active_user || '-',
         last_seen: formatRelativeTime(a.last_seen_at),
         actions: '',
       })),
-    [filteredAgents],
+    [filteredAgents, t],
   );
 
   const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
@@ -133,7 +138,7 @@ export function EndpointsView() {
           org_group_ids: editOrgGroupIds,
         }),
       });
-      notify('success', t('endpoints.notify.updated'), `${editingAgent.hostname} classification saved.`);
+      notify('success', t('endpoints.notify.updated'), t('endpoints.notify.classify_saved_detail', { hostname: editingAgent.hostname }));
       setEditingAgent(null);
       await refreshAll();
     } catch (ex) {
@@ -152,8 +157,8 @@ export function EndpointsView() {
       });
       notify(
         'success',
-        kind === 'inventory' ? 'Inventory scan queued' : 'Windows Update scan queued',
-        `Dispatched to ${ids.length} endpoint(s).`,
+        kind === 'inventory' ? t('endpoints.notify.inventory_scan_queued') : t('endpoints.notify.updates_scan_queued'),
+        t('endpoints.notify.dispatched_detail', { count: ids.length }),
       );
       await refreshAll();
     } catch (ex) {
@@ -230,7 +235,7 @@ export function EndpointsView() {
           <div className="rmm-kpi-label">{t('endpoints.filter.orgs')}</div>
           <div className="rmm-kpi-value">{orgs.length}</div>
           <div className="rmm-kpi-sub">
-            {groups.length} global groups · {orgGroups.length} org groups
+            {t('endpoints.stat.groups_sub', { global: groups.length, orgs: orgGroups.length })}
           </div>
         </Tile>
         <Tile className="rmm-kpi-tile">
@@ -258,7 +263,7 @@ export function EndpointsView() {
           return (
             <TableContainer
               title={t('endpoints.selection.managed')}
-              description="Select one or more endpoints to run remote scripts, software rollouts, or compliance scans."
+              description={t('endpoints.selection.description')}
               {...getTableContainerProps()}
             >
               <TableToolbar>
@@ -277,7 +282,7 @@ export function EndpointsView() {
                       setActiveView('scripts');
                     }}
                   >
-                    Run Script
+                    {t('endpoints.batch.run_script')}
                   </TableBatchAction>
                   <TableBatchAction
                     tabIndex={batchProps.shouldShowBatchActions ? 0 : -1}
@@ -287,21 +292,21 @@ export function EndpointsView() {
                       setActiveView('apps');
                     }}
                   >
-                    Deploy Software
+                    {t('endpoints.batch.deploy_software')}
                   </TableBatchAction>
                   <TableBatchAction
                     tabIndex={batchProps.shouldShowBatchActions ? 0 : -1}
                     renderIcon={ChartColumn}
                     onClick={() => void triggerBatchScan('inventory', selectedIds)}
                   >
-                    Scan Inventory
+                    {t('endpoints.batch.scan_inventory')}
                   </TableBatchAction>
                   <TableBatchAction
                     tabIndex={batchProps.shouldShowBatchActions ? 0 : -1}
                     renderIcon={UpdateNow}
                     onClick={() => void triggerBatchScan('updates', selectedIds)}
                   >
-                    Scan Updates
+                    {t('endpoints.batch.scan_updates')}
                   </TableBatchAction>
                 </TableBatchActions>
 
@@ -317,7 +322,7 @@ export function EndpointsView() {
                     size="sm"
                     onClick={() => setActiveView('orgs')}
                   >
-                    Enrollment Tokens
+                    {t('endpoints.action.enrollment_tokens')}
                   </Button>
                 </TableToolbarContent>
               </TableToolbar>
@@ -351,7 +356,7 @@ export function EndpointsView() {
                     <TableRow>
                       <TableCell colSpan={headers.length + 1}>
                         <div style={{ padding: '1.5rem 0', color: 'var(--cds-text-secondary)' }}>
-                          No enrolled endpoints match the current filter.
+                          {t('endpoints.empty.no_match')}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -383,12 +388,12 @@ export function EndpointsView() {
                           </TableCell>
                           <TableCell>
                             <Tag size="sm" type={ag?.online ? 'green' : 'red'}>
-                              {ag?.online ? 'Online' : 'Offline'}
+                              {ag?.online ? t('common.online') : t('common.offline')}
                             </Tag>
                           </TableCell>
                           <TableCell>
                             <div style={{ fontWeight: 500, marginBottom: '0.25rem' }}>
-                              {ag?.org_name || 'Default'}
+                              {ag?.org_name || t('endpoints.org.default')}
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
                               {(ag?.groups || []).map((g) => (
@@ -420,7 +425,7 @@ export function EndpointsView() {
                                 size="sm"
                                 hasIconOnly
                                 renderIcon={Terminal}
-                                iconDescription="Live Troubleshooting & Terminal"
+                                iconDescription={t('endpoints.icon.terminal')}
                                 disabled={!ag?.online}
                                 onClick={() => openLiveForAgent(row.id)}
                               />
@@ -429,7 +434,7 @@ export function EndpointsView() {
                                 size="sm"
                                 hasIconOnly
                                 renderIcon={Edit}
-                                iconDescription="Classify Organization & Groups"
+                                iconDescription={t('endpoints.icon.classify')}
                                 onClick={() => ag && openClassifyModal(ag)}
                               />
                             </div>
@@ -447,8 +452,8 @@ export function EndpointsView() {
 
       <ComposedModal open={Boolean(editingAgent)} onClose={() => setEditingAgent(null)} size="sm">
         <ModalHeader
-          label="Endpoint Classification"
-          title={editingAgent ? `Configure ${editingAgent.hostname}` : ''}
+          label={t('endpoints.classify.title')}
+          title={editingAgent ? t('endpoints.classify.configure', { hostname: editingAgent.hostname }) : ''}
         />
         <ModalBody>
           <Stack gap={5}>
@@ -468,7 +473,7 @@ export function EndpointsView() {
 
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', marginBottom: '0.5rem' }}>
-                Global Computer Groups
+                {t('orgs.tab.global_groups')}
               </div>
               {groups.map((g) => (
                 <Checkbox
@@ -488,7 +493,7 @@ export function EndpointsView() {
             {orgSpecificGroups.length > 0 && (
               <div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', marginBottom: '0.5rem' }}>
-                  Organization Groups
+                  {t('endpoints.classify.org_groups')}
                 </div>
                 {orgSpecificGroups.map((og) => (
                   <Checkbox
@@ -509,10 +514,10 @@ export function EndpointsView() {
         </ModalBody>
         <ModalFooter>
           <Button kind="secondary" onClick={() => setEditingAgent(null)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button kind="primary" disabled={saving} onClick={() => void handleSaveClassify()}>
-            {saving ? 'Saving…' : 'Save Classification'}
+            {saving ? t('endpoints.classify.saving') : t('endpoints.classify.save')}
           </Button>
         </ModalFooter>
       </ComposedModal>

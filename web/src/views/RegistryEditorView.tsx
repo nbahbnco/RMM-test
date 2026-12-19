@@ -60,7 +60,7 @@ interface RegDeployment {
 
 export function RegistryEditorView() {
   const { agents, orgs, groups, selectedAgentIds, openJobInDrawer, notify } = useConsole();
-  const { t } = useI18n();
+  const { t, tStatus } = useI18n();
 
   const [ops, setOps] = useState<RegistryOperation[]>([
     {
@@ -125,7 +125,7 @@ export function RegistryEditorView() {
       });
       setOps((prev) => [...prev, ...(res.operations || [])]);
       setImportOpen(false);
-      notify('success', t('registry.notify.imported'), `Added ${res.count} operation(s)`);
+      notify('success', t('registry.notify.imported'), t('registry.notify.imported_desc', { count: res.count }));
     } catch (ex) {
       notify('error', t('registry.notify.import_failed'), ex instanceof Error ? ex.message : String(ex));
     }
@@ -138,7 +138,7 @@ export function RegistryEditorView() {
         body: JSON.stringify({ module: 'registry', custom_ops: ops }),
       });
       setPreviewReg(res.reg_file || '');
-      notify('success', t('registry.notify.preview_compiled'), `${res.count} operation(s)`);
+      notify('success', t('registry.notify.preview_compiled'), t('registry.notify.preview_count', { count: res.count }));
     } catch (ex) {
       notify('error', t('registry.notify.preview_failed'), ex instanceof Error ? ex.message : String(ex));
     }
@@ -164,7 +164,7 @@ export function RegistryEditorView() {
       payload.policy_id = policyId;
     } else {
       if (ops.length === 0) return notify('warning', t('registry.notify.add_op_required'));
-      payload.label = policyName.trim() || `Registry Bundle (${ops.length} ops)`;
+      payload.label = policyName.trim() || t('registry.default_bundle_label', { count: ops.length });
       payload.custom_ops = ops;
     }
     if (targetMode === 'selected') {
@@ -187,7 +187,7 @@ export function RegistryEditorView() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify('success', t('registry.notify.deployed'), `${res.deployments?.length ?? 0} endpoint(s)`);
+      notify('success', t('registry.notify.deployed'), t('registry.notify.deployed_desc', { count: res.deployments?.length ?? 0 }));
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       await loadAll();
     } catch (ex) {
@@ -207,19 +207,19 @@ export function RegistryEditorView() {
         </div>
         <div className="rmm-row">
           <Button kind="secondary" size="md" renderIcon={CloudUpload} onClick={() => setImportOpen(true)}>
-            Import .reg
+            {t('registry.action.import_reg')}
           </Button>
           <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         </div>
       </div>
 
       <Tabs>
         <TabList aria-label={t('registry.aria.tabs')}>
-          <Tab>Operation Builder ({ops.length})</Tab>
-          <Tab>Saved Policies ({savedPolicies.length})</Tab>
-          <Tab>Deployments ({deployments.length})</Tab>
+          <Tab>{t('registry.tab.operations', { count: ops.length })}</Tab>
+          <Tab>{t('registry.tab.saved', { count: savedPolicies.length })}</Tab>
+          <Tab>{t('registry.tab.deployments', { count: deployments.length })}</Tab>
         </TabList>
 
         <TabPanels>
@@ -228,19 +228,19 @@ export function RegistryEditorView() {
               <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
                 <TextInput id="reg-name" labelText={t('registry.form.policy_name')} placeholder={t('registry.form.policy_name_ph')} value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
                 <Select id="reg-tmode" labelText={t('registry.col.target')} value={targetMode} onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}>
-                  <SelectItem value="selected" text={selectedAgentIds.length > 0 ? `Selected (${selectedAgentIds.length})` : 'First Online'} />
-                  <SelectItem value="org" text="Organization" />
-                  <SelectItem value="group" text="Computer Group" />
+                  <SelectItem value="selected" text={selectedAgentIds.length > 0 ? t('registry.target.selected', { count: selectedAgentIds.length }) : t('registry.target.first_online')} />
+                  <SelectItem value="org" text={t('common.organization')} />
+                  <SelectItem value="group" text={t('registry.target.computer_group')} />
                 </Select>
                 {targetMode === 'org' && (
                   <Select id="reg-org" labelText={t('common.org')} value={targetOrgId} onChange={(e) => setTargetOrgId(e.target.value)}>
-                    <SelectItem value="" text="Choose…" />
+                    <SelectItem value="" text={t('registry.target.choose')} />
                     {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
                   </Select>
                 )}
                 {targetMode === 'group' && (
                   <Select id="reg-grp" labelText={t('common.group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
-                    <SelectItem value="" text="Choose…" />
+                    <SelectItem value="" text={t('registry.target.choose')} />
                     {groups.map((g) => <SelectItem key={g.id} value={g.id} text={g.name} />)}
                   </Select>
                 )}
@@ -258,12 +258,12 @@ export function RegistryEditorView() {
                     <div className="rmm-row" style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
                       <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
                         <Select id={`op-act-${i}`} labelText={t('common.action')} size="sm" style={{ minWidth: '9.5rem' }} value={op.action} onChange={(e) => updateOp(i, { action: e.target.value as RegistryOperation['action'] })}>
-                          <SelectItem value="set_value" text="Set Value" />
-                          <SelectItem value="create_key" text="Create Key" />
-                          <SelectItem value="delete_value" text="Delete Value" />
-                          <SelectItem value="delete_key" text="Delete Key" />
+                          <SelectItem value="set_value" text={t('registry.op.set_value')} />
+                          <SelectItem value="create_key" text={t('registry.op.create_key')} />
+                          <SelectItem value="delete_value" text={t('registry.op.delete_value')} />
+                          <SelectItem value="delete_key" text={t('registry.op.delete_key')} />
                         </Select>
-                        <Select id={`op-hive-${i}`} labelText="Hive" size="sm" style={{ minWidth: '8.5rem' }} value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
+                        <Select id={`op-hive-${i}`} labelText={t('registry.form.hive')} size="sm" style={{ minWidth: '8.5rem' }} value={op.hive} onChange={(e) => updateOp(i, { hive: e.target.value as RegistryOperation['hive'] })}>
                           <SelectItem value="HKLM" text="HKLM" />
                           <SelectItem value="HKCU" text="HKCU" />
                           <SelectItem value="HKCR" text="HKCR" />
@@ -280,7 +280,7 @@ export function RegistryEditorView() {
                           </Select>
                         )}
                       </div>
-                      <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} hasIconOnly iconDescription="Remove" onClick={() => removeOp(i)} />
+                      <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} hasIconOnly iconDescription={t('registry.action.remove')} onClick={() => removeOp(i)} />
                     </div>
                     <div
                       style={{
@@ -334,12 +334,12 @@ export function RegistryEditorView() {
                     savedPolicies.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell><strong>{p.name}</strong></TableCell>
-                        <TableCell className="rmm-mono">{(p.compiled_ops || p.custom_ops || []).length} op(s)</TableCell>
+                        <TableCell className="rmm-mono">{t('registry.count.ops', { count: (p.compiled_ops || p.custom_ops || []).length })}</TableCell>
                         <TableCell>{formatRelativeTime(p.updated_at)}</TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             <Button kind="ghost" size="sm" onClick={() => { setPolicyName(p.name); setOps(p.custom_ops || p.compiled_ops || []); }}>
-                              Load
+                              {t('registry.action.load')}
                             </Button>
                             <Button kind="primary" size="sm" renderIcon={Play} onClick={() => void handleDeploy(p.id)}>{t('common.deploy')}</Button>
                             <Button
@@ -351,7 +351,7 @@ export function RegistryEditorView() {
                                 await loadAll();
                               }}
                             >
-                              Delete
+                              {t('common.delete')}
                             </Button>
                           </div>
                         </TableCell>
@@ -385,7 +385,7 @@ export function RegistryEditorView() {
                         <TableCell>{d.label}</TableCell>
                         <TableCell>
                           <Tag size="sm" type={d.status === 'applied' ? 'green' : d.status === 'failed' ? 'red' : 'blue'}>
-                            {d.status}
+                            {tStatus(d.status)}
                           </Tag>
                         </TableCell>
                         <TableCell className="rmm-mono">{d.applied_count} / {d.failed_count}</TableCell>
@@ -399,7 +399,7 @@ export function RegistryEditorView() {
                               await loadAll();
                             }}
                           >
-                            Retry
+                            {t('registry.action.retry')}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -414,9 +414,9 @@ export function RegistryEditorView() {
 
       <Modal
         open={importOpen}
-        modalHeading="Import Windows .reg File"
-        primaryButtonText="Parse & Append"
-        secondaryButtonText="Cancel"
+        modalHeading={t('registry.import.modal_title')}
+        primaryButtonText={t('registry.import.parse_append')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setImportOpen(false)}
         onRequestSubmit={() => void handleImportReg()}
       >

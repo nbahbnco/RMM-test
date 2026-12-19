@@ -63,9 +63,9 @@ export function ScriptsView() {
     () =>
       agents.map((a) => ({
         id: a.id,
-        text: `${a.hostname} (${a.online ? 'Online' : 'Offline'}${a.org_name ? ` · ${a.org_name}` : ''})`,
+        text: `${a.hostname} (${a.online ? t('common.online') : t('common.offline')}${a.org_name ? ` · ${a.org_name}` : ''})`,
       })),
-    [agents],
+    [agents, t],
   );
 
   const orgItems = useMemo<TargetItem[]>(
@@ -108,7 +108,7 @@ export function ScriptsView() {
     targetAgentIds.length + targetOrgIds.length + targetGroupIds.length + targetOrgGroupIds.length;
   const hasTarget = totalTargetsSelected > 0;
 
-  const [name, setName] = useState('Ad-hoc Diagnostic');
+  const [name, setName] = useState(() => t('scripts.default_name'));
   const [shell, setShell] = useState('powershell');
   const [runAs, setRunAs] = useState('system');
   const [timeoutSec, setTimeoutSec] = useState(300);
@@ -129,7 +129,7 @@ export function ScriptsView() {
 
   const handleSaveScript = async () => {
     if (!name.trim() || !body.trim()) {
-      notify('warning', t('scripts.notify.missing_fields'), 'Script name and body are required.');
+      notify('warning', t('scripts.notify.missing_fields'), t('scripts.notify.missing_fields_desc'));
       return;
     }
     setBusy(true);
@@ -145,7 +145,7 @@ export function ScriptsView() {
         }),
       });
       setSelectedScriptId(saved.id);
-      notify('success', t('scripts.notify.signed_saved'), `${saved.name} (Ed25519 signed)`);
+      notify('success', t('scripts.notify.signed_saved'), t('scripts.notify.signed_saved_detail', { name: saved.name }));
       await refreshAll();
     } catch (ex) {
       notify('error', t('scripts.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
@@ -159,13 +159,13 @@ export function ScriptsView() {
       notify(
         'warning',
         t('scripts.notify.no_target'),
-        'Select at least one endpoint, organization, or group before executing.',
+        t('scripts.notify.no_target_desc'),
       );
       return;
     }
 
     const payload: Record<string, unknown> = {
-      name: name.trim() || 'Ad-hoc Script',
+      name: name.trim() || t('scripts.default_run_name'),
       shell,
       run_as: runAs,
       body,
@@ -187,10 +187,12 @@ export function ScriptsView() {
         notify(
           'warning',
           t('scripts.notify.four_eyes_required'),
-          `Held for peer review (${res.approval_request?.id?.slice(0, 8) || 'pending'}).`,
+          t('scripts.notify.four_eyes_detail', {
+            id: res.approval_request?.id?.slice(0, 8) || t('scripts.pending'),
+          }),
         );
       } else if (res.jobs && res.jobs.length > 0) {
-        notify('success', t('scripts.notify.dispatched'), `${res.jobs.length} job(s) queued.`);
+        notify('success', t('scripts.notify.dispatched'), t('monitor.notify.jobs_queued', { count: res.jobs.length }));
         openJobInDrawer(res.jobs[0]);
       }
       await refreshAll();
@@ -224,23 +226,33 @@ export function ScriptsView() {
               hideCloseButton
               title={
                 hasTarget
-                  ? `Targeting ${[
-                      targetAgentIds.length > 0 ? `${targetAgentIds.length} endpoint(s)` : '',
-                      targetOrgIds.length > 0 ? `${targetOrgIds.length} org(s)` : '',
-                      targetGroupIds.length > 0 ? `${targetGroupIds.length} global group(s)` : '',
-                      targetOrgGroupIds.length > 0 ? `${targetOrgGroupIds.length} org group(s)` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}`
-                  : 'Select at least one endpoint, organization, or group (required)'
+                  ? t('scripts.target.summary', {
+                      list: [
+                        targetAgentIds.length > 0
+                          ? t('scripts.target.count_endpoints', { count: targetAgentIds.length })
+                          : '',
+                        targetOrgIds.length > 0
+                          ? t('scripts.target.count_orgs', { count: targetOrgIds.length })
+                          : '',
+                        targetGroupIds.length > 0
+                          ? t('scripts.target.count_global_groups', { count: targetGroupIds.length })
+                          : '',
+                        targetOrgGroupIds.length > 0
+                          ? t('scripts.target.count_org_groups', { count: targetOrgGroupIds.length })
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', '),
+                    })
+                  : t('scripts.target.required')
               }
             />
 
             <div className="rmm-grid-2">
               <FilterableMultiSelect
                 id="script-target-agents"
-                titleText="Endpoints"
-                placeholder="Search & pick endpoints…"
+                titleText={t('common.endpoints')}
+                placeholder={t('scripts.target.ph_endpoints')}
                 items={agentItems}
                 itemToString={(item) => (item ? item.text : '')}
                 selectedItems={selectedAgentItems}
@@ -251,8 +263,8 @@ export function ScriptsView() {
 
               <FilterableMultiSelect
                 id="script-target-orgs"
-                titleText="Organizations"
-                placeholder="Search & pick organizations…"
+                titleText={t('scripts.target.title_organizations')}
+                placeholder={t('scripts.target.ph_organizations')}
                 items={orgItems}
                 itemToString={(item) => (item ? item.text : '')}
                 selectedItems={selectedOrgItems}
@@ -263,8 +275,8 @@ export function ScriptsView() {
 
               <FilterableMultiSelect
                 id="script-target-groups"
-                titleText="Global Computer Groups"
-                placeholder="Search & pick global groups…"
+                titleText={t('scripts.target.title_global_groups')}
+                placeholder={t('scripts.target.ph_global_groups')}
                 items={groupItems}
                 itemToString={(item) => (item ? item.text : '')}
                 selectedItems={selectedGroupItems}
@@ -275,8 +287,8 @@ export function ScriptsView() {
 
               <FilterableMultiSelect
                 id="script-target-org-groups"
-                titleText="Organization Groups"
-                placeholder="Search & pick org groups…"
+                titleText={t('scripts.target.title_org_groups')}
+                placeholder={t('scripts.target.ph_org_groups')}
                 items={orgGroupItems}
                 itemToString={(item) => (item ? item.text : '')}
                 selectedItems={selectedOrgGroupItems}
@@ -300,7 +312,7 @@ export function ScriptsView() {
                   </Tag>
                 ))}
                 {selectedAgentItems.length > 6 && (
-                  <Tag size="sm" type="cool-gray">+{selectedAgentItems.length - 6} more</Tag>
+                  <Tag size="sm" type="cool-gray">{t('scripts.tag.more', { count: selectedAgentItems.length - 6 })}</Tag>
                 )}
                 {selectedOrgItems.map((o) => (
                   <Tag
@@ -310,7 +322,7 @@ export function ScriptsView() {
                     filter
                     onClose={() => setTargetOrgIds((prev) => prev.filter((id) => id !== o.id))}
                   >
-                    Org: {o.text}
+                    {t('scripts.tag.org', { name: o.text })}
                   </Tag>
                 ))}
                 {selectedGroupItems.map((g) => (
@@ -321,7 +333,7 @@ export function ScriptsView() {
                     filter
                     onClose={() => setTargetGroupIds((prev) => prev.filter((id) => id !== g.id))}
                   >
-                    Group: {g.text}
+                    {t('scripts.tag.group', { name: g.text })}
                   </Tag>
                 ))}
                 {selectedOrgGroupItems.map((og) => (
@@ -332,7 +344,7 @@ export function ScriptsView() {
                     filter
                     onClose={() => setTargetOrgGroupIds((prev) => prev.filter((id) => id !== og.id))}
                   >
-                    Org Group: {og.text}
+                    {t('scripts.tag.org_group', { name: og.text })}
                   </Tag>
                 ))}
                 <Button
@@ -345,7 +357,7 @@ export function ScriptsView() {
                     setTargetOrgGroupIds([]);
                   }}
                 >
-                  Clear targets
+                  {t('scripts.action.clear_targets')}
                 </Button>
               </div>
             )}
@@ -360,7 +372,7 @@ export function ScriptsView() {
             <div className="rmm-grid-2">
               <Select
                 id="script-shell"
-                labelText="Shell"
+                labelText={t('scripts.form.shell')}
                 value={shell}
                 onChange={(e) => setShell(e.target.value)}
               >
@@ -377,13 +389,13 @@ export function ScriptsView() {
                 onChange={(e) => setRunAs(e.target.value)}
               >
                 <SelectItem value="system" text="NT AUTHORITY\SYSTEM (Elevated)" />
-                <SelectItem value="active_user" text="Active Desktop User" />
+                <SelectItem value="active_user" text={t('scripts.context.active_user')} />
               </Select>
             </div>
 
             <NumberInput
               id="script-timeout"
-              label="Timeout (seconds)"
+              label={t('scripts.form.timeout')}
               min={10}
               max={3600}
               value={timeoutSec}
@@ -406,7 +418,7 @@ export function ScriptsView() {
                 disabled={busy || !hasTarget}
                 onClick={() => void handleRun()}
               >
-                {busy ? 'Dispatching…' : 'Sign & Execute'}
+                {busy ? t('scripts.action.dispatching') : t('scripts.action.sign_execute')}
               </Button>
               <Button
                 kind="secondary"
@@ -414,21 +426,21 @@ export function ScriptsView() {
                 disabled={busy}
                 onClick={() => void handleSaveScript()}
               >
-                Save to Library
+                {t('scripts.action.save_library')}
               </Button>
             </div>
           </Stack>
         </Tile>
 
         <TableContainer
-          title={`Signed Script Library (${scripts.length})`}
-          description="Click a saved script to load it into the editor."
+          title={t('scripts.library.title', { count: scripts.length })}
+          description={t('scripts.library.hint')}
         >
           <Table size="md">
             <TableHead>
               <TableRow>
                 <TableHeader>{t('common.name')}</TableHeader>
-                <TableHeader>Shell</TableHeader>
+                <TableHeader>{t('scripts.form.shell')}</TableHeader>
                 <TableHeader>{t('scripts.col.context')}</TableHeader>
                 <TableHeader>{t('common.action')}</TableHeader>
               </TableRow>
@@ -457,7 +469,7 @@ export function ScriptsView() {
                     <TableCell className="rmm-mono">{sc.run_as || 'system'}</TableCell>
                     <TableCell>
                       <Button kind="ghost" size="sm" onClick={() => loadScript(sc)}>
-                        Load
+                        {t('scripts.action.load')}
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -186,7 +186,9 @@ export function JitAdView() {
       });
       notify(
         'success',
-        res.approval_required ? 'Tier-0 JIT session pending approval' : 'JIT AD session provisioning',
+        res.approval_required
+          ? t('jitad.notify.session_pending_approval')
+          : t('jitad.notify.session_provisioning'),
         res.session.sam_account_name,
       );
       if (res.job) openJobInDrawer(res.job);
@@ -205,11 +207,17 @@ export function JitAdView() {
         method: 'POST',
         body,
       });
-      notify('success', `JIT session ${action}d`);
+      const actionKeys = {
+        approve: 'jitad.notify.session_approved',
+        reject: 'jitad.notify.session_rejected',
+        extend: 'jitad.notify.session_extended',
+        revoke: 'jitad.notify.session_revoked',
+      } as const;
+      notify('success', t(actionKeys[action]));
       if (res.job) openJobInDrawer(res.job);
       await loadAll();
     } catch (ex) {
-      notify('error', `Action ${action} failed`, ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.action_failed', { action }), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -247,17 +255,17 @@ export function JitAdView() {
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={Add} onClick={() => setReqOpen(true)}>
-            Request JIT AD Session
+            {t('jitad.action.request_session')}
           </Button>
           <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         </div>
       </div>
 
       <Tabs>
         <TabList aria-label={t('jitad.aria.tabs')}>
-          <Tab>JIT Sessions ({sessions.length})</Tab>
+          <Tab>{t('jitad.tab.sessions', { count: sessions.length })}</Tab>
           <Tab>{t('jitad.section.connector')}</Tab>
         </TabList>
 
@@ -333,10 +341,10 @@ export function JitAdView() {
                   </Select>
                   <div className="rmm-row">
                     <Button kind="secondary" size="md" renderIcon={Search} onClick={() => void handleDiscover()}>
-                      Run AD Discovery
+                      {t('jitad.action.discover')}
                     </Button>
                     <Button kind="primary" size="md" renderIcon={Save} onClick={() => void handleSaveConfig()}>
-                      Save AD Config
+                      {t('jitad.action.save_config')}
                     </Button>
                   </div>
                 </div>
@@ -350,12 +358,12 @@ export function JitAdView() {
                         value={adConfig.connector_agent_id || ''}
                         onChange={(e) => setAdConfig({ ...adConfig, connector_agent_id: e.target.value })}
                       >
-                        <SelectItem value="" text="Select connector agent…" />
+                        <SelectItem value="" text={t('jitad.form.select_connector')} />
                         {(adConfig.candidates || []).map((c) => (
                           <SelectItem
                             key={c.agent_id}
                             value={c.agent_id}
-                            text={`${c.hostname} (${c.is_domain_controller ? 'DC' : c.domain_role} · ${c.online ? 'Online' : 'Offline'})`}
+                            text={`${c.hostname} (${c.is_domain_controller ? 'DC' : c.domain_role} · ${c.online ? t('common.online') : t('common.offline')})`}
                           />
                         ))}
                       </Select>
@@ -366,10 +374,10 @@ export function JitAdView() {
                       <TextInput id="adcfg-pref" labelText={t('jitad.form.prefix')} value={adConfig.account_prefix || 'jit-'} onChange={(e) => setAdConfig({ ...adConfig, account_prefix: e.target.value })} />
                     </div>
                     <div className="rmm-grid-2">
-                      <NumberInput id="adcfg-ttl" label="Default TTL (minutes)" value={adConfig.default_ttl_minutes || 60} onChange={(_, s) => setAdConfig({ ...adConfig, default_ttl_minutes: Number(s.value) || 60 })} />
+                      <NumberInput id="adcfg-ttl" label={t('jitad.form.default_ttl')} value={adConfig.default_ttl_minutes || 60} onChange={(_, s) => setAdConfig({ ...adConfig, default_ttl_minutes: Number(s.value) || 60 })} />
                       <Select id="adcfg-exp" labelText={t('jitad.form.expiry_action')} value={adConfig.expiry_action || 'delete'} onChange={(e) => setAdConfig({ ...adConfig, expiry_action: e.target.value })}>
-                        <SelectItem value="delete" text="Delete AD account on expiry" />
-                        <SelectItem value="disable" text="Disable AD account on expiry" />
+                        <SelectItem value="delete" text={t('jitad.form.expiry_delete')} />
+                        <SelectItem value="disable" text={t('jitad.form.expiry_disable')} />
                       </Select>
                     </div>
                     <div className="rmm-row">
@@ -387,9 +395,9 @@ export function JitAdView() {
 
       <Modal
         open={reqOpen}
-        modalHeading="Request Ephemeral JIT AD Account"
-        primaryButtonText="Request Access"
-        secondaryButtonText="Cancel"
+        modalHeading={t('jitad.modal.request_title')}
+        primaryButtonText={t('jitad.modal.request_submit')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setReqOpen(false)}
         onRequestSubmit={() => void handleRequestSession()}
       >
@@ -411,7 +419,7 @@ export function JitAdView() {
       <Modal
         open={Boolean(revealed)}
         passiveModal
-        modalHeading="JIT AD Ephemeral Credentials"
+        modalHeading={t('jitad.modal.reveal_title')}
         onRequestClose={() => setRevealed(null)}
       >
         {revealed && (
@@ -421,7 +429,7 @@ export function JitAdView() {
               lowContrast
               hideCloseButton
               title={t('jitad.action.reveal')}
-              subtitle={`Expires ${formatRelativeTime(revealed.expires_at)}. Burn immediately after connecting if no longer needed.`}
+              subtitle={t('jitad.modal.reveal_subtitle', { time: formatRelativeTime(revealed.expires_at) })}
             />
             <TextInput id="rev-upn" labelText={t('jitad.col.upn_username')} readOnly value={revealed.user_principal_name || revealed.sam_account_name} className="rmm-mono" />
             <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
@@ -437,11 +445,11 @@ export function JitAdView() {
                   notify('success', t('jitad.notify.password_copied'));
                 }}
               >
-                Copy
+                {t('common.copy')}
               </Button>
             </div>
             <Button kind="danger" size="sm" onClick={() => void handleBurn()}>
-              Burn Secret from Vault
+              {t('jitad.action.burn')}
             </Button>
           </Stack>
         )}

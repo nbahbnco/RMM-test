@@ -246,9 +246,15 @@ export function AuthGovernanceView() {
         '/api/v1/auth/providers/test-discovery',
         { method: 'POST', body: JSON.stringify({ issuer_url: oidcForm.issuer_url.trim() }) },
       );
-      setProbeMsg(`Verified: ${res.issuer} (${res.jwks_key_count} JWKS keys, auth: ${res.authorization_endpoint})`);
+      setProbeMsg(
+        t('authgov.oidc.probe_verified', {
+          issuer: res.issuer,
+          keys: res.jwks_key_count,
+          auth: res.authorization_endpoint,
+        }),
+      );
     } catch (ex) {
-      setProbeMsg(`Discovery error: ${ex instanceof Error ? ex.message : String(ex)}`);
+      setProbeMsg(t('authgov.oidc.discovery_error', { error: ex instanceof Error ? ex.message : String(ex) }));
     }
   };
 
@@ -260,7 +266,7 @@ export function AuthGovernanceView() {
 
   const handleSaveOidc = async () => {
     if (!oidcForm.name.trim() || !oidcForm.issuer_url.trim() || !oidcForm.client_id.trim()) {
-      notify('warning', t('authgov.notify.missing_fields'), 'Name, Issuer URL, and Client ID are required.');
+      notify('warning', t('authgov.notify.missing_fields'), t('authgov.notify.missing_fields_detail'));
       return;
     }
     try {
@@ -274,7 +280,11 @@ export function AuthGovernanceView() {
         ? `/api/v1/auth/providers/${encodeURIComponent(editingOidcId)}`
         : '/api/v1/auth/providers';
       await apiJSON(url, { method: editingOidcId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
-      notify('success', editingOidcId ? 'OIDC provider updated' : 'OIDC provider created', oidcForm.name);
+      notify(
+        'success',
+        editingOidcId ? t('authgov.notify.provider_updated') : t('authgov.notify.provider_created'),
+        oidcForm.name,
+      );
       setOidcModalOpen(false);
       await loadAll();
       await refreshAll();
@@ -284,7 +294,7 @@ export function AuthGovernanceView() {
   };
 
   const handleDeleteOidc = async (p: OIDCProvider) => {
-    if (!window.confirm(`Delete OIDC provider "${p.name}"?`)) return;
+    if (!window.confirm(t('authgov.confirm.delete_provider', { name: p.name }))) return;
     try {
       await apiJSON(`/api/v1/auth/providers/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
       notify('success', t('authgov.notify.provider_deleted'), p.name);
@@ -349,7 +359,7 @@ export function AuthGovernanceView() {
   };
 
   const handleDeleteUser = async (u: ConsoleUser) => {
-    if (!window.confirm(`Delete user "${u.email}"?`)) return;
+    if (!window.confirm(t('users.confirm.delete', { email: u.email }))) return;
     try {
       await apiJSON(`/api/v1/auth/users/${encodeURIComponent(u.id)}`, { method: 'DELETE' });
       notify('success', t('authgov.notify.user_deleted'), u.email);
@@ -368,7 +378,7 @@ export function AuthGovernanceView() {
       );
       notify(
         'success',
-        decision === 'approve' ? 'Script approved & dispatched' : 'Script request rejected',
+        decision === 'approve' ? t('authgov.notify.approved') : t('authgov.notify.rejected'),
         reviewItem.script_name,
       );
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
@@ -376,7 +386,7 @@ export function AuthGovernanceView() {
       setReviewNote('');
       await loadAll();
     } catch (ex) {
-      notify('error', `Decision failed`, ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('authgov.notify.decision_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -391,16 +401,16 @@ export function AuthGovernanceView() {
           <p className="rmm-page-subtitle">{t('authgov.subtitle')}</p>
         </div>
         <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
-          Refresh
+          {t('common.refresh')}
         </Button>
       </div>
 
       <Tabs>
         <TabList aria-label={t('authgov.aria.sections')}>
-          <Tab>Settings &amp; OIDC ({providers.length})</Tab>
-          <Tab>Users ({users.length})</Tab>
-          <Tab>Script Approvals ({approvals.filter((a) => a.status === 'pending').length})</Tab>
-          <Tab>Audit Logs ({auditLogs.length})</Tab>
+          <Tab>{t('authgov.tab.settings')} ({providers.length})</Tab>
+          <Tab>{t('authgov.tab.users')} ({users.length})</Tab>
+          <Tab>{t('authgov.tab.approvals')} ({approvals.filter((a) => a.status === 'pending').length})</Tab>
+          <Tab>{t('authgov.tab.audit')} ({auditLogs.length})</Tab>
         </TabList>
 
         <TabPanels>
@@ -409,10 +419,10 @@ export function AuthGovernanceView() {
               <Tile>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                   <h2 className="rmm-section-title" style={{ margin: 0 }}>
-                    Authentication &amp; Four-Eyes Policy
+                    {t('authgov.setting.section_title')}
                   </h2>
                   <Button kind="primary" size="sm" renderIcon={Save} onClick={() => void handleSaveSettings()}>
-                    Save Settings
+                    {t('authgov.setting.save')}
                   </Button>
                 </div>
                 <div className="rmm-grid-2">
@@ -439,7 +449,7 @@ export function AuthGovernanceView() {
                   <Stack gap={4}>
                     <NumberInput
                       id="auth-min-targets"
-                      label="4-Eyes Minimum Target Endpoints"
+                      label={t('authgov.setting.min_targets')}
                       min={1}
                       value={settings.script_approval_min_targets}
                       onChange={(_, s) =>
@@ -448,7 +458,7 @@ export function AuthGovernanceView() {
                     />
                     <NumberInput
                       id="auth-ttl"
-                      label="Session TTL (hours)"
+                      label={t('authgov.setting.session_ttl')}
                       min={1}
                       max={168}
                       value={settings.session_ttl_hours}
@@ -463,7 +473,7 @@ export function AuthGovernanceView() {
               <TableContainer title={t('authgov.providers.title')}>
                 <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                   <Button kind="primary" size="sm" renderIcon={Add} onClick={openCreateOidc}>
-                    Add OIDC Provider
+                    {t('authgov.action.add_provider')}
                   </Button>
                 </div>
                 <Table size="sm">
@@ -493,16 +503,16 @@ export function AuthGovernanceView() {
                           </TableCell>
                           <TableCell>
                             <Tag size="sm" type={p.enabled ? 'green' : 'cool-gray'}>
-                              {p.enabled ? 'Enabled' : 'Disabled'}
+                              {p.enabled ? t('users.status.enabled') : t('users.status.disabled')}
                             </Tag>
                           </TableCell>
                           <TableCell>
                             <div className="rmm-row" style={{ gap: '0.25rem' }}>
                               <Button kind="ghost" size="sm" renderIcon={Edit} onClick={() => openEditOidc(p)}>
-                                Edit
+                                {t('users.btn.edit')}
                               </Button>
                               <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} onClick={() => void handleDeleteOidc(p)}>
-                                Delete
+                                {t('common.delete')}
                               </Button>
                             </div>
                           </TableCell>
@@ -519,7 +529,7 @@ export function AuthGovernanceView() {
             <TableContainer title={t('authgov.users.title')}>
               <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Button kind="primary" size="sm" renderIcon={Add} onClick={openCreateUser}>
-                  Create Local User
+                  {t('users.btn.create')}
                 </Button>
               </div>
               <Table size="sm">
@@ -547,16 +557,18 @@ export function AuthGovernanceView() {
                       </TableCell>
                       <TableCell>{u.auth_source}{u.oidc_provider_name ? ` (${u.oidc_provider_name})` : ''}</TableCell>
                       <TableCell>
-                        <Tag size="sm" type={u.enabled ? 'green' : 'red'}>{u.enabled ? 'Enabled' : 'Disabled'}</Tag>
+                        <Tag size="sm" type={u.enabled ? 'green' : 'red'}>
+                          {u.enabled ? t('users.status.enabled') : t('users.status.disabled')}
+                        </Tag>
                       </TableCell>
-                      <TableCell>{u.last_login_at ? formatRelativeTime(u.last_login_at) : 'Never'}</TableCell>
+                      <TableCell>{u.last_login_at ? formatRelativeTime(u.last_login_at) : t('users.never_logged_in')}</TableCell>
                       <TableCell>
                         <div className="rmm-row" style={{ gap: '0.25rem' }}>
                           <Button kind="ghost" size="sm" renderIcon={Edit} onClick={() => openEditUser(u)}>
-                            Edit
+                            {t('users.btn.edit')}
                           </Button>
                           <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} onClick={() => void handleDeleteUser(u)}>
-                            Delete
+                            {t('common.delete')}
                           </Button>
                         </div>
                       </TableCell>
@@ -577,16 +589,16 @@ export function AuthGovernanceView() {
                   value={approvalFilter}
                   onChange={(e) => setApprovalFilter(e.target.value)}
                 >
-                  <SelectItem value="pending" text="Pending Review" />
-                  <SelectItem value="approved" text="Approved" />
-                  <SelectItem value="rejected" text="Rejected" />
-                  <SelectItem value="all" text="All Requests" />
+                  <SelectItem value="pending" text={t('authgov.filter.pending_review')} />
+                  <SelectItem value="approved" text={t('authgov.filter.approved')} />
+                  <SelectItem value="rejected" text={t('authgov.filter.rejected')} />
+                  <SelectItem value="all" text={t('authgov.filter.all_requests')} />
                 </Select>
               </div>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Script</TableHeader>
+                    <TableHeader>{t('authgov.col.script')}</TableHeader>
                     <TableHeader>{t('authgov.col.requester')}</TableHeader>
                     <TableHeader>{t('authgov.col.targets')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
@@ -618,7 +630,8 @@ export function AuthGovernanceView() {
                         <TableCell>{formatRelativeTime(ap.created_at)}</TableCell>
                         <TableCell>
                           <Button kind="ghost" size="sm" onClick={() => { setReviewItem(ap); setReviewNote(''); }}>
-                            Inspect{ap.status === 'pending' ? ' / Decide' : ''}
+                            {t('authgov.action.inspect')}
+                            {ap.status === 'pending' ? ` / ${t('authgov.action.decide')}` : ''}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -645,7 +658,7 @@ export function AuthGovernanceView() {
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.time')}</TableHeader>
-                    <TableHeader>Actor</TableHeader>
+                    <TableHeader>{t('common.actor')}</TableHeader>
                     <TableHeader>{t('common.action')}</TableHeader>
                     <TableHeader>{t('authgov.col.target')}</TableHeader>
                     <TableHeader>{t('authgov.col.details')}</TableHeader>
@@ -676,9 +689,9 @@ export function AuthGovernanceView() {
 
       <Modal
         open={oidcModalOpen}
-        modalHeading={editingOidcId ? 'Edit OIDC Provider' : 'Add OIDC Provider'}
-        primaryButtonText="Save Provider"
-        secondaryButtonText="Cancel"
+        modalHeading={editingOidcId ? t('authgov.modal.edit_provider') : t('authgov.action.add_provider')}
+        primaryButtonText={t('authgov.modal.save_provider')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setOidcModalOpen(false)}
         onRequestSubmit={() => void handleSaveOidc()}
       >
@@ -692,22 +705,22 @@ export function AuthGovernanceView() {
               <TextInput id="oidc-issuer" labelText={t('authgov.col.issuer_url')} value={oidcForm.issuer_url} onChange={(e) => setOidcForm({ ...oidcForm, issuer_url: e.target.value })} />
             </div>
             <Button kind="secondary" size="md" onClick={() => void handleProbeDiscovery()}>
-              Test Discovery
+              {t('authgov.oidc.test_discovery')}
             </Button>
           </div>
           {probeMsg && <InlineNotification kind="info" lowContrast hideCloseButton title={t('authgov.oidc.discovery')} subtitle={probeMsg} />}
           <div className="rmm-grid-2">
-            <TextInput id="oidc-cid" labelText="Client ID" value={oidcForm.client_id} onChange={(e) => setOidcForm({ ...oidcForm, client_id: e.target.value })} />
+            <TextInput id="oidc-cid" labelText={t('authgov.form.client_id')} value={oidcForm.client_id} onChange={(e) => setOidcForm({ ...oidcForm, client_id: e.target.value })} />
             <TextInput id="oidc-csec" type="password" labelText={t('authgov.oidc.client_secret')} value={oidcForm.client_secret} onChange={(e) => setOidcForm({ ...oidcForm, client_secret: e.target.value })} />
           </div>
           <TextInput id="oidc-redir" labelText={t('authgov.oidc.redirect_url')} value={oidcForm.redirect_url} onChange={(e) => setOidcForm({ ...oidcForm, redirect_url: e.target.value })} />
           <div className="rmm-grid-2">
             <TextInput id="oidc-claim" labelText={t('authgov.oidc.group_claim')} value={oidcForm.group_claim} onChange={(e) => setOidcForm({ ...oidcForm, group_claim: e.target.value })} />
             <Select id="oidc-role" labelText={t('authgov.oidc.default_role')} value={oidcForm.default_role} onChange={(e) => setOidcForm({ ...oidcForm, default_role: e.target.value })}>
-              <SelectItem value="deny" text="Deny (require group match)" />
-              <SelectItem value="viewer" text="Viewer" />
-              <SelectItem value="operator" text="Operator" />
-              <SelectItem value="admin" text="Admin" />
+              <SelectItem value="deny" text={t('authgov.oidc.deny_role')} />
+              <SelectItem value="viewer" text={t('common.role.viewer')} />
+              <SelectItem value="operator" text={t('common.role.operator')} />
+              <SelectItem value="admin" text={t('common.role.admin')} />
             </Select>
           </div>
           <TextInput id="oidc-adm" labelText={t('authgov.oidc.admin_groups')} value={oidcForm.admin_groups} onChange={(e) => setOidcForm({ ...oidcForm, admin_groups: e.target.value })} />
@@ -718,9 +731,9 @@ export function AuthGovernanceView() {
 
       <Modal
         open={userModalOpen}
-        modalHeading={editingUserId ? 'Edit User' : 'Create Local User'}
-        primaryButtonText="Save User"
-        secondaryButtonText="Cancel"
+        modalHeading={editingUserId ? t('users.modal.edit_title') : t('users.modal.create_title')}
+        primaryButtonText={t('users.modal.save')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setUserModalOpen(false)}
         onRequestSubmit={() => void handleSaveUser()}
       >
@@ -728,11 +741,11 @@ export function AuthGovernanceView() {
           <TextInput id="usr-email" labelText={t('authgov.users.email')} disabled={Boolean(editingUserId)} value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
           <TextInput id="usr-name" labelText={t('common.display_name')} value={userForm.display_name} onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })} />
           <Select id="usr-role" labelText={t('authgov.col.role')} value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
-            <SelectItem value="admin" text="Admin" />
-            <SelectItem value="operator" text="Operator" />
-            <SelectItem value="viewer" text="Viewer" />
+            <SelectItem value="admin" text={t('common.role.admin')} />
+            <SelectItem value="operator" text={t('common.role.operator')} />
+            <SelectItem value="viewer" text={t('common.role.viewer')} />
           </Select>
-          <TextInput id="usr-pass" type="password" labelText={editingUserId ? 'Reset Password (optional)' : 'Password'} value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
+          <TextInput id="usr-pass" type="password" labelText={editingUserId ? t('users.modal.reset_password') : t('users.modal.password')} value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
           {editingUserId && (
             <Toggle id="usr-en" labelText={t('authgov.users.enabled')} toggled={userForm.enabled} onToggle={(v) => setUserForm({ ...userForm, enabled: v })} />
           )}
@@ -742,9 +755,9 @@ export function AuthGovernanceView() {
       <Modal
         open={Boolean(reviewItem)}
         passiveModal={reviewItem?.status !== 'pending'}
-        modalHeading={`Script Approval — ${reviewItem?.script_name || ''}`}
-        primaryButtonText="Approve & Dispatch"
-        secondaryButtonText="Cancel"
+        modalHeading={t('authgov.approvals.heading', { name: reviewItem?.script_name || '' })}
+        primaryButtonText={t('authgov.action.approve_dispatch')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setReviewItem(null)}
         onRequestSubmit={() => void handleDecision('approve')}
       >
@@ -766,10 +779,10 @@ export function AuthGovernanceView() {
                 />
                 <div className="rmm-row">
                   <Button kind="danger" size="sm" renderIcon={Close} onClick={() => void handleDecision('reject')}>
-                    Reject Request
+                    {t('authgov.action.reject_request')}
                   </Button>
                   <Button kind="primary" size="sm" renderIcon={Checkmark} onClick={() => void handleDecision('approve')}>
-                    Approve &amp; Dispatch
+                    {t('authgov.action.approve_dispatch')}
                   </Button>
                 </div>
               </>

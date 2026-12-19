@@ -394,12 +394,18 @@ export function InventoryMonitoringView() {
       );
       notify(
         'success',
-        `Alert ${action}d`,
-        res.job_id ? `Remediation job ${res.job_id.slice(0, 8)}` : undefined,
+        action === 'acknowledge'
+          ? t('monitor.notify.alert_acknowledged')
+          : action === 'resolve'
+            ? t('monitor.notify.alert_resolved')
+            : t('monitor.notify.alert_remediated'),
+        res.job_id
+          ? t('monitor.notify.remediation_job', { id: res.job_id.slice(0, 8) })
+          : undefined,
       );
       await loadAll();
     } catch (ex) {
-      notify('error', `Alert ${action} failed`, ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('monitor.notify.alert_action_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -444,7 +450,11 @@ export function InventoryMonitoringView() {
         method: editingRuleId ? 'PUT' : 'POST',
         body: JSON.stringify(ruleForm),
       });
-      notify('success', editingRuleId ? 'Monitor rule updated' : 'Monitor rule created', ruleForm.name);
+      notify(
+        'success',
+        editingRuleId ? t('monitor.notify.rule_updated') : t('monitor.notify.rule_created'),
+        ruleForm.name,
+      );
       setRuleModalOpen(false);
       await loadAll();
     } catch (ex) {
@@ -453,7 +463,7 @@ export function InventoryMonitoringView() {
   };
 
   const handleDeleteRule = async (r: MonitorRule) => {
-    if (!window.confirm(`Delete monitor rule "${r.name}"?`)) return;
+    if (!window.confirm(t('monitor.confirm.delete_rule', { name: r.name }))) return;
     try {
       await apiJSON(`/api/v1/monitors/rules/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
       notify('success', t('monitor.notify.rule_deleted'), r.name);
@@ -503,13 +513,15 @@ export function InventoryMonitoringView() {
         </div>
         <div className="rmm-row">
           <Button kind="primary" size="md" renderIcon={SearchIcon} onClick={() => void handleScanFleet()}>
-            {selectedAgentIds.length > 0 ? `Scan Selected (${selectedAgentIds.length})` : 'Scan Online Fleet'}
+            {selectedAgentIds.length > 0
+              ? t('monitor.btn.scan_selected', { count: selectedAgentIds.length })
+              : t('monitor.btn.scan_online_fleet')}
           </Button>
           <Button kind="secondary" size="md" renderIcon={Add} onClick={openCreateRule}>
-            New Monitor Rule
+            {t('monitor.btn.new_rule')}
           </Button>
           <Button kind="ghost" size="md" renderIcon={Renew} disabled={busy} onClick={() => void loadAll()}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         </div>
       </div>
@@ -520,32 +532,32 @@ export function InventoryMonitoringView() {
           <div className="rmm-kpi-value">
             {overview?.scanned_hosts ?? 0} / {overview?.total_hosts ?? agents.length}
           </div>
-          <div className="rmm-kpi-sub">{overview?.online_hosts ?? 0} currently online</div>
+          <div className="rmm-kpi-sub">{t('monitor.kpi.online_now', { count: overview?.online_hosts ?? 0 })}</div>
         </Tile>
         <Tile className="rmm-kpi-tile rmm-kpi-tile--success">
           <div className="rmm-kpi-label">{t('monitor.kpi.defender')}</div>
           <div className="rmm-kpi-value">{overview?.defender_healthy_hosts ?? 0}</div>
-          <div className="rmm-kpi-sub">{overview?.bitlocker_encrypted_hosts ?? 0} BitLocker encrypted</div>
+          <div className="rmm-kpi-sub">{t('monitor.kpi.bitlocker_encrypted', { count: overview?.bitlocker_encrypted_hosts ?? 0 })}</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
           <div className="rmm-kpi-label">{t('monitor.kpi.low_disk')}</div>
           <div className="rmm-kpi-value">{overview?.low_disk_hosts ?? 0}</div>
-          <div className="rmm-kpi-sub">{overview?.domain_or_entra_hosts ?? 0} Domain / Entra joined</div>
+          <div className="rmm-kpi-sub">{t('monitor.kpi.domain_entra_joined', { count: overview?.domain_or_entra_hosts ?? 0 })}</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
           <div className="rmm-kpi-label">{t('monitor.kpi.alerts')}</div>
           <div className="rmm-kpi-value">
             {overview?.open_alerts ?? 0} / {overview?.critical_alerts ?? 0}
           </div>
-          <div className="rmm-kpi-sub">{rules.filter((r) => r.enabled).length} active rules</div>
+          <div className="rmm-kpi-sub">{t('monitor.kpi.active_rules', { count: rules.filter((r) => r.enabled).length })}</div>
         </Tile>
       </div>
 
       <Tabs>
         <TabList aria-label={t('monitor.aria.tabs')}>
-          <Tab>Asset Inventory ({filteredEndpoints.length})</Tab>
-          <Tab>Alerts ({alerts.length})</Tab>
-          <Tab>Monitor Rules ({rules.length})</Tab>
+          <Tab>{t('monitor.tab.asset_inventory', { count: filteredEndpoints.length })}</Tab>
+          <Tab>{t('monitor.tab.alerts', { count: alerts.length })}</Tab>
+          <Tab>{t('monitor.tab.rules', { count: rules.length })}</Tab>
         </TabList>
 
         <TabPanels>
@@ -588,9 +600,9 @@ export function InventoryMonitoringView() {
                             )}
                           </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                            {ep.org_name || 'Default'} ·{' '}
+                            {ep.org_name || t('monitor.org.default')} ·{' '}
                             <Tag size="sm" type={ep.agent_online ? 'green' : 'red'}>
-                              {ep.agent_online ? 'Online' : 'Offline'}
+                              {ep.agent_online ? t('common.online') : t('common.offline')}
                             </Tag>
                           </div>
                         </TableCell>
@@ -605,9 +617,9 @@ export function InventoryMonitoringView() {
                         <TableCell className="rmm-mono">
                           {ep.live_telemetry
                             ? `CPU ${(ep.live_telemetry.cpu_percent ?? 0).toFixed(0)}% · RAM ${(ep.live_telemetry.memory_percent ?? 0).toFixed(0)}%`
-                            : 'No live telemetry'}
+                            : t('monitor.empty.live_telemetry')}
                           <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                            Min Free Disk: {ep.has_inventory ? `${ep.lowest_disk_free_pct.toFixed(1)}%` : '-'}
+                            {t('monitor.col.min_free_disk')} {ep.has_inventory ? `${ep.lowest_disk_free_pct.toFixed(1)}%` : '-'}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -641,17 +653,17 @@ export function InventoryMonitoringView() {
                             )}
                             {ep.open_alert_count > 0 && (
                               <Tag size="sm" type="red">
-                                {ep.open_alert_count} alert(s)
+                                {t('monitor.chip.alert_count', { count: ep.open_alert_count })}
                               </Tag>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
                           <div>
-                            {ep.software_count} apps · {ep.disk_count} disks
+                            {t('monitor.count.apps_disks', { apps: ep.software_count, disks: ep.disk_count })}
                           </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                            {ep.collected_at ? formatRelativeTime(ep.collected_at) : 'Not scanned'}
+                            {ep.collected_at ? formatRelativeTime(ep.collected_at) : t('monitor.not_scanned')}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -662,7 +674,7 @@ export function InventoryMonitoringView() {
                               renderIcon={View}
                               onClick={() => void openAgentDetail(ep.agent_id)}
                             >
-                              Inspect
+                              {t('updates.action.inspect')}
                             </Button>
                             <Button
                               kind="ghost"
@@ -671,7 +683,7 @@ export function InventoryMonitoringView() {
                               disabled={!ep.agent_online}
                               onClick={() => void handleScanFleet([ep.agent_id])}
                             >
-                              Scan
+                              {t('common.scan')}
                             </Button>
                           </div>
                         </TableCell>
@@ -693,11 +705,11 @@ export function InventoryMonitoringView() {
                   value={alertStatus}
                   onChange={(e) => setAlertStatus(e.target.value)}
                 >
-                  <SelectItem value="active" text="Active (Open + Acknowledged)" />
-                  <SelectItem value="open" text="Open Only" />
-                  <SelectItem value="acknowledged" text="Acknowledged" />
-                  <SelectItem value="resolved" text="Resolved" />
-                  <SelectItem value="all" text="All Alerts" />
+                  <SelectItem value="active" text={t('monitor.opt.status_active')} />
+                  <SelectItem value="open" text={t('monitor.opt.status_open')} />
+                  <SelectItem value="acknowledged" text={t('monitor.opt.status_acknowledged')} />
+                  <SelectItem value="resolved" text={t('monitor.opt.status_resolved')} />
+                  <SelectItem value="all" text={t('monitor.opt.status_all')} />
                 </Select>
                 <Select
                   id="alert-sev-filter"
@@ -706,10 +718,10 @@ export function InventoryMonitoringView() {
                   value={alertSeverity}
                   onChange={(e) => setAlertSeverity(e.target.value)}
                 >
-                  <SelectItem value="all" text="All Severities" />
-                  <SelectItem value="critical" text="Critical" />
-                  <SelectItem value="warning" text="Warning" />
-                  <SelectItem value="info" text="Info" />
+                  <SelectItem value="all" text={t('monitor.opt.sev_all')} />
+                  <SelectItem value="critical" text={t('monitor.opt.sev_critical')} />
+                  <SelectItem value="warning" text={t('monitor.opt.sev_warning')} />
+                  <SelectItem value="info" text={t('monitor.opt.sev_info')} />
                 </Select>
               </div>
               <Table size="sm">
@@ -754,7 +766,7 @@ export function InventoryMonitoringView() {
                         <TableCell>
                           <div>{al.message}</div>
                           <div className="rmm-mono" style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                            Value: {al.metric_value}
+                            {t('monitor.label.value')} {al.metric_value}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -780,7 +792,7 @@ export function InventoryMonitoringView() {
                                 size="sm"
                                 onClick={() => void handleAlertAction(al.id, 'acknowledge')}
                               >
-                                Ack
+                                {t('monitor.action.ack')}
                               </Button>
                             )}
                             {al.status !== 'resolved' && (
@@ -790,7 +802,7 @@ export function InventoryMonitoringView() {
                                 renderIcon={Checkmark}
                                 onClick={() => void handleAlertAction(al.id, 'resolve')}
                               >
-                                Resolve
+                                {t('monitor.action.resolve')}
                               </Button>
                             )}
                             <Button
@@ -799,7 +811,7 @@ export function InventoryMonitoringView() {
                               renderIcon={Play}
                               onClick={() => void handleAlertAction(al.id, 'remediate')}
                             >
-                              Remediate
+                              {t('monitor.action.remediate')}
                             </Button>
                           </div>
                         </TableCell>
@@ -835,7 +847,7 @@ export function InventoryMonitoringView() {
                         <TableCell>
                           <div style={{ fontWeight: 600 }}>{r.name}</div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)' }}>
-                            {r.description || r.org_name || r.group_name || 'All endpoints'}
+                            {r.description || r.org_name || r.group_name || t('monitor.all_endpoints')}
                           </div>
                         </TableCell>
                         <TableCell className="rmm-mono">
@@ -846,19 +858,19 @@ export function InventoryMonitoringView() {
                             {r.severity}
                           </Tag>
                         </TableCell>
-                        <TableCell>{r.remediation_type === 'none' ? 'Alert only' : `${r.remediation_type} (${r.remediation_target || r.remediation_shell})`}</TableCell>
+                        <TableCell>{r.remediation_type === 'none' ? t('monitor.remediation.alert_only') : `${r.remediation_type} (${r.remediation_target || r.remediation_shell})`}</TableCell>
                         <TableCell>
                           <Tag size="sm" type={r.enabled ? 'green' : 'cool-gray'}>
-                            {r.enabled ? 'Enabled' : 'Disabled'}
+                            {r.enabled ? t('monitor.state.enabled') : t('monitor.state.disabled')}
                           </Tag>
                         </TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             <Button kind="ghost" size="sm" renderIcon={Edit} onClick={() => openEditRule(r)}>
-                              Edit
+                              {t('users.btn.edit')}
                             </Button>
                             <Button kind="danger--ghost" size="sm" renderIcon={TrashCan} onClick={() => void handleDeleteRule(r)}>
-                              Delete
+                              {t('common.delete')}
                             </Button>
                           </div>
                         </TableCell>
@@ -878,8 +890,8 @@ export function InventoryMonitoringView() {
         passiveModal
         modalHeading={
           detailData
-            ? `Endpoint Inventory — ${detailData.inventory.agent_hostname}`
-            : 'Endpoint Inventory'
+            ? t('monitor.detail.title', { hostname: detailData.inventory.agent_hostname })
+            : t('monitor.detail.title_plain')
         }
         onRequestClose={() => setDetailOpen(false)}
       >
@@ -888,21 +900,21 @@ export function InventoryMonitoringView() {
             <TabList aria-label={t('monitor.aria.details')}>
               <Tab>{t('monitor.hw.title')}</Tab>
               <Tab>{t('monitor.hw.deep')}</Tab>
-              <Tab>Disks ({detailData.inventory.disks?.length ?? 0})</Tab>
-              <Tab>Software ({detailData.inventory.software?.length ?? 0})</Tab>
-              <Tab>Events ({detailData.inventory.recent_events?.length ?? 0})</Tab>
+              <Tab>{t('monitor.tab.disks', { count: detailData.inventory.disks?.length ?? 0 })}</Tab>
+              <Tab>{t('monitor.tab.software', { count: detailData.inventory.software?.length ?? 0 })}</Tab>
+              <Tab>{t('monitor.tab.events', { count: detailData.inventory.recent_events?.length ?? 0 })}</Tab>
             </TabList>
             <TabPanels>
               <TabPanel>
                 <div className="rmm-grid-2">
                   <Tile>
-                    <h4 className="rmm-section-title">Hardware</h4>
+                    <h4 className="rmm-section-title">{t('monitor.hw.section')}</h4>
                     <div style={{ fontSize: '0.875rem', lineHeight: 1.7 }}>
                       <div><strong>{t('monitor.hw.model')}</strong> {detailData.inventory.hardware?.manufacturer} {detailData.inventory.hardware?.model}</div>
                       <div><strong>{t('monitor.hw.serial')}</strong> <span className="rmm-mono">{detailData.inventory.hardware?.serial_number || '-'}</span></div>
                       <div><strong>CPU:</strong> {detailData.inventory.hardware?.cpu_name} ({detailData.inventory.hardware?.cpu_cores}C/{detailData.inventory.hardware?.cpu_logical}T)</div>
                       <div><strong>OS:</strong> {detailData.inventory.hardware?.os_name} ({detailData.inventory.hardware?.os_build})</div>
-                      <div><strong>{t('monitor.hw.domain')}</strong> {detailData.inventory.hardware?.domain_or_workgroup || '-'} ({detailData.inventory.hardware?.domain_role || 'Workstation'})</div>
+                      <div><strong>{t('monitor.hw.domain')}</strong> {detailData.inventory.hardware?.domain_or_workgroup || '-'} ({detailData.inventory.hardware?.domain_role || t('monitor.hw.workstation')})</div>
                       <div><strong>IPs:</strong> <span className="rmm-mono">{(detailData.inventory.hardware?.ip_addresses || []).join(', ') || '-'}</span></div>
                     </div>
                   </Tile>
@@ -911,13 +923,13 @@ export function InventoryMonitoringView() {
                     {(() => {
                       const sec = detailData.inventory.security;
                       const warnings: { label: string; kind: 'red' | 'warm-gray' }[] = [];
-                      if (!sec?.defender_enabled) warnings.push({ label: 'Defender Off', kind: 'red' });
-                      if (!sec?.realtime_protection) warnings.push({ label: 'Realtime AV Off', kind: 'red' });
-                      if (!sec?.uac_enabled) warnings.push({ label: 'UAC Disabled', kind: 'red' });
-                      if (!sec?.tpm_ready) warnings.push({ label: 'TPM Not Ready', kind: 'warm-gray' });
-                      if (!sec?.secure_boot) warnings.push({ label: 'Secure Boot Off', kind: 'warm-gray' });
+                      if (!sec?.defender_enabled) warnings.push({ label: t('monitor.chip.defender_off'), kind: 'red' });
+                      if (!sec?.realtime_protection) warnings.push({ label: t('monitor.chip.av_off'), kind: 'red' });
+                      if (!sec?.uac_enabled) warnings.push({ label: t('monitor.chip.uac_disabled'), kind: 'red' });
+                      if (!sec?.tpm_ready) warnings.push({ label: t('monitor.chip.tpm_not_ready'), kind: 'warm-gray' });
+                      if (!sec?.secure_boot) warnings.push({ label: t('monitor.chip.secureboot_off'), kind: 'warm-gray' });
                       if (!detailData.inventory.bitlocker_encrypted) {
-                        warnings.push({ label: 'Disk Unencrypted', kind: 'warm-gray' });
+                        warnings.push({ label: t('monitor.chip.disk_unencrypted'), kind: 'warm-gray' });
                       }
                       return (
                         <div style={{ marginBottom: '0.75rem' }}>
@@ -931,7 +943,7 @@ export function InventoryMonitoringView() {
                             </div>
                           ) : (
                             <div style={{ fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
-                              No deviations from sane defaults (Defender, Realtime AV, TPM, Secure Boot, UAC).
+                              {t('monitor.posture.no_deviations')}
                             </div>
                           )}
                         </div>
@@ -965,7 +977,7 @@ export function InventoryMonitoringView() {
                     return (
                       <Tile>
                         <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
-                          No deep WMI/CIM hardware snapshot reported yet. Run an on-demand inventory scan or wait for the 24-hour background refresh.
+                          {t('monitor.hw.no_snapshot')}
                         </div>
                       </Tile>
                     );
@@ -986,19 +998,19 @@ export function InventoryMonitoringView() {
                           {hw?.asset_tag ? <> · <strong>{t('monitor.hw.asset_tag')}</strong> <span className="rmm-mono">{hw.asset_tag}</span></> : null}
                         </div>
                         {hw?.deep_hw_collected_at && (
-                          <span>Collected {formatRelativeTime(hw.deep_hw_collected_at)} (24h cache)</span>
+                          <span>{t('monitor.hw.collected', { time: formatRelativeTime(hw.deep_hw_collected_at) })}</span>
                         )}
                       </div>
 
                       {mem.length > 0 && (
                         <div>
                           <h4 className="rmm-section-title">
-                            Memory Modules ({mem.length}{hw?.memory_slots_total ? ` / ${hw.memory_slots_total} slots` : ''}{emptySlots > 0 ? `, ${emptySlots} empty` : ''})
+                            {t('monitor.hw.memory_modules')} ({mem.length}{hw?.memory_slots_total ? ` / ${hw.memory_slots_total} ${t('monitor.hw.slots')}` : ''}{emptySlots > 0 ? `, ${emptySlots} ${t('monitor.hw.empty')}` : ''})
                           </h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
-                                <TableHeader>Slot</TableHeader>
+                                <TableHeader>{t('monitor.tbl.slot')}</TableHeader>
                                 <TableHeader>{t('monitor.col.capacity')}</TableHeader>
                                 <TableHeader>{t('monitor.col.type_speed')}</TableHeader>
                                 <TableHeader>{t('monitor.col.manufacturer')}</TableHeader>
@@ -1022,7 +1034,7 @@ export function InventoryMonitoringView() {
 
                       {pdisks.length > 0 && (
                         <div>
-                          <h4 className="rmm-section-title">Physical Disks ({pdisks.length})</h4>
+                          <h4 className="rmm-section-title">{t('monitor.hw.physical_disks', { count: pdisks.length })}</h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
@@ -1030,7 +1042,7 @@ export function InventoryMonitoringView() {
                                 <TableHeader>{t('monitor.col.bus_media')}</TableHeader>
                                 <TableHeader>{t('common.size')}</TableHeader>
                                 <TableHeader>{t('monitor.col.health')}</TableHeader>
-                                <TableHeader>Firmware</TableHeader>
+                                <TableHeader>{t('monitor.col.firmware')}</TableHeader>
                                 <TableHeader>{t('common.serial')}</TableHeader>
                               </TableRow>
                             </TableHead>
@@ -1058,7 +1070,7 @@ export function InventoryMonitoringView() {
 
                       {nics.length > 0 && (
                         <div>
-                          <h4 className="rmm-section-title">Network Adapters ({nics.length})</h4>
+                          <h4 className="rmm-section-title">{t('monitor.hw.network_adapters', { count: nics.length })}</h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
@@ -1079,7 +1091,7 @@ export function InventoryMonitoringView() {
                                   </TableCell>
                                   <TableCell className="rmm-mono">{(n.dns_servers || []).join(', ') || '-'}</TableCell>
                                   <TableCell>{[n.link_speed, n.status].filter(Boolean).join(' / ') || '-'}</TableCell>
-                                  <TableCell>{n.dhcp_enabled ? 'Yes' : 'Static'}</TableCell>
+                                  <TableCell>{n.dhcp_enabled ? t('monitor.hw.dhcp_yes') : t('monitor.hw.dhcp_static')}</TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
@@ -1091,7 +1103,7 @@ export function InventoryMonitoringView() {
                         <div className="rmm-grid-2">
                           {gpus.length > 0 && (
                             <Tile>
-                              <h4 className="rmm-section-title">GPUs ({gpus.length})</h4>
+                              <h4 className="rmm-section-title">{t('monitor.hw.gpus', { count: gpus.length })}</h4>
                               <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
                                 {gpus.map((g, i) => (
                                   <div key={`${g.name}-${i}`}>
@@ -1106,11 +1118,11 @@ export function InventoryMonitoringView() {
                           )}
                           {mons.length > 0 && (
                             <Tile>
-                              <h4 className="rmm-section-title">Monitors ({mons.length})</h4>
+                              <h4 className="rmm-section-title">{t('monitor.hw.monitors', { count: mons.length })}</h4>
                               <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
                                 {mons.map((m, i) => (
                                   <div key={`${m.name || m.manufacturer}-${i}`}>
-                                    <strong>{[m.manufacturer, m.name].filter(Boolean).join(' ') || 'Display'}</strong>
+                                    <strong>{[m.manufacturer, m.name].filter(Boolean).join(' ') || t('monitor.hw.display')}</strong>
                                     {m.serial_number ? <span className="rmm-mono"> · S/N {m.serial_number}</span> : null}
                                     {m.year ? ` · ${m.year}W${m.week || '?'}` : ''}
                                   </div>
@@ -1120,13 +1132,13 @@ export function InventoryMonitoringView() {
                           )}
                           {bats.length > 0 && (
                             <Tile>
-                              <h4 className="rmm-section-title">Batteries ({bats.length})</h4>
+                              <h4 className="rmm-section-title">{t('monitor.hw.batteries', { count: bats.length })}</h4>
                               <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
                                 {bats.map((b, i) => (
                                   <div key={`${b.name || 'bat'}-${i}`}>
-                                    <strong>{b.name || b.manufacturer || 'Battery'}</strong>
+                                    <strong>{b.name || b.manufacturer || t('monitor.hw.battery')}</strong>
                                     {b.chemistry ? ` · ${b.chemistry}` : ''}
-                                    {b.health_percent ? ` · Health ${b.health_percent.toFixed(1)}%` : ''}
+                                    {b.health_percent ? ` · ${t('monitor.col.health')} ${b.health_percent.toFixed(1)}%` : ''}
                                     {b.designed_capacity_mwh ? ` (${b.full_charged_mwh || 0}/${b.designed_capacity_mwh} mWh)` : ''}
                                   </div>
                                 ))}
@@ -1138,7 +1150,7 @@ export function InventoryMonitoringView() {
 
                       {prns.length > 0 && (
                         <div>
-                          <h4 className="rmm-section-title">Printers ({prns.length})</h4>
+                          <h4 className="rmm-section-title">{t('monitor.hw.printers', { count: prns.length })}</h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
@@ -1151,7 +1163,7 @@ export function InventoryMonitoringView() {
                             <TableBody>
                               {prns.map((p, i) => (
                                 <TableRow key={`${p.name}-${i}`}>
-                                  <TableCell>{p.name}{p.network ? ' (Net)' : ''}{p.shared ? ' (Shared)' : ''}</TableCell>
+                                  <TableCell>{p.name}{p.network ? ` ${t('monitor.hw.net')}` : ''}{p.shared ? ` ${t('monitor.hw.shared')}` : ''}</TableCell>
                                   <TableCell>{p.driver || '-'}</TableCell>
                                   <TableCell className="rmm-mono">{p.port || '-'}</TableCell>
                                   <TableCell>{p.status || '-'}</TableCell>
@@ -1164,7 +1176,7 @@ export function InventoryMonitoringView() {
 
                       {usbs.length > 0 && (
                         <div>
-                          <h4 className="rmm-section-title">USB &amp; Peripherals ({usbs.length})</h4>
+                          <h4 className="rmm-section-title">{t('monitor.hw.usb_peripherals', { count: usbs.length })}</h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
@@ -1190,7 +1202,7 @@ export function InventoryMonitoringView() {
 
                       {vms.length > 0 && (
                         <div>
-                          <h4 className="rmm-section-title">Hyper-V Virtual Machines ({vms.length})</h4>
+                          <h4 className="rmm-section-title">{t('monitor.hw.hyperv_vms', { count: vms.length })}</h4>
                           <Table size="sm">
                             <TableHead>
                               <TableRow>
@@ -1231,11 +1243,11 @@ export function InventoryMonitoringView() {
                         <TableCell className="rmm-mono">{d.device_id} {d.volume_name}</TableCell>
                         <TableCell>{d.file_system || '-'}</TableCell>
                         <TableCell className="rmm-mono">
-                          {d.free_gb.toFixed(1)} GB / {d.total_gb.toFixed(1)} GB ({d.free_percent.toFixed(1)}% free)
+                          {d.free_gb.toFixed(1)} GB / {d.total_gb.toFixed(1)} GB ({t('monitor.disks.pct_free', { pct: d.free_percent.toFixed(1) })})
                         </TableCell>
                         <TableCell>
                           {/fullyencrypted|encryptioninprogress|on\b/i.test(d.bitlocker_status || '') || /on\b/i.test(d.bitlocker_protection || '') ? (
-                            <DiskEncryptionBadge label={d.bitlocker_status || 'Encrypted'} title={`BitLocker: ${d.bitlocker_status || 'Encrypted'}`} />
+                            <DiskEncryptionBadge label={d.bitlocker_status || t('monitor.chip.encrypted')} title={`BitLocker: ${d.bitlocker_status || t('monitor.chip.encrypted')}`} />
                           ) : (
                             d.bitlocker_status || '-'
                           )}
@@ -1303,9 +1315,9 @@ export function InventoryMonitoringView() {
 
       <Modal
         open={ruleModalOpen}
-        modalHeading={editingRuleId ? 'Edit Monitor Rule' : 'Create Monitor Rule'}
-        primaryButtonText={editingRuleId ? 'Save Changes' : 'Create Rule'}
-        secondaryButtonText="Cancel"
+        modalHeading={editingRuleId ? t('monitor.rule.edit_title') : t('monitor.rule.create_title')}
+        primaryButtonText={editingRuleId ? t('monitor.rule.save_changes') : t('monitor.rule.create_button')}
+        secondaryButtonText={t('common.cancel')}
         onRequestClose={() => setRuleModalOpen(false)}
         onRequestSubmit={() => void handleSaveRule()}
       >
@@ -1329,13 +1341,13 @@ export function InventoryMonitoringView() {
               value={ruleForm.metric_type}
               onChange={(e) => setRuleForm({ ...ruleForm, metric_type: e.target.value })}
             >
-              <SelectItem value="cpu_pct" text="CPU Usage (%)" />
-              <SelectItem value="memory_pct" text="Memory Usage (%)" />
-              <SelectItem value="disk_free_pct" text="Disk Free Space (%)" />
-              <SelectItem value="service_stopped" text="Auto Service Stopped" />
-              <SelectItem value="event_log" text="Event Log Match" />
-              <SelectItem value="defender_disabled" text="Defender Disabled" />
-              <SelectItem value="bitlocker_disabled" text="BitLocker Disabled" />
+              <SelectItem value="cpu_pct" text={t('monitor.rule.metric.cpu')} />
+              <SelectItem value="memory_pct" text={t('monitor.rule.metric.memory')} />
+              <SelectItem value="disk_free_pct" text={t('monitor.rule.metric.disk_free')} />
+              <SelectItem value="service_stopped" text={t('monitor.rule.metric.service_stopped')} />
+              <SelectItem value="event_log" text={t('monitor.rule.metric.event_log')} />
+              <SelectItem value="defender_disabled" text={t('monitor.rule.metric.defender_disabled')} />
+              <SelectItem value="bitlocker_disabled" text={t('monitor.rule.metric.bitlocker_disabled')} />
             </Select>
             <Select
               id="rule-op"
@@ -1343,16 +1355,16 @@ export function InventoryMonitoringView() {
               value={ruleForm.operator}
               onChange={(e) => setRuleForm({ ...ruleForm, operator: e.target.value })}
             >
-              <SelectItem value="gt" text="Greater than (>)" />
-              <SelectItem value="lt" text="Less than (<)" />
-              <SelectItem value="eq" text="Equals (=)" />
-              <SelectItem value="contains" text="Contains" />
+              <SelectItem value="gt" text={t('monitor.rule.op.gt')} />
+              <SelectItem value="lt" text={t('monitor.rule.op.lt')} />
+              <SelectItem value="eq" text={t('monitor.rule.op.eq')} />
+              <SelectItem value="contains" text={t('monitor.rule.op.contains')} />
             </Select>
           </div>
           <div className="rmm-grid-2">
             <NumberInput
               id="rule-threshold"
-              label="Threshold"
+              label={t('monitor.rule.threshold')}
               value={ruleForm.threshold}
               onChange={(_, state) => setRuleForm({ ...ruleForm, threshold: Number(state.value) || 0 })}
             />
@@ -1370,13 +1382,13 @@ export function InventoryMonitoringView() {
               value={ruleForm.severity}
               onChange={(e) => setRuleForm({ ...ruleForm, severity: e.target.value })}
             >
-              <SelectItem value="info" text="Info" />
-              <SelectItem value="warning" text="Warning" />
-              <SelectItem value="critical" text="Critical" />
+              <SelectItem value="info" text={t('monitor.opt.sev_info')} />
+              <SelectItem value="warning" text={t('monitor.opt.sev_warning')} />
+              <SelectItem value="critical" text={t('monitor.opt.sev_critical')} />
             </Select>
             <NumberInput
               id="rule-cooldown"
-              label="Cooldown (seconds)"
+              label={t('monitor.rule.cooldown')}
               min={30}
               value={ruleForm.cooldown_seconds}
               onChange={(_, state) =>
@@ -1391,7 +1403,7 @@ export function InventoryMonitoringView() {
               value={ruleForm.org_id || ''}
               onChange={(e) => setRuleForm({ ...ruleForm, org_id: e.target.value })}
             >
-              <SelectItem value="" text="All Organizations" />
+              <SelectItem value="" text={t('common.all_orgs')} />
               {orgs.map((o) => (
                 <SelectItem key={o.id} value={o.id} text={o.name} />
               ))}
@@ -1402,7 +1414,7 @@ export function InventoryMonitoringView() {
               value={ruleForm.group_id || ''}
               onChange={(e) => setRuleForm({ ...ruleForm, group_id: e.target.value })}
             >
-              <SelectItem value="" text="All Computer Groups" />
+              <SelectItem value="" text={t('monitor.rule.all_groups')} />
               {groups.map((g) => (
                 <SelectItem key={g.id} value={g.id} text={g.name} />
               ))}
@@ -1415,9 +1427,9 @@ export function InventoryMonitoringView() {
               value={ruleForm.remediation_type}
               onChange={(e) => setRuleForm({ ...ruleForm, remediation_type: e.target.value })}
             >
-              <SelectItem value="none" text="None (Alert only)" />
-              <SelectItem value="restart_service" text="Restart Windows Service" />
-              <SelectItem value="script" text="Run Remediation Script" />
+              <SelectItem value="none" text={t('monitor.rule.rem.none')} />
+              <SelectItem value="restart_service" text={t('monitor.rule.rem.restart_service')} />
+              <SelectItem value="script" text={t('monitor.rule.rem.script')} />
             </Select>
             <TextInput
               id="rule-rem-target"
