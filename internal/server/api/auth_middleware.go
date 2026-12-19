@@ -46,7 +46,7 @@ func extractSessionToken(r *http.Request) string {
 
 func isPublicAdminRoute(r *http.Request) bool {
 	p := r.URL.Path
-	if r.Method == http.MethodGet && (p == "/" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status" || p == "/api/v1/ui/prefs" || p == "/api/login-options" || p == "/api/oidc/auth-query") {
+	if r.Method == http.MethodGet && (p == "/" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/api/v1/health" || p == "/api/v1/ca.pem" || p == "/api/v1/auth/status" || p == "/api/v1/ui/prefs" || p == "/api/v1/ui/branding" || p == "/api/v1/ui/branding/icon" || p == "/api/v1/ui/branding/favicon" || p == "/api/login-options" || p == "/api/oidc/auth-query") {
 		return true
 	}
 	if r.Method == http.MethodPost && (p == "/api/v1/auth/login" || p == "/api/v1/auth/logout" || p == "/api/v1/ui/prefs" || p == "/api/audit/conn" || p == "/api/audit/file" || p == "/api/login" || p == "/api/logout" || p == "/api/oidc/auth") {
@@ -78,6 +78,8 @@ func isAdminOnlyMutation(r *http.Request) bool {
 	case strings.HasPrefix(p, "/api/v1/organizations"):
 		return true
 	case strings.HasPrefix(p, "/api/v1/agent-releases"):
+		return true
+	case strings.HasPrefix(p, "/api/v1/ui/branding"):
 		return true
 	case strings.HasPrefix(p, "/api/v1/ad/") && !strings.HasSuffix(p, "/sync"):
 		// AD object mutations, GPO backups and BitLocker key reveal are Tier-0 operations.

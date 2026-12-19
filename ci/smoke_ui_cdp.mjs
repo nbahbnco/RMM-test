@@ -501,6 +501,39 @@ async function main() {
       reloadOk ? 'pass' : 'fail',
       `${reloadCheck?.search} | "${reloadCheck?.h2}" | tab="${reloadCheck?.activeTab}" | "${reloadCheck?.exTitle}"`,
     );
+    // 6e. Interactive check: Branding section renders & applies live Light/Dark custom colors
+    await cdp.eval(`document.querySelector('a[href="#settings"]')?.click()`);
+    await sleep(400);
+    const brandTest = await cdp.eval(`(async () => {
+      const sec = document.querySelector('[data-testid="branding-section"]');
+      if (!sec) return { ok: false, reason: 'missing branding section' };
+      const postRes = await fetch('/api/v1/ui/branding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          light_primary: '#6929c4',
+          light_secondary: '#1192e8',
+          dark_primary: '#a56eff',
+          dark_secondary: '#33b1ff',
+        }),
+      });
+      const updated = await postRes.json();
+      const lpInput = document.querySelector('#brand-light-primary');
+      const ok = postRes.ok && updated.light_primary === '#6929c4' && Boolean(lpInput);
+      // Reset back to Carbon defaults so live instance stays clean
+      await fetch('/api/v1/ui/branding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true }),
+      });
+      return { ok, lp: updated.light_primary, dp: updated.dark_primary };
+    })()`);
+    record(
+      'ui.interactive.branding',
+      brandTest?.ok ? 'pass' : 'fail',
+      JSON.stringify(brandTest),
+    );
+
     if (args.expectMsi) {
       record('ui.settings.wix_msi_link', settingsInfo.hasMsi ? 'pass' : 'fail', `msi_link=${settingsInfo.hasMsi}`);
     } else {

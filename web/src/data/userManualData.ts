@@ -1282,6 +1282,15 @@ detection_rule:
         ],
       },
       {
+        title: 'Customize Branding (icon, favicon & light/dark colors)',
+        steps: [
+          'Under Branding & Custom Theme, click Upload Icon to set a custom header logo (PNG, SVG without scripts, ICO, WebP, or JPEG up to 512 KB). Previews show how it looks on both Light and Dark surfaces.',
+          'Click Upload Favicon to replace the browser tab icon (previewed beside the uploader).',
+          'Pick or type #RRGGBB hex values for Light Primary / Light Secondary (g10) and Dark Primary / Dark Secondary (g100), check the live button/link preview, and click Save Colors.',
+          'Click Reset to Carbon Defaults at any time to restore the standard IBM Carbon v11 colors, or Remove beside an uploaded asset to clear it.',
+        ],
+      },
+      {
         title: 'Set up your technician workstation for RustDesk',
         steps: [
           'Under Self-Hosted RustDesk Relay, click Configure Local RustDesk Client to apply the relay host and public key in one click.',

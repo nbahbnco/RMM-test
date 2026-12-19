@@ -1271,3 +1271,17 @@ CREATE TABLE IF NOT EXISTS ad_gpo_backups (
 
 CREATE INDEX IF NOT EXISTS idx_ad_gpo_backups_org ON ad_gpo_backups(org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ad_gpo_backups_job ON ad_gpo_backups(job_id) WHERE job_id IS NOT NULL;
+
+-- Console branding singleton (light/dark primary & secondary colors + optional uploaded icon & favicon).
+CREATE TABLE IF NOT EXISTS ui_branding (
+    id              INT PRIMARY KEY CHECK (id = 1),
+    light_primary   TEXT NOT NULL DEFAULT '#0f62fe',
+    light_secondary TEXT NOT NULL DEFAULT '#393939',
+    dark_primary    TEXT NOT NULL DEFAULT '#78a9ff',
+    dark_secondary  TEXT NOT NULL DEFAULT '#6f6f6f',
+    icon_data       BYTEA,
+    icon_mime       TEXT NOT NULL DEFAULT '',
+    favicon_data    BYTEA,
+    favicon_mime    TEXT NOT NULL DEFAULT '',
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

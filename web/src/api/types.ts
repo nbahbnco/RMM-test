@@ -19,6 +19,18 @@ export type ViewId =
 
 export type CarbonMode = 'light' | 'dark';
 
+export interface UIBranding {
+  light_primary: string;
+  light_secondary: string;
+  dark_primary: string;
+  dark_secondary: string;
+  has_icon: boolean;
+  icon_url?: string;
+  has_favicon: boolean;
+  favicon_url?: string;
+  updated_at?: string;
+}
+
 export interface GroupBadge {
   id: string;
   name: string;

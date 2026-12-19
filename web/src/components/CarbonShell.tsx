@@ -70,6 +70,7 @@ export function CarbonShell({
     jobs,
     tokens,
     authStatus,
+    branding,
     setAuthModalOpen,
     logout,
     refreshAll,
@@ -186,6 +187,20 @@ export function CarbonShell({
               setActiveView('endpoints');
             }}
           >
+            {branding.has_icon && branding.icon_url && (
+              <img
+                src={branding.icon_url}
+                alt=""
+                data-testid="brand-header-icon"
+                style={{
+                  width: '20px',
+                  height: '20px',
+                  objectFit: 'contain',
+                  marginRight: '0.45rem',
+                  verticalAlign: 'middle',
+                }}
+              />
+            )}
             {t('app.name')}
           </HeaderName>
 

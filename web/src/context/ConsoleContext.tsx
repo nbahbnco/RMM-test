@@ -11,8 +11,10 @@ import type {
   Organization,
   OrgGroup,
   Script,
+  UIBranding,
   ViewId,
 } from '../api/types';
+import { applyBrandingToDOM, DEFAULT_BRANDING } from '../components/brandingTheme';
 
 export interface ToastMessage {
   id: number;
@@ -51,6 +53,9 @@ interface ConsoleContextValue {
   jobs: Job[];
   authStatus: AuthStatus | null;
   builtinAgentMeta: BuiltinAgentMeta | null;
+  branding: UIBranding;
+  setBranding: (b: UIBranding) => void;
+  refreshBranding: () => Promise<void>;
   loading: boolean;
   refreshAll: () => Promise<void>;
 
@@ -159,6 +164,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [builtinAgentMeta, setBuiltinAgentMeta] = useState<BuiltinAgentMeta | null>(null);
+  const [branding, setBrandingState] = useState<UIBranding>(DEFAULT_BRANDING);
   const [loading, setLoading] = useState<boolean>(false);
 
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -194,6 +200,27 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    applyBrandingToDOM(branding);
+  }, [branding]);
+
+  const setBranding = useCallback((b: UIBranding) => {
+    setBrandingState(b);
+  }, []);
+
+  const refreshBranding = useCallback(async () => {
+    try {
+      const b = await apiJSON<UIBranding>('/api/v1/ui/branding');
+      if (b) setBrandingState(b);
+    } catch {
+      // keep defaults if unavailable
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshBranding();
+  }, [refreshBranding]);
 
   useEffect(() => {
     document.documentElement.dataset.carbonTheme = carbonTheme;
@@ -449,6 +476,9 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         jobs,
         authStatus,
         builtinAgentMeta,
+        branding,
+        setBranding,
+        refreshBranding,
         loading,
         refreshAll,
         authModalOpen,

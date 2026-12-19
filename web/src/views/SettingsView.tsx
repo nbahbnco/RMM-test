@@ -18,6 +18,7 @@ import {
 import { Copy, Download, Launch, Light, Moon } from '@carbon/icons-react';
 import { apiJSON, formatBytes } from '../api/client';
 import type { RustDeskRelayConfig } from '../api/types';
+import { BrandingSection } from '../components/BrandingSection';
 import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { LOCALE_LABELS, useI18n, type LocaleCode } from '../i18n';
@@ -271,6 +272,10 @@ export function SettingsView() {
             </TableBody>
           </Table>
         </TableContainer>
+      </div>
+
+      <div style={{ marginTop: '1rem' }}>
+        <BrandingSection />
       </div>
 
       <div style={{ marginTop: '1rem' }}>
