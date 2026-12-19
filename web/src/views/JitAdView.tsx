@@ -152,9 +152,9 @@ export function JitAdView() {
         body: JSON.stringify(adConfig),
       });
       setAdConfig(updated);
-      notify('success', 'Tenant AD config saved');
+      notify('success', t('jitad.notify.config_saved'));
     } catch (ex) {
-      notify('error', 'Save config failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -164,15 +164,15 @@ export function JitAdView() {
       const res = await apiJSON<{ job?: Job }>(`/api/v1/organizations/${encodeURIComponent(selectedOrgId)}/ad-config/discover`, {
         method: 'POST',
       });
-      notify('success', 'AD discovery dispatched');
+      notify('success', t('jitad.notify.discovery_dispatched'));
       if (res.job) openJobInDrawer(res.job);
     } catch (ex) {
-      notify('error', 'Discovery failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.discovery_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
   const handleRequestSession = async () => {
-    if (!reqReason.trim()) return notify('warning', 'Reason is required for audit trail');
+    if (!reqReason.trim()) return notify('warning', t('jitad.notify.reason_required'));
     try {
       const res = await apiJSON<{ approval_required?: boolean; session: JITADSession; job?: Job }>('/api/v1/jit-ad/sessions', {
         method: 'POST',
@@ -194,7 +194,7 @@ export function JitAdView() {
       setReqReason('');
       await loadAll();
     } catch (ex) {
-      notify('error', 'Request failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.request_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -220,7 +220,7 @@ export function JitAdView() {
       });
       setRevealed({ ...res, sessionId: id });
     } catch (ex) {
-      notify('error', 'Reveal failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.reveal_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -228,10 +228,10 @@ export function JitAdView() {
     if (!revealed) return;
     try {
       await apiJSON(`/api/v1/jit-ad/sessions/${encodeURIComponent(revealed.sessionId)}/burn`, { method: 'POST' });
-      notify('info', 'Ephemeral password burned from vault');
+      notify('info', t('jitad.notify.burned'));
       setRevealed(null);
     } catch (ex) {
-      notify('error', 'Burn failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('jitad.notify.burn_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -256,27 +256,27 @@ export function JitAdView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="JIT AD tabs">
+        <TabList aria-label={t('jitad.aria.tabs')}>
           <Tab>JIT Sessions ({sessions.length})</Tab>
-          <Tab>Tenant AD Connector Config</Tab>
+          <Tab>{t('jitad.section.connector')}</Tab>
         </TabList>
 
         <TabPanels>
           <TabPanel>
-            <TableContainer title="Just-In-Time Active Directory Sessions">
+            <TableContainer title={t('jitad.sessions.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Account / Domain</TableHeader>
-                    <TableHeader>Role &amp; Requester</TableHeader>
+                    <TableHeader>{t('jitad.col.account_domain')}</TableHeader>
+                    <TableHeader>{t('jitad.col.role_requester')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Expires</TableHeader>
+                    <TableHeader>{t('jitad.col.expires')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {sessions.length === 0 ? (
-                    <TableRow><TableCell colSpan={5}>No JIT Active Directory sessions yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5}>{t('jitad.empty.sessions')}</TableCell></TableRow>
                   ) : (
                     sessions.map((s) => (
                       <TableRow key={s.id}>
@@ -303,15 +303,15 @@ export function JitAdView() {
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             {s.status === 'pending_approval' && (
                               <>
-                                <Button kind="primary" size="sm" renderIcon={Checkmark} onClick={() => void handleSessionAction(s.id, 'approve')}>Approve</Button>
-                                <Button kind="danger--ghost" size="sm" renderIcon={Close} onClick={() => void handleSessionAction(s.id, 'reject')}>Reject</Button>
+                                <Button kind="primary" size="sm" renderIcon={Checkmark} onClick={() => void handleSessionAction(s.id, 'approve')}>{t('jitad.action.approve')}</Button>
+                                <Button kind="danger--ghost" size="sm" renderIcon={Close} onClick={() => void handleSessionAction(s.id, 'reject')}>{t('jitad.action.reject')}</Button>
                               </>
                             )}
                             {s.status === 'active' && (
                               <>
                                 <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleReveal(s.id)}>{t('common.reveal')}</Button>
                                 <Button kind="ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'extend')}>+30m</Button>
-                                <Button kind="danger--ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'revoke')}>Revoke</Button>
+                                <Button kind="danger--ghost" size="sm" onClick={() => void handleSessionAction(s.id, 'revoke')}>{t('jitad.action.revoke')}</Button>
                               </>
                             )}
                           </div>
@@ -346,7 +346,7 @@ export function JitAdView() {
                     <div className="rmm-grid-2">
                       <Select
                         id="adcfg-conn"
-                        labelText="Domain Controller / Connector Agent"
+                        labelText={t('jitad.section.dc')}
                         value={adConfig.connector_agent_id || ''}
                         onChange={(e) => setAdConfig({ ...adConfig, connector_agent_id: e.target.value })}
                       >
@@ -359,23 +359,23 @@ export function JitAdView() {
                           />
                         ))}
                       </Select>
-                      <TextInput id="adcfg-dom" labelText="AD Domain Name" value={adConfig.domain_name || ''} onChange={(e) => setAdConfig({ ...adConfig, domain_name: e.target.value })} />
+                      <TextInput id="adcfg-dom" labelText={t('jitad.form.domain_name')} value={adConfig.domain_name || ''} onChange={(e) => setAdConfig({ ...adConfig, domain_name: e.target.value })} />
                     </div>
                     <div className="rmm-grid-2">
-                      <TextInput id="adcfg-ou" labelText="JIT Accounts OU DN" value={adConfig.jit_ou_dn || ''} onChange={(e) => setAdConfig({ ...adConfig, jit_ou_dn: e.target.value })} />
-                      <TextInput id="adcfg-pref" labelText="Account Prefix" value={adConfig.account_prefix || 'jit-'} onChange={(e) => setAdConfig({ ...adConfig, account_prefix: e.target.value })} />
+                      <TextInput id="adcfg-ou" labelText={t('jitad.form.ou_dn')} value={adConfig.jit_ou_dn || ''} onChange={(e) => setAdConfig({ ...adConfig, jit_ou_dn: e.target.value })} />
+                      <TextInput id="adcfg-pref" labelText={t('jitad.form.prefix')} value={adConfig.account_prefix || 'jit-'} onChange={(e) => setAdConfig({ ...adConfig, account_prefix: e.target.value })} />
                     </div>
                     <div className="rmm-grid-2">
                       <NumberInput id="adcfg-ttl" label="Default TTL (minutes)" value={adConfig.default_ttl_minutes || 60} onChange={(_, s) => setAdConfig({ ...adConfig, default_ttl_minutes: Number(s.value) || 60 })} />
-                      <Select id="adcfg-exp" labelText="Expiry Action" value={adConfig.expiry_action || 'delete'} onChange={(e) => setAdConfig({ ...adConfig, expiry_action: e.target.value })}>
+                      <Select id="adcfg-exp" labelText={t('jitad.form.expiry_action')} value={adConfig.expiry_action || 'delete'} onChange={(e) => setAdConfig({ ...adConfig, expiry_action: e.target.value })}>
                         <SelectItem value="delete" text="Delete AD account on expiry" />
                         <SelectItem value="disable" text="Disable AD account on expiry" />
                       </Select>
                     </div>
                     <div className="rmm-row">
-                      <Toggle id="adcfg-en" labelText="JIT AD Enabled" toggled={adConfig.enabled} onToggle={(v) => setAdConfig({ ...adConfig, enabled: v })} />
-                      <Toggle id="adcfg-t0" labelText="Require 4-Eyes Approval for Tier-0" toggled={adConfig.require_tier0_approval} onToggle={(v) => setAdConfig({ ...adConfig, require_tier0_approval: v })} />
-                      <Toggle id="adcfg-rw" labelText="Restrict LogonWorkstations" toggled={adConfig.restrict_workstations} onToggle={(v) => setAdConfig({ ...adConfig, restrict_workstations: v })} />
+                      <Toggle id="adcfg-en" labelText={t('jitad.form.enabled')} toggled={adConfig.enabled} onToggle={(v) => setAdConfig({ ...adConfig, enabled: v })} />
+                      <Toggle id="adcfg-t0" labelText={t('jitad.form.four_eyes')} toggled={adConfig.require_tier0_approval} onToggle={(v) => setAdConfig({ ...adConfig, require_tier0_approval: v })} />
+                      <Toggle id="adcfg-rw" labelText={t('jitad.form.restrict_workstations')} toggled={adConfig.restrict_workstations} onToggle={(v) => setAdConfig({ ...adConfig, restrict_workstations: v })} />
                     </div>
                   </>
                 )}
@@ -397,14 +397,14 @@ export function JitAdView() {
           <Select id="req-org" labelText={t('common.organization')} value={selectedOrgId} onChange={(e) => setSelectedOrgId(e.target.value)}>
             {orgs.map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
           </Select>
-          <Select id="req-preset" labelText="AD Role Preset" value={reqPreset} onChange={(e) => setReqPreset(e.target.value)}>
+          <Select id="req-preset" labelText={t('jitad.form.role_preset')} value={reqPreset} onChange={(e) => setReqPreset(e.target.value)}>
             {presets.map((p) => (
               <SelectItem key={p.id} value={p.id} text={`${p.name}${p.tier0 ? ' [Tier-0]' : ''}`} />
             ))}
           </Select>
           <NumberInput id="req-ttl" label="Session Duration (minutes)" min={15} max={480} value={reqTTL} onChange={(_, s) => setReqTTL(Number(s.value) || 60)} />
-          <TextInput id="req-ws" labelText="Target Workstations (optional comma-separated NetBIOS names)" value={reqWorkstations} onChange={(e) => setReqWorkstations(e.target.value)} />
-          <TextInput id="req-reason" labelText="Ticket / Justification (required)" value={reqReason} onChange={(e) => setReqReason(e.target.value)} />
+          <TextInput id="req-ws" labelText={t('jitad.form.target_workstations')} value={reqWorkstations} onChange={(e) => setReqWorkstations(e.target.value)} />
+          <TextInput id="req-reason" labelText={t('jitad.form.ticket')} value={reqReason} onChange={(e) => setReqReason(e.target.value)} />
         </Stack>
       </Modal>
 
@@ -420,13 +420,13 @@ export function JitAdView() {
               kind="warning"
               lowContrast
               hideCloseButton
-              title="Audited Secret Reveal"
+              title={t('jitad.action.reveal')}
               subtitle={`Expires ${formatRelativeTime(revealed.expires_at)}. Burn immediately after connecting if no longer needed.`}
             />
-            <TextInput id="rev-upn" labelText="UPN / Username" readOnly value={revealed.user_principal_name || revealed.sam_account_name} className="rmm-mono" />
+            <TextInput id="rev-upn" labelText={t('jitad.col.upn_username')} readOnly value={revealed.user_principal_name || revealed.sam_account_name} className="rmm-mono" />
             <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
               <div style={{ flex: 1 }}>
-                <TextInput id="rev-pwd" labelText="Ephemeral Password" readOnly value={revealed.password} className="rmm-mono" />
+                <TextInput id="rev-pwd" labelText={t('jitad.col.ephemeral_password')} readOnly value={revealed.password} className="rmm-mono" />
               </div>
               <Button
                 kind="secondary"
@@ -434,7 +434,7 @@ export function JitAdView() {
                 renderIcon={Copy}
                 onClick={() => {
                   void navigator.clipboard.writeText(revealed.password);
-                  notify('success', 'Password copied');
+                  notify('success', t('jitad.notify.password_copied'));
                 }}
               >
                 Copy
