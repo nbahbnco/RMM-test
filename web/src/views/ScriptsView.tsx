@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  FilterableMultiSelect,
   InlineNotification,
   NumberInput,
   Select,
@@ -25,11 +26,17 @@ import { PageHelpLink } from '../components/PageHelpLink';
 import { useConsole } from '../context/ConsoleContext';
 import { useI18n } from '../i18n';
 
+interface TargetItem {
+  id: string;
+  text: string;
+}
+
 export function ScriptsView() {
   const {
     agents,
     orgs,
     groups,
+    orgGroups,
     scripts,
     selectedAgentIds,
     openJobInDrawer,
@@ -38,9 +45,68 @@ export function ScriptsView() {
   } = useConsole();
   const { t } = useI18n();
 
-  const [targetMode, setTargetMode] = useState<'selected' | 'org' | 'group'>('selected');
-  const [targetOrgId, setTargetOrgId] = useState('');
-  const [targetGroupId, setTargetGroupId] = useState('');
+  const [targetAgentIds, setTargetAgentIds] = useState<string[]>(() => [...selectedAgentIds]);
+  const [targetOrgIds, setTargetOrgIds] = useState<string[]>([]);
+  const [targetGroupIds, setTargetGroupIds] = useState<string[]>([]);
+  const [targetOrgGroupIds, setTargetOrgGroupIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (selectedAgentIds.length > 0) {
+      setTargetAgentIds((prev) => {
+        const merged = new Set([...prev, ...selectedAgentIds]);
+        return Array.from(merged);
+      });
+    }
+  }, [selectedAgentIds]);
+
+  const agentItems = useMemo<TargetItem[]>(
+    () =>
+      agents.map((a) => ({
+        id: a.id,
+        text: `${a.hostname} (${a.online ? 'Online' : 'Offline'}${a.org_name ? ` · ${a.org_name}` : ''})`,
+      })),
+    [agents],
+  );
+
+  const orgItems = useMemo<TargetItem[]>(
+    () => orgs.map((o) => ({ id: o.id, text: o.name })),
+    [orgs],
+  );
+
+  const groupItems = useMemo<TargetItem[]>(
+    () => groups.map((g) => ({ id: g.id, text: g.name })),
+    [groups],
+  );
+
+  const orgGroupItems = useMemo<TargetItem[]>(
+    () =>
+      orgGroups.map((og) => {
+        const orgName = orgs.find((o) => o.id === og.org_id)?.name;
+        return { id: og.id, text: orgName ? `${og.name} (${orgName})` : og.name };
+      }),
+    [orgGroups, orgs],
+  );
+
+  const selectedAgentItems = useMemo(
+    () => agentItems.filter((i) => targetAgentIds.includes(i.id)),
+    [agentItems, targetAgentIds],
+  );
+  const selectedOrgItems = useMemo(
+    () => orgItems.filter((i) => targetOrgIds.includes(i.id)),
+    [orgItems, targetOrgIds],
+  );
+  const selectedGroupItems = useMemo(
+    () => groupItems.filter((i) => targetGroupIds.includes(i.id)),
+    [groupItems, targetGroupIds],
+  );
+  const selectedOrgGroupItems = useMemo(
+    () => orgGroupItems.filter((i) => targetOrgGroupIds.includes(i.id)),
+    [orgGroupItems, targetOrgGroupIds],
+  );
+
+  const totalTargetsSelected =
+    targetAgentIds.length + targetOrgIds.length + targetGroupIds.length + targetOrgGroupIds.length;
+  const hasTarget = totalTargetsSelected > 0;
 
   const [name, setName] = useState('Ad-hoc Diagnostic');
   const [shell, setShell] = useState('powershell');
@@ -89,6 +155,15 @@ export function ScriptsView() {
   };
 
   const handleRun = async () => {
+    if (!hasTarget) {
+      notify(
+        'warning',
+        t('scripts.notify.no_target'),
+        'Select at least one endpoint, organization, or group before executing.',
+      );
+      return;
+    }
+
     const payload: Record<string, unknown> = {
       name: name.trim() || 'Ad-hoc Script',
       shell,
@@ -97,29 +172,10 @@ export function ScriptsView() {
       timeout_seconds: timeoutSec,
     };
 
-    if (targetMode === 'selected') {
-      const ids =
-        selectedAgentIds.length > 0
-          ? selectedAgentIds
-          : agents.filter((a) => a.online).slice(0, 1).map((a) => a.id);
-      if (ids.length === 0) {
-        notify('warning', t('scripts.notify.no_target'), 'Select at least one endpoint in Endpoints & Fleet.');
-        return;
-      }
-      payload.agent_ids = ids;
-    } else if (targetMode === 'org') {
-      if (!targetOrgId) {
-        notify('warning', t('scripts.notify.choose_org'));
-        return;
-      }
-      payload.org_ids = [targetOrgId];
-    } else if (targetMode === 'group') {
-      if (!targetGroupId) {
-        notify('warning', t('scripts.notify.choose_group'));
-        return;
-      }
-      payload.group_ids = [targetGroupId];
-    }
+    if (targetAgentIds.length > 0) payload.agent_ids = targetAgentIds;
+    if (targetOrgIds.length > 0) payload.org_ids = targetOrgIds;
+    if (targetGroupIds.length > 0) payload.group_ids = targetGroupIds;
+    if (targetOrgGroupIds.length > 0) payload.org_group_ids = targetOrgGroupIds;
 
     setBusy(true);
     try {
@@ -163,58 +219,136 @@ export function ScriptsView() {
             <h2 className="rmm-section-title">{t('scripts.editor.title')}</h2>
 
             <InlineNotification
-              kind="info"
+              kind={hasTarget ? 'info' : 'warning'}
               lowContrast
               hideCloseButton
               title={
-                targetMode === 'selected'
-                  ? selectedAgentIds.length > 0
-                    ? `Targeting ${selectedAgentIds.length} selected endpoint(s)`
-                    : 'No endpoints selected — will default to first online endpoint or pick an Org/Group below.'
-                  : `Bulk targeting active (${targetMode})`
+                hasTarget
+                  ? `Targeting ${[
+                      targetAgentIds.length > 0 ? `${targetAgentIds.length} endpoint(s)` : '',
+                      targetOrgIds.length > 0 ? `${targetOrgIds.length} org(s)` : '',
+                      targetGroupIds.length > 0 ? `${targetGroupIds.length} global group(s)` : '',
+                      targetOrgGroupIds.length > 0 ? `${targetOrgGroupIds.length} org group(s)` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}`
+                  : 'Select at least one endpoint, organization, or group (required)'
               }
             />
 
             <div className="rmm-grid-2">
-              <Select
-                id="script-target-mode"
-                labelText={t('common.target_scope')}
-                value={targetMode}
-                onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}
-              >
-                <SelectItem value="selected" text={`Selected Endpoints (${selectedAgentIds.length})`} />
-                <SelectItem value="org" text="Organization" />
-                <SelectItem value="group" text="Global Computer Group" />
-              </Select>
+              <FilterableMultiSelect
+                id="script-target-agents"
+                titleText="Endpoints"
+                placeholder="Search & pick endpoints…"
+                items={agentItems}
+                itemToString={(item) => (item ? item.text : '')}
+                selectedItems={selectedAgentItems}
+                onChange={({ selectedItems }) =>
+                  setTargetAgentIds((selectedItems || []).map((i) => i.id))
+                }
+              />
 
-              {targetMode === 'org' && (
-                <Select
-                  id="script-target-org"
-                  labelText={t('common.organization')}
-                  value={targetOrgId}
-                  onChange={(e) => setTargetOrgId(e.target.value)}
-                >
-                  <SelectItem value="" text="Choose organization..." />
-                  {orgs.map((o) => (
-                    <SelectItem key={o.id} value={o.id} text={o.name} />
-                  ))}
-                </Select>
-              )}
+              <FilterableMultiSelect
+                id="script-target-orgs"
+                titleText="Organizations"
+                placeholder="Search & pick organizations…"
+                items={orgItems}
+                itemToString={(item) => (item ? item.text : '')}
+                selectedItems={selectedOrgItems}
+                onChange={({ selectedItems }) =>
+                  setTargetOrgIds((selectedItems || []).map((i) => i.id))
+                }
+              />
 
-              {targetMode === 'group' && (
-                <Select
-                  id="script-target-group"
-                  labelText={t('scripts.filter.global_group')}
-                  value={targetGroupId}
-                  onChange={(e) => setTargetGroupId(e.target.value)}
-                >
-                  <SelectItem value="" text="Choose group..." />
-                  {groups.map((g) => (
-                    <SelectItem key={g.id} value={g.id} text={g.name} />
-                  ))}
-                </Select>
-              )}
+              <FilterableMultiSelect
+                id="script-target-groups"
+                titleText="Global Computer Groups"
+                placeholder="Search & pick global groups…"
+                items={groupItems}
+                itemToString={(item) => (item ? item.text : '')}
+                selectedItems={selectedGroupItems}
+                onChange={({ selectedItems }) =>
+                  setTargetGroupIds((selectedItems || []).map((i) => i.id))
+                }
+              />
+
+              <FilterableMultiSelect
+                id="script-target-org-groups"
+                titleText="Organization Groups"
+                placeholder="Search & pick org groups…"
+                items={orgGroupItems}
+                itemToString={(item) => (item ? item.text : '')}
+                selectedItems={selectedOrgGroupItems}
+                onChange={({ selectedItems }) =>
+                  setTargetOrgGroupIds((selectedItems || []).map((i) => i.id))
+                }
+              />
             </div>
+
+            {hasTarget && (
+              <div className="rmm-row" style={{ gap: '0.375rem' }}>
+                {selectedAgentItems.slice(0, 6).map((a) => (
+                  <Tag
+                    key={a.id}
+                    size="sm"
+                    type="blue"
+                    filter
+                    onClose={() => setTargetAgentIds((prev) => prev.filter((id) => id !== a.id))}
+                  >
+                    {a.text.split(' (')[0]}
+                  </Tag>
+                ))}
+                {selectedAgentItems.length > 6 && (
+                  <Tag size="sm" type="cool-gray">+{selectedAgentItems.length - 6} more</Tag>
+                )}
+                {selectedOrgItems.map((o) => (
+                  <Tag
+                    key={o.id}
+                    size="sm"
+                    type="teal"
+                    filter
+                    onClose={() => setTargetOrgIds((prev) => prev.filter((id) => id !== o.id))}
+                  >
+                    Org: {o.text}
+                  </Tag>
+                ))}
+                {selectedGroupItems.map((g) => (
+                  <Tag
+                    key={g.id}
+                    size="sm"
+                    type="purple"
+                    filter
+                    onClose={() => setTargetGroupIds((prev) => prev.filter((id) => id !== g.id))}
+                  >
+                    Group: {g.text}
+                  </Tag>
+                ))}
+                {selectedOrgGroupItems.map((og) => (
+                  <Tag
+                    key={og.id}
+                    size="sm"
+                    type="cyan"
+                    filter
+                    onClose={() => setTargetOrgGroupIds((prev) => prev.filter((id) => id !== og.id))}
+                  >
+                    Org Group: {og.text}
+                  </Tag>
+                ))}
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setTargetAgentIds([]);
+                    setTargetOrgIds([]);
+                    setTargetGroupIds([]);
+                    setTargetOrgGroupIds([]);
+                  }}
+                >
+                  Clear targets
+                </Button>
+              </div>
+            )}
 
             <TextInput
               id="script-name"
@@ -266,7 +400,12 @@ export function ScriptsView() {
             />
 
             <div className="rmm-row">
-              <Button kind="primary" renderIcon={Play} disabled={busy} onClick={() => void handleRun()}>
+              <Button
+                kind="primary"
+                renderIcon={Play}
+                disabled={busy || !hasTarget}
+                onClick={() => void handleRun()}
+              >
                 {busy ? 'Dispatching…' : 'Sign & Execute'}
               </Button>
               <Button

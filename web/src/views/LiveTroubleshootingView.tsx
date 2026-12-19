@@ -110,7 +110,7 @@ export function LiveTroubleshootingView() {
     if (!termHostRef.current || xtermRef.current) return;
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      fontFamily: '"Intel One Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       fontSize: 13,
       lineHeight: 1.35,
       theme: {
