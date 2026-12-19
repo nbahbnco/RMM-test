@@ -368,6 +368,43 @@ async function main() {
       compiledPre ? `compiled .reg preview rendered (${compiledPre} chars)` : 'no .reg preview rendered',
     );
 
+    // 5b. Interactive check: YAML Template Studio syntax highlighting, live verifier & autocomplete
+    await cdp.eval(`document.querySelector('a[href="#studio"]')?.click()`);
+    await sleep(400);
+    const yamlCheck = await cdp.eval(`(() => {
+      const editor = document.querySelector('[data-testid="yaml-editor"]');
+      const keys = editor ? editor.querySelectorAll('.rmm-yaml-key').length : 0;
+      const newBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('New YAML Template'));
+      if (newBtn) newBtn.click();
+      return { hasEditor: Boolean(editor), keys };
+    })()`);
+    await sleep(250);
+    const diagCheck = await cdp.eval(`(() => {
+      const ta = document.querySelector('#studio-yaml-editor');
+      if (!ta) return { ok: false, reason: 'no textarea' };
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, 'slug: BAD SLUG\\nname: "unclosed\\nextends: msi');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return { ok: true };
+    })()`);
+    await sleep(200);
+    const diagCount = await cdp.eval(`document.querySelectorAll('[data-testid="yaml-diagnostics"] .rmm-yaml-diag-row').length`);
+    await cdp.eval(`(() => {
+      const ta = document.querySelector('#studio-yaml-editor');
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', ctrlKey: true, bubbles: true }));
+    })()`);
+    await sleep(200);
+    const acCount = await cdp.eval(`document.querySelectorAll('[data-testid="yaml-autocomplete"] .rmm-yaml-ac-item').length`);
+    const studioOk = yamlCheck?.hasEditor && yamlCheck?.keys >= 3 && diagCheck?.ok && diagCount >= 2 && acCount >= 1;
+    record(
+      'ui.interactive.yaml_studio',
+      studioOk ? 'pass' : 'fail',
+      `highlightKeys=${yamlCheck?.keys}, liveDiags=${diagCount}, acItems=${acCount}`,
+    );
+
     // 6. Interactive check: Settings view WiX MSI + Self-Hosted RustDesk Relay tile
     await cdp.eval(`document.querySelector('a[href="#settings"]')?.click()`);
     await sleep(500);
