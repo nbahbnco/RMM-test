@@ -849,6 +849,7 @@ export const es: Record<TranslationKey, string> = {
   'users.audit.preview_title': 'Vista Previa de Eventos Filtrados ({count})',
   'users.audit.col_control': 'Control ISO',
   'users.audit.col_impact': 'Impacto',
+  'users.audit.collapse_json': 'Contraer detalles JSON',
   'users.audit.empty': 'No hay eventos de auditoría para los filtros seleccionados.',
   'users.audit.admin_only_title': 'Se requiere rol de Administrador',
   'users.audit.admin_only_sub': 'Según ISO/IEC 27001:2022 A.8.15, solo los administradores pueden exportar informes de auditoría completos.',

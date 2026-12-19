@@ -385,6 +385,23 @@ async function main() {
       const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(args.screenshotsDir, 'users-audit-iso27001.png'), Buffer.from(shot.data, 'base64'));
     }
+    const jsonExpandCheck = await cdp.eval(`(() => {
+      const btn = document.querySelector('[data-testid="audit-detail-toggle"]');
+      if (!btn) return { ok: false, reason: 'no toggle' };
+      const before = btn.getAttribute('aria-expanded');
+      btn.click();
+      return { ok: true, before };
+    })()`);
+    await sleep(150);
+    const jsonPrettyCheck = await cdp.eval(`(() => {
+      const pre = document.querySelector('[data-testid="audit-detail-pretty"]');
+      const txt = pre ? pre.textContent || '' : '';
+      return { hasPretty: Boolean(pre), multiline: txt.includes('\\n  ') };
+    })()`);
+    if (args.screenshotsDir) {
+      const shotExp = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(args.screenshotsDir, 'users-audit-expanded.png'), Buffer.from(shotExp.data, 'base64'));
+    }
     const exportCheck = await cdp.eval(`(async () => {
       const csvRes = await fetch('/api/v1/audit-logs/export?format=csv&lang=es', { credentials: 'same-origin' });
       const csvText = await csvRes.text();
@@ -404,6 +421,7 @@ async function main() {
         hasUserSelect,
         hasImpactCol,
         noEmptyJson,
+        jsonExpandOk: ${JSON.stringify(jsonExpandCheck)}.before === 'false' && ${JSON.stringify(jsonPrettyCheck)}.hasPretty && ${JSON.stringify(jsonPrettyCheck)}.multiline,
         csvStatus: csvRes.status,
         csvOk: csvRes.ok && csvHeader.includes('iso_control') && hasImpactCol && csvHash.length === 64,
         pdfStatus: pdfRes.status,
@@ -414,7 +432,7 @@ async function main() {
     })()`);
     record(
       'ui.interactive.iso27001_audit_export',
-      exportCheck?.hasBtns && exportCheck?.hasUserSelect && exportCheck?.csvOk && exportCheck?.pdfOk ? 'pass' : 'fail',
+      exportCheck?.hasBtns && exportCheck?.hasUserSelect && exportCheck?.csvOk && exportCheck?.pdfOk && exportCheck?.jsonExpandOk ? 'pass' : 'fail',
       JSON.stringify(exportCheck),
     );
 

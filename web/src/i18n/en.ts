@@ -847,6 +847,7 @@ export const en = {
   'users.audit.preview_title': 'Filtered Audit Event Preview ({count})',
   'users.audit.col_control': 'ISO Control',
   'users.audit.col_impact': 'Impact',
+  'users.audit.collapse_json': 'Collapse JSON details',
   'users.audit.empty': 'No audit events match the selected filters.',
   'users.audit.admin_only_title': 'Administrator role required',
   'users.audit.admin_only_sub': 'Per ISO/IEC 27001:2022 A.8.15, only administrators can export full audit evidence reports.',

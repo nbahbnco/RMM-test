@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
   FilterableMultiSelect,
@@ -27,6 +27,8 @@ import {
 } from '@carbon/react';
 import {
   Add,
+  ChevronDown,
+  ChevronRight,
   DocumentPdf,
   Download,
   Edit,
@@ -143,19 +145,32 @@ function pruneAuditValue(value: unknown, targetType: string, targetId: string, i
   return value;
 }
 
-function cleanAuditDetailsPreview(details: unknown, targetType: string, targetId: string): string {
+function formatAuditDetails(
+  details: unknown,
+  targetType: string,
+  targetId: string,
+): { compact: string; pretty: string; empty: boolean } {
   let parsed: unknown = details;
   if (typeof details === 'string') {
     const trimmed = details.trim();
-    if (!trimmed || trimmed === 'null' || trimmed === '{}') return '-';
+    if (!trimmed || trimmed === 'null' || trimmed === '{}') {
+      return { compact: '', pretty: '', empty: true };
+    }
     try {
       parsed = JSON.parse(trimmed);
     } catch {
-      return trimmed;
+      return { compact: trimmed, pretty: trimmed, empty: false };
     }
   }
   const cleaned = pruneAuditValue(parsed, targetType, targetId, true);
-  return cleaned === undefined ? '-' : JSON.stringify(cleaned);
+  if (cleaned === undefined) {
+    return { compact: '', pretty: '', empty: true };
+  }
+  return {
+    compact: JSON.stringify(cleaned),
+    pretty: JSON.stringify(cleaned, null, 2),
+    empty: false,
+  };
 }
 
 function isoDateDaysAgo(days: number): string {
@@ -186,6 +201,16 @@ export function UserManagementView() {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
   const [lastExport, setLastExport] = useState<LastExportMeta | null>(null);
+  const [expandedAuditIds, setExpandedAuditIds] = useState<Set<string>>(() => new Set());
+
+  const toggleAuditExpanded = (id: string) => {
+    setExpandedAuditIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // User filters
   const [userSearch, setUserSearch] = useState('');
@@ -914,33 +939,113 @@ export function UserManagementView() {
                     ) : (
                       auditLogs.map((a) => {
                         const meta = classifyControlClient(a.action);
+                        const detail = formatAuditDetails(a.details, a.target_type, a.target_id);
+                        const isExpanded = !detail.empty && expandedAuditIds.has(a.id);
                         return (
-                          <TableRow key={a.id}>
-                            <TableCell className="rmm-tabular" style={{ whiteSpace: 'nowrap' }} title={a.created_at}>
-                              {new Date(a.created_at).toISOString().replace('T', ' ').slice(0, 19)} UTC
-                            </TableCell>
-                            <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
-                              {meta.ctrl}
-                            </TableCell>
-                            <TableCell style={{ whiteSpace: 'nowrap' }}>
-                              <Tag size="sm" type={impactTagType(meta.impact)}>
-                                {meta.impact.toUpperCase()}
-                              </Tag>
-                            </TableCell>
-                            <TableCell style={{ whiteSpace: 'nowrap' }}>{a.actor}</TableCell>
-                            <TableCell style={{ whiteSpace: 'nowrap' }}>
-                              <Tag size="sm" type="blue">{a.action}</Tag>
-                            </TableCell>
-                            <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
-                              {a.target_type}: {a.target_id.slice(0, 14)}
-                            </TableCell>
-                            <TableCell
-                              className="rmm-mono"
-                              style={{ fontSize: '0.75rem', maxWidth: '420px', whiteSpace: 'normal', wordBreak: 'break-word' }}
+                          <Fragment key={a.id}>
+                            <TableRow
+                              onClick={detail.empty ? undefined : () => toggleAuditExpanded(a.id)}
+                              style={detail.empty ? undefined : { cursor: 'pointer' }}
                             >
-                              {cleanAuditDetailsPreview(a.details, a.target_type, a.target_id)}
-                            </TableCell>
-                          </TableRow>
+                              <TableCell className="rmm-tabular" style={{ whiteSpace: 'nowrap' }} title={a.created_at}>
+                                {new Date(a.created_at).toISOString().replace('T', ' ').slice(0, 19)} UTC
+                              </TableCell>
+                              <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
+                                {meta.ctrl}
+                              </TableCell>
+                              <TableCell style={{ whiteSpace: 'nowrap' }}>
+                                <Tag size="sm" type={impactTagType(meta.impact)}>
+                                  {meta.impact.toUpperCase()}
+                                </Tag>
+                              </TableCell>
+                              <TableCell style={{ whiteSpace: 'nowrap' }}>{a.actor}</TableCell>
+                              <TableCell style={{ whiteSpace: 'nowrap' }}>
+                                <Tag size="sm" type="blue">{a.action}</Tag>
+                              </TableCell>
+                              <TableCell className="rmm-mono" style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
+                                {a.target_type}: {a.target_id.slice(0, 14)}
+                              </TableCell>
+                              <TableCell style={{ maxWidth: '420px', width: '38%' }}>
+                                {detail.empty ? (
+                                  <span className="rmm-mono" style={{ fontSize: '0.75rem', color: 'var(--cds-text-helper)' }}>
+                                    -
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    data-testid="audit-detail-toggle"
+                                    title={isExpanded ? t('users.audit.collapse_json') : detail.compact}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleAuditExpanded(a.id);
+                                    }}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '0.35rem',
+                                      width: '100%',
+                                      maxWidth: '400px',
+                                      padding: 0,
+                                      border: 'none',
+                                      background: 'transparent',
+                                      color: 'var(--cds-text-primary)',
+                                      textAlign: 'left',
+                                      cursor: 'pointer',
+                                      fontSize: '0.75rem',
+                                    }}
+                                  >
+                                    {isExpanded ? (
+                                      <ChevronDown size={14} style={{ flexShrink: 0, color: 'var(--cds-icon-secondary)' }} />
+                                    ) : (
+                                      <ChevronRight size={14} style={{ flexShrink: 0, color: 'var(--cds-icon-secondary)' }} />
+                                    )}
+                                    <span
+                                      className="rmm-mono"
+                                      style={{
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap',
+                                        minWidth: 0,
+                                        flex: 1,
+                                      }}
+                                    >
+                                      {detail.compact}
+                                    </span>
+                                  </button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                            {isExpanded && (
+                              <TableRow>
+                                <TableCell
+                                  colSpan={7}
+                                  style={{
+                                    padding: '0.5rem 1rem 0.75rem 1.5rem',
+                                    background: 'var(--cds-layer-02)',
+                                  }}
+                                >
+                                  <pre
+                                    className="rmm-mono"
+                                    data-testid="audit-detail-pretty"
+                                    style={{
+                                      margin: 0,
+                                      padding: '0.75rem 0.9rem',
+                                      background: 'var(--cds-layer-01)',
+                                      border: '1px solid var(--cds-border-subtle-01)',
+                                      borderLeft: '3px solid var(--cds-interactive)',
+                                      fontSize: '0.75rem',
+                                      lineHeight: 1.5,
+                                      whiteSpace: 'pre',
+                                      overflowX: 'auto',
+                                    }}
+                                  >
+                                    {detail.pretty}
+                                  </pre>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
                         );
                       })
                     )}
