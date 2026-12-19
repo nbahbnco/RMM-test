@@ -68,10 +68,10 @@ export function OrgsGroupsView() {
       setOrgEmail('');
       setOrgDesc('');
       setOrgModal(false);
-      notify('success', 'Organization created');
+      notify('success', t('orgs.notify.org_created'));
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Failed to create organization', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('orgs.notify.org_create_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -81,10 +81,10 @@ export function OrgsGroupsView() {
     if (!window.confirm(`Delete organization "${name}"?`)) return;
     try {
       await apiJSON(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      notify('success', 'Organization deleted', name);
+      notify('success', t('orgs.notify.org_deleted'), name);
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('orgs.notify.delete_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -99,10 +99,10 @@ export function OrgsGroupsView() {
       setGroupName('');
       setGroupDesc('');
       setGroupModal(false);
-      notify('success', 'Global group created');
+      notify('success', t('orgs.notify.group_created'));
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Failed to create group', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('orgs.notify.group_create_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -122,10 +122,10 @@ export function OrgsGroupsView() {
       setTokLabel('');
       setTokMaxUses(0);
       setTokenModal(false);
-      notify('success', 'Enrollment token issued');
+      notify('success', t('orgs.notify.token_issued'));
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Token creation failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('orgs.notify.token_create_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -134,19 +134,19 @@ export function OrgsGroupsView() {
   const handleRevokeToken = async (id: string) => {
     try {
       await apiJSON(`/api/v1/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      notify('info', 'Token revoked');
+      notify('info', t('orgs.notify.token_revoked'));
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Revoke failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('orgs.notify.revoke_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
   const copyToken = async (tok: string) => {
     try {
       await navigator.clipboard.writeText(tok);
-      notify('success', 'Token copied to clipboard');
+      notify('success', t('orgs.notify.token_copied'));
     } catch {
-      notify('info', 'Enrollment Token', tok);
+      notify('info', t('orgs.tokens.label'), tok);
     }
   };
 
@@ -163,7 +163,7 @@ export function OrgsGroupsView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="Tenancy sections">
+        <TabList aria-label={t('orgs.aria.sections')}>
           <Tab>Organizations ({orgs.length})</Tab>
           <Tab>Global Computer Groups ({groups.length})</Tab>
           <Tab>Organization Groups ({orgGroups.length})</Tab>
@@ -171,7 +171,7 @@ export function OrgsGroupsView() {
         </TabList>
         <TabPanels>
           <TabPanel>
-            <TableContainer title="Organizations">
+            <TableContainer title={t('orgs.tab.orgs')}>
               <TableToolbar>
                 <TableToolbarContent>
                   <Button renderIcon={Add} onClick={() => setOrgModal(true)}>
@@ -184,7 +184,7 @@ export function OrgsGroupsView() {
                   <TableRow>
                     <TableHeader>{t('common.name')}</TableHeader>
                     <TableHeader>{t('common.slug')}</TableHeader>
-                    <TableHeader>Contact</TableHeader>
+                    <TableHeader>{t('orgs.col.contact')}</TableHeader>
                     <TableHeader>{t('common.description')}</TableHeader>
                     <TableHeader>{t('common.created')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
@@ -216,7 +216,7 @@ export function OrgsGroupsView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Global Computer Groups">
+            <TableContainer title={t('orgs.tab.global_groups')}>
               <TableToolbar>
                 <TableToolbarContent>
                   <Button renderIcon={Add} onClick={() => setGroupModal(true)}>
@@ -252,12 +252,12 @@ export function OrgsGroupsView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Organization-Scoped Groups">
+            <TableContainer title={t('orgs.tab.org_groups')}>
               <Table size="md">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.organization')}</TableHeader>
-                    <TableHeader>Group Name</TableHeader>
+                    <TableHeader>{t('orgs.form.group_name')}</TableHeader>
                     <TableHeader>{t('common.slug')}</TableHeader>
                     <TableHeader>{t('common.endpoints')}</TableHeader>
                   </TableRow>
@@ -265,7 +265,7 @@ export function OrgsGroupsView() {
                 <TableBody>
                   {orgGroups.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4}>No organization-scoped groups created yet.</TableCell>
+                      <TableCell colSpan={4}>{t('orgs.empty.org_groups')}</TableCell>
                     </TableRow>
                   ) : (
                     orgGroups.map((og) => (
@@ -283,7 +283,7 @@ export function OrgsGroupsView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Bootstrap Enrollment Tokens">
+            <TableContainer title={t('orgs.tokens.title')}>
               <TableToolbar>
                 <TableToolbarContent>
                   <Button
@@ -303,7 +303,7 @@ export function OrgsGroupsView() {
                     <TableHeader>{t('common.label')}</TableHeader>
                     <TableHeader>{t('common.organization')}</TableHeader>
                     <TableHeader>Token</TableHeader>
-                    <TableHeader>Usage</TableHeader>
+                    <TableHeader>{t('orgs.col.usage')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
@@ -354,18 +354,18 @@ export function OrgsGroupsView() {
       </Tabs>
 
       <ComposedModal open={orgModal} onClose={() => setOrgModal(false)} size="sm">
-        <ModalHeader label="Tenancy" title="Create Organization" />
+        <ModalHeader label="Tenancy" title={t('orgs.action.create_org')} />
         <ModalBody>
           <Stack gap={4}>
             <TextInput
               id="new-org-name"
-              labelText="Organization Name"
+              labelText={t('orgs.form.org_name')}
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
             />
             <TextInput
               id="new-org-email"
-              labelText="Contact Email"
+              labelText={t('orgs.form.contact_email')}
               value={orgEmail}
               onChange={(e) => setOrgEmail(e.target.value)}
             />
@@ -388,12 +388,12 @@ export function OrgsGroupsView() {
       </ComposedModal>
 
       <ComposedModal open={groupModal} onClose={() => setGroupModal(false)} size="sm">
-        <ModalHeader label="Fleet Classification" title="Create Global Computer Group" />
+        <ModalHeader label="Fleet Classification" title={t('orgs.action.create_global_group')} />
         <ModalBody>
           <Stack gap={4}>
             <TextInput
               id="new-grp-name"
-              labelText="Group Name"
+              labelText={t('orgs.form.group_name')}
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
             />
@@ -416,7 +416,7 @@ export function OrgsGroupsView() {
       </ComposedModal>
 
       <ComposedModal open={tokenModal} onClose={() => setTokenModal(false)} size="sm">
-        <ModalHeader label="Agent Provisioning" title="Issue Enrollment Token" />
+        <ModalHeader label="Agent Provisioning" title={t('orgs.action.issue_token')} />
         <ModalBody>
           <Stack gap={4}>
             <Select
@@ -432,7 +432,7 @@ export function OrgsGroupsView() {
             <TextInput
               id="new-tok-label"
               labelText={t('common.label')}
-              placeholder="e.g. Branch Workstations"
+              placeholder={t('orgs.form.group_name_ph')}
               value={tokLabel}
               onChange={(e) => setTokLabel(e.target.value)}
             />
