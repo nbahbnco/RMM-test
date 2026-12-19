@@ -241,7 +241,7 @@ export function YamlTemplateEditor({
             id="studio-yaml-editor"
             ref={textareaRef}
             className="rmm-yaml-input"
-            aria-label="Template YAML Definition"
+            aria-label={t('yaml.editor.title')}
             spellCheck={false}
             autoCapitalize="off"
             autoComplete="off"

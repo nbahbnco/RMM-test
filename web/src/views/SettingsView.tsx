@@ -203,15 +203,15 @@ export function SettingsView() {
           <Table size="sm">
             <TableHead>
               <TableRow>
-                <TableHeader>Platform</TableHeader>
-                <TableHeader>SHA-256 / Size</TableHeader>
-                <TableHeader>Download</TableHeader>
+                <TableHeader>{t('settings.col.platform')}</TableHeader>
+                <TableHeader>{t('settings.col.sha_size')}</TableHeader>
+                <TableHeader>{t('settings.action.download')}</TableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
               {releases.length === 0 && !builtinAgentMeta?.msi ? (
                 <TableRow>
-                  <TableCell colSpan={3}>No bundled agent binaries detected.</TableCell>
+                  <TableCell colSpan={3}>{t('settings.empty.binaries')}</TableCell>
                 </TableRow>
               ) : (
                 <>
@@ -304,7 +304,7 @@ export function SettingsView() {
                 <div style={{ flex: 1 }}>
                   <TextInput
                     id="settings-rd-key"
-                    labelText="Relay Public Key (id_ed25519.pub)"
+                    labelText={t('settings.rustdesk.relay_key')}
                     readOnly
                     value={rdConfig?.key || 'Waiting for hbbs keypair…'}
                     className="rmm-mono"
@@ -318,7 +318,7 @@ export function SettingsView() {
                   onClick={() => {
                     if (rdConfig?.key) {
                       void navigator.clipboard.writeText(rdConfig.key);
-                      notify('success', 'RustDesk relay public key copied');
+                      notify('success', t('settings.notify.relay_key_copied'));
                     }
                   }}
                 >
@@ -330,7 +330,7 @@ export function SettingsView() {
                 <div style={{ flex: 1 }}>
                   <TextInput
                     id="settings-rd-cfg"
-                    labelText="Encoded Client Config (--config string)"
+                    labelText={t('settings.rustdesk.config_string')}
                     readOnly
                     value={rdConfig?.config_string || 'Not configured'}
                     className="rmm-mono"
@@ -344,7 +344,7 @@ export function SettingsView() {
                   onClick={() => {
                     if (rdConfig?.config_string) {
                       void navigator.clipboard.writeText(rdConfig.config_string);
-                      notify('success', 'RustDesk --config string copied');
+                      notify('success', t('settings.notify.config_copied'));
                     }
                   }}
                 >
@@ -358,7 +358,7 @@ export function SettingsView() {
                 <div style={{ flex: 1 }}>
                   <TextInput
                     id="settings-rd-api"
-                    labelText="API Server URL (Audit, Auto-Scrub & Read-Only Address Book)"
+                    labelText={t('settings.rustdesk.api_url')}
                     readOnly
                     value={rdConfig.api}
                     className="rmm-mono"
@@ -371,7 +371,7 @@ export function SettingsView() {
                   onClick={() => {
                     if (rdConfig.api) {
                       void navigator.clipboard.writeText(rdConfig.api);
-                      notify('success', 'RustDesk API server URL copied');
+                      notify('success', t('settings.notify.api_url_copied'));
                     }
                   }}
                 >

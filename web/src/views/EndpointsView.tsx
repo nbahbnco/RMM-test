@@ -133,11 +133,11 @@ export function EndpointsView() {
           org_group_ids: editOrgGroupIds,
         }),
       });
-      notify('success', 'Endpoint updated', `${editingAgent.hostname} classification saved.`);
+      notify('success', t('endpoints.notify.updated'), `${editingAgent.hostname} classification saved.`);
       setEditingAgent(null);
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Update failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('endpoints.notify.update_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setSaving(false);
     }
@@ -157,7 +157,7 @@ export function EndpointsView() {
       );
       await refreshAll();
     } catch (ex) {
-      notify('error', 'Scan dispatch failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('endpoints.notify.scan_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -227,16 +227,16 @@ export function EndpointsView() {
           <div className="rmm-kpi-sub">mTLS WebSocket</div>
         </Tile>
         <Tile className="rmm-kpi-tile">
-          <div className="rmm-kpi-label">Organizations</div>
+          <div className="rmm-kpi-label">{t('endpoints.filter.orgs')}</div>
           <div className="rmm-kpi-value">{orgs.length}</div>
           <div className="rmm-kpi-sub">
             {groups.length} global groups · {orgGroups.length} org groups
           </div>
         </Tile>
         <Tile className="rmm-kpi-tile">
-          <div className="rmm-kpi-label">Targeted Selection</div>
+          <div className="rmm-kpi-label">{t('endpoints.selection.targeted')}</div>
           <div className="rmm-kpi-value">{selectedAgentIds.length}</div>
-          <div className="rmm-kpi-sub">Shared across scripting &amp; rollouts</div>
+          <div className="rmm-kpi-sub">{t('endpoints.selection.shared_hint')}</div>
         </Tile>
       </div>
 
@@ -257,7 +257,7 @@ export function EndpointsView() {
 
           return (
             <TableContainer
-              title="Managed Fleet"
+              title={t('endpoints.selection.managed')}
               description="Select one or more endpoints to run remote scripts, software rollouts, or compliance scans."
               {...getTableContainerProps()}
             >
@@ -308,7 +308,7 @@ export function EndpointsView() {
                 <TableToolbarContent aria-hidden={batchProps.shouldShowBatchActions}>
                   <TableToolbarSearch
                     persistent
-                    placeholder="Filter by hostname, org, OS, or user..."
+                    placeholder={t('endpoints.filter.ph')}
                     value={search}
                     onChange={(e) => setSearch(typeof e === 'string' ? e : e.target.value)}
                   />
