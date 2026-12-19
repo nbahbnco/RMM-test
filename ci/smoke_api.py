@@ -170,6 +170,132 @@ def main():
         elif ok:
             record("bitlocker.tpm", "skip", "TPM not required for this target")
 
+    # 4b. Asset inventory & security posture scan
+    c, r = api.call("POST", "/api/v1/inventory/scan", {"agent_ids": [aid]})
+    inv_jobs = (r.get("jobs") if isinstance(r, dict) else None) or []
+    if c not in (200, 201, 202) or not inv_jobs:
+        record("inventory.scan", "fail", f"HTTP {c}: {r}")
+    else:
+        ij = wait_job(inv_jobs[0]["id"], 120)
+        if not ij or ij.get("status") != "succeeded":
+            record("inventory.scan", "fail", f"status={(ij or {}).get('status')} err={(ij or {}).get('error_message') or (ij or {}).get('stderr')}")
+        else:
+            c2, inv_res = api.call("GET", f"/api/v1/agents/{aid}/inventory")
+            inv = (inv_res or {}).get("inventory") or {}
+            hw = inv.get("hardware") or {}
+            disks = inv.get("disks") or []
+            sw = inv.get("software") or []
+            svcs = inv.get("services") or []
+            ok = c2 == 200 and bool(hw.get("os_name") or hw.get("manufacturer") or hw.get("cpu_model")) and len(disks) > 0 and len(svcs) > 0
+            record("inventory.scan", "pass" if ok else "fail",
+                   f"os={hw.get('os_name') or '?'} disks={len(disks)} sw={len(sw)} svcs={len(svcs)}")
+
+    # 4c. Live backstage (processes, services, filesystem)
+    c_proc, r_proc = api.call("GET", f"/api/v1/agents/{aid}/backstage/processes", timeout=45)
+    c_svc, r_svc = api.call("GET", f"/api/v1/agents/{aid}/backstage/services", timeout=45)
+    c_fs, r_fs = api.call("GET", f"/api/v1/agents/{aid}/backstage/files?path=C%3A%5C", timeout=45)
+    procs = (r_proc or {}).get("processes") if isinstance(r_proc, dict) else []
+    svcs = (r_svc or {}).get("services") if isinstance(r_svc, dict) else []
+    entries = (r_fs or {}).get("entries") if isinstance(r_fs, dict) else []
+    has_rmm_svc = any(str(s.get("name") or "").lower() == "rmmagent" for s in (svcs or []))
+    bs_ok = c_proc == 200 and len(procs or []) > 0 and c_svc == 200 and has_rmm_svc and c_fs == 200 and len(entries or []) > 0
+    record(
+        "backstage.live",
+        "pass" if bs_ok else "fail",
+        f"procs={len(procs or [])}(HTTP {c_proc}) svcs={len(svcs or [])}/RMMAgent={has_rmm_svc}(HTTP {c_svc}) fs={len(entries or [])}(HTTP {c_fs})",
+    )
+
+    # 4d. Registry policy deploy, endpoint verification, and cleanup
+    probe_key = r"SOFTWARE\RMM-CI-Probe"
+    c_reg, r_reg = api.call("POST", "/api/v1/registry/deploy", {
+        "agent_ids": [aid],
+        "module": "registry",
+        "label": "CI Registry Probe",
+        "custom_ops": [{
+            "action": "set_value",
+            "hive": "HKLM",
+            "key_path": probe_key,
+            "value_name": "SmokeValue",
+            "value_type": "REG_DWORD",
+            "value": "42",
+        }],
+    })
+    reg_deps = (r_reg.get("deployments") if isinstance(r_reg, dict) else None) or []
+    reg_dep_id = reg_deps[0].get("id") if reg_deps else ""
+    if c_reg not in (200, 201, 202) or not reg_dep_id:
+        record("registry.policy_apply", "fail", f"deploy HTTP {c_reg}: {r_reg}")
+    else:
+        def reg_done():
+            c2, deps = api.call("GET", f"/api/v1/registry/deployments?agent_id={aid}")
+            if c2 != 200 or not isinstance(deps, list):
+                return None
+            for d in deps:
+                if d.get("id") == reg_dep_id and d.get("status") in ("applied", "failed"):
+                    return d
+            return None
+
+        rd = poll(reg_done, 90, 2)
+        applied = bool(rd) and rd.get("status") == "applied"
+        verified = False
+        verify_detail = ""
+        if applied:
+            c_v, r_v = api.call("POST", "/api/v1/jobs/script", {
+                "agent_ids": [aid], "name": "ci-reg-verify", "shell": "powershell", "run_as": "system",
+                "body": "$v = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\RMM-CI-Probe' -Name 'SmokeValue' -ErrorAction Stop).SmokeValue; Write-Output ('REG_VAL=' + $v)",
+                "timeout_seconds": 60,
+            })
+            v_jobs = (r_v.get("jobs") if isinstance(r_v, dict) else None) or []
+            if c_v in (200, 201, 202) and v_jobs:
+                vj = wait_job(v_jobs[0]["id"], 60)
+                vout = (vj or {}).get("stdout") or ""
+                verified = bool(vj) and vj.get("status") == "succeeded" and "REG_VAL=42" in vout
+                verify_detail = vout.strip() or (vj or {}).get("stderr") or (vj or {}).get("error_message")
+            else:
+                verify_detail = f"verify dispatch HTTP {c_v}"
+
+            # Clean up probe registry key via registry deploy delete_key
+            c_del, r_del = api.call("POST", "/api/v1/registry/deploy", {
+                "agent_ids": [aid],
+                "module": "registry",
+                "label": "CI Registry Probe Cleanup",
+                "custom_ops": [{"action": "delete_key", "hive": "HKLM", "key_path": probe_key}],
+            })
+            del_deps = (r_del.get("deployments") if isinstance(r_del, dict) else None) or []
+            if c_del in (200, 201, 202) and del_deps:
+                del_id = del_deps[0].get("id")
+                poll(lambda: next((d for d in (api.call("GET", f"/api/v1/registry/deployments?agent_id={aid}")[1] or []) if isinstance(d, dict) and d.get("id") == del_id and d.get("status") in ("applied", "failed")), None), 60, 2)
+                api.call("DELETE", f"/api/v1/registry/deployments/{del_id}")
+        api.call("DELETE", f"/api/v1/registry/deployments/{reg_dep_id}")
+        record(
+            "registry.policy_apply",
+            "pass" if (applied and verified) else "fail",
+            f"status={(rd or {}).get('status')} {verify_detail or (rd or {}).get('last_error')}",
+        )
+
+    # 4e. Windows Updates scan (skip cleanly if upstream WU is unreachable in lab VM)
+    c_wu, r_wu = api.call("POST", "/api/v1/windows-updates/scan", {"agent_ids": [aid]})
+    wu_jobs = (r_wu.get("jobs") if isinstance(r_wu, dict) else None) or []
+    if c_wu not in (200, 201, 202) or not wu_jobs:
+        record("windows_updates.scan", "fail", f"HTTP {c_wu}: {r_wu}")
+    else:
+        wuj = wait_job(wu_jobs[0]["id"], 180)
+        if wuj and wuj.get("status") == "succeeded":
+            c2, wust = api.call("GET", f"/api/v1/agents/{aid}/windows-updates")
+            st_obj = (wust or {}).get("state") or {}
+            record("windows_updates.scan", "pass" if c2 == 200 else "fail",
+                   f"pending={st_obj.get('pending_count', 0)} security={st_obj.get('security_count', 0)} reboot={st_obj.get('reboot_pending', False)}")
+        else:
+            err_txt = str((wuj or {}).get("error_message") or (wuj or {}).get("stderr") or (wuj or {}).get("stdout") or "timeout")
+            offline_hints = (
+                "0x8024402c", "0x80072ee7", "0x80244022", "0x80240438", "0x80072efd",
+                "0x8024401c", "0x80072f8f", "0x8024402f", "0x800b0109", "0x8024500c",
+                "timeout", "could not connect", "name could not be resolved", "offline", "timed out",
+            )
+            if not wuj or any(h in err_txt.lower() for h in offline_hints):
+                record("windows_updates.scan", "skip", f"WUA upstream unreachable/slow in lab VM: {err_txt[:160]}")
+            else:
+                record("windows_updates.scan", "fail", f"status={wuj.get('status')} err={err_txt[:200]}")
+
     # 5. AD (only for domain-joined / DC targets)
     if a.domain_joined:
         c, r = api.call("GET", "/api/v1/jit-ad/configs")

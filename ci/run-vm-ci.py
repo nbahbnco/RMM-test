@@ -184,7 +184,121 @@ def run_stage0(skip_build: bool, skip_security: bool, run_unit_tests: bool) -> N
         run_cmd(["go", "test", "./internal/server/api/...", "./internal/server/rustdesk/...", "./internal/agent/rustdesk/...", "./pkg/...", "./internal/server/auth/...", "./internal/server/admx/...", "./internal/server/ad/...", "./internal/server/bitlocker/...", "./internal/server/localusers/...", "./internal/server/agentbin/..."])
 
 
-def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False) -> tuple[subprocess.Popen[str], str, str, str]:
+def run_go_tests_against_ci(run_dir: Path) -> dict:
+    """Run full `go test -race -p 1 ./...` against a disposable `rmmci_unit` DB and CI Valkey."""
+    log("=== Stage 1A: Full Go Unit & Integration Tests (-race -p 1 ./...) ===")
+    report_path = run_dir / "go-tests" / "report-go-tests.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path = report_path.parent / "go-test.log"
+    result: dict = {"vm": "Go Tests (-race -p 1)", "status": "fail", "report": str(report_path)}
+
+    unit_db = "rmmci_unit"
+    run_cmd(["docker", "exec", "rmmci-pg", "psql", "-U", "rmm", "-d", "rmmci", "-c", f"DROP DATABASE IF EXISTS {unit_db};"], check=False, capture=True)
+    run_cmd(["docker", "exec", "rmmci-pg", "psql", "-U", "rmm", "-d", "rmmci", "-c", f"CREATE DATABASE {unit_db};"])
+    try:
+        env = os.environ.copy()
+        env["RMM_TEST_PG_DSN"] = f"postgres://rmm:rmm_ci_password@127.0.0.1:35432/{unit_db}?sslmode=disable"
+        env["RMM_TEST_VALKEY_ADDR"] = CI_VALKEY_ADDR
+        proc = subprocess.run(
+            ["go", "test", "-race", "-p", "1", "-json", "./..."],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        raw_out = (proc.stdout or "") + (proc.stderr or "")
+        log_path.write_text(raw_out, encoding="utf-8")
+
+        pkg_pass = pkg_fail = pkg_skip = 0
+        test_pass = test_fail = test_skip = 0
+        failed_items: list[str] = []
+        for line in (proc.stdout or "").splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            act = ev.get("Action")
+            pkg = ev.get("Package", "")
+            test = ev.get("Test", "")
+            if not test:
+                if act == "pass":
+                    pkg_pass += 1
+                elif act == "fail":
+                    pkg_fail += 1
+                    failed_items.append(pkg)
+                elif act == "skip":
+                    pkg_skip += 1
+            else:
+                if act == "pass":
+                    test_pass += 1
+                elif act == "fail":
+                    test_fail += 1
+                    failed_items.append(f"{pkg}:{test}")
+                elif act == "skip":
+                    test_skip += 1
+
+        report = {
+            "target": "Go Tests (-race -p 1)",
+            "passed": test_pass,
+            "failed": test_fail if test_fail else (pkg_fail if proc.returncode != 0 else 0),
+            "skipped": test_skip,
+            "packages_passed": pkg_pass,
+            "packages_failed": pkg_fail,
+            "packages_skipped": pkg_skip,
+            "failed_items": failed_items[:30],
+        }
+        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        result["smoke_exit"] = proc.returncode
+        result["summary"] = {
+            "passed": report["passed"],
+            "failed": report["failed"],
+            "skipped": report["skipped"],
+        }
+        if proc.returncode == 0:
+            result["status"] = "pass"
+            log(f"[go-test] PASS  {test_pass} tests passed, {test_skip} skipped across {pkg_pass} packages")
+        else:
+            result["error"] = f"failed: {', '.join(failed_items[:6]) or f'exit {proc.returncode}'}"
+            log(f"[go-test] FAIL  {result['error']} (see {log_path})")
+        return result
+    finally:
+        run_cmd(["docker", "exec", "rmmci-pg", "psql", "-U", "rmm", "-d", "rmmci", "-c", f"DROP DATABASE IF EXISTS {unit_db};"], check=False, capture=True)
+        run_cmd(["docker", "exec", "rmmci-vk", "valkey-cli", "FLUSHALL"], check=False, capture=True)
+
+
+def run_module_smoke_tests(*, api_base: str, session_tok: str, run_dir: Path) -> dict:
+    log("=== Stage 2A: Control-Plane Module Smoke Suite ===")
+    mod_dir = run_dir / "modules"
+    mod_dir.mkdir(parents=True, exist_ok=True)
+    report_path = mod_dir / "report-modules.json"
+    result: dict = {"vm": "Control Plane Modules", "status": "fail", "report": str(report_path)}
+
+    cmd = [
+        sys.executable,
+        str(ROOT / "ci/smoke_modules.py"),
+        "--api", api_base,
+        "--report", str(report_path),
+    ]
+    if session_tok:
+        cmd += ["--token", session_tok]
+    proc = run_cmd(cmd, check=False)
+    result["smoke_exit"] = proc.returncode
+    if report_path.exists():
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        result["summary"] = {
+            "passed": rep.get("passed", 0),
+            "failed": rep.get("failed", 0),
+            "skipped": rep.get("skipped", 0),
+        }
+        result["checks"] = rep.get("checks", [])
+    result["status"] = "pass" if proc.returncode == 0 else "fail"
+    return result
+
+
+def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False, run_go_tests: bool = False) -> tuple[subprocess.Popen[str], str, str, str, dict | None]:
     log("=== Stage 1: Starting Isolated Local CI Stack (project: rmmci) ===")
     host_lan_ip = detect_host_lan_ip()
     rd_dir = (run_dir / "rustdesk-server").resolve()
@@ -200,6 +314,10 @@ def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False) 
         # colliding with deploy/docker-compose.yml on host ports 21115-21119.
         up_cmd += ["pg", "vk", "swfs"]
     run_cmd(up_cmd, env=compose_env)
+
+    go_test_res: dict | None = None
+    if run_go_tests:
+        go_test_res = run_go_tests_against_ci(run_dir)
 
     rd_pub_file = rd_dir / "id_ed25519.pub"
     if skip_relay:
@@ -289,7 +407,7 @@ def start_ci_stack(run_dir: Path, admin_pass: str, *, skip_relay: bool = False) 
 
     enroll_token = tok_res["token"]
     log(f"CI rmm-server ready at {api_base} (agent mTLS https://{host_lan_ip}:{CI_AGENT_PORT})")
-    return proc, host_lan_ip, session_tok, enroll_token
+    return proc, host_lan_ip, session_tok, enroll_token, go_test_res
 
 
 def detect_host_lan_ip() -> str:
@@ -813,9 +931,13 @@ def main() -> int:
     ap.add_argument("--use-msi", action="store_true", help="Install agent via WiX MSI (msiexec /i) instead of raw rmm-agent.exe")
     ap.add_argument("--skip-build", action="store_true", help="Skip building web/ and Go binaries")
     ap.add_argument("--skip-security", action="store_true", help="Skip Stage 0 local security scan")
-    ap.add_argument("--unit-tests", action="store_true", help="Run Go unit tests in Stage 0")
+    ap.add_argument("--unit-tests", action="store_true", help="Run full Go tests (-race -p 1 ./...) against CI Postgres & Valkey")
+    ap.add_argument("--all-modules", action="store_true", help="Run full Go tests + Stage 2A control-plane module smoke tests")
+    ap.add_argument("--skip-modules", action="store_true", help="Skip Stage 2A control-plane module smoke tests")
     args = ap.parse_args()
 
+    run_go_tests = args.unit_tests or args.all_modules
+    run_modules = (args.all_modules or not args.ui_only) and not args.skip_modules
     skip_matrix = args.ad_only or args.ui_only
     vms = [] if skip_matrix else ([v.strip() for v in args.vms.split(",") if v.strip()] if args.vms else TIERS[args.tier])
     app_slugs = [] if skip_matrix else [s.strip() for s in args.apps.split(",") if s.strip()]
@@ -835,7 +957,7 @@ def main() -> int:
     srv_proc: subprocess.Popen[str] | None = None
     boot_http: http.server.ThreadingHTTPServer | None = None
     try:
-        run_stage0(args.skip_build, args.skip_security, args.unit_tests)
+        run_stage0(args.skip_build, args.skip_security, False)
 
         agent_exe = ROOT / "internal/server/agentbin/assets/rmm-agent-windows-amd64.exe"
         if not agent_exe.exists():
@@ -850,13 +972,24 @@ def main() -> int:
         boot_http = start_bootstrap_http_server(agent_exe, agent_msi if agent_msi.exists() else None)
 
         admin_pass = secrets.token_urlsafe(18)
-        srv_proc, host_ip, session_tok, enroll_token = start_ci_stack(run_dir, admin_pass, skip_relay=args.ui_only)
+        srv_proc, host_ip, session_tok, enroll_token, go_test_res = start_ci_stack(
+            run_dir,
+            admin_pass,
+            skip_relay=args.ui_only,
+            run_go_tests=run_go_tests,
+        )
         api_base = f"http://127.0.0.1:{CI_ADMIN_PORT}"
+
+        results = []
+        if go_test_res is not None:
+            results.append(go_test_res)
+
+        if run_modules:
+            results.append(run_module_smoke_tests(api_base=api_base, session_tok=session_tok, run_dir=run_dir))
 
         prewarm_apps(api_base, session_tok, app_slugs)
 
         log(f"=== Stage 2: Testing {len(vms)} Ephemeral Windows VM(s) ===")
-        results = []
         for vm in vms:
             log(f"--- Target: {vm} ---")
             r = test_single_vm(

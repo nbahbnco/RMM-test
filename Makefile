@@ -36,7 +36,7 @@ ci-local:
 	python3 ci/run-vm-ci.py --tier fast --use-msi --ui-cdp
 
 ci-local-full:
-	python3 ci/run-vm-ci.py --tier full --use-msi --ad-lab --ui-cdp
+	python3 ci/run-vm-ci.py --tier full --use-msi --ad-lab --ui-cdp --all-modules
 
 ci-ad:
 	python3 ci/run-vm-ci.py --ad-only --use-msi
