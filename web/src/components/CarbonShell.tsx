@@ -18,9 +18,9 @@ import {
   Book,
   ChartColumn,
   Code,
-  Copy,
   Document,
   Enterprise,
+  Key,
   Laptop,
   Light,
   Locked,
@@ -222,12 +222,12 @@ export function CarbonShell({
             {activeToken && (
               <button
                 type="button"
-                className="rmm-header-pill rmm-header-pill-btn rmm-mono"
+                className="rmm-header-pill rmm-header-pill-btn"
                 onClick={() => void handleCopyToken()}
                 title={t('app.copy_token_title', { token: activeToken.token })}
+                aria-label={t('app.copy_token_title', { token: activeToken.token })}
               >
-                <Copy size={14} />
-                <span>{activeToken.token.slice(0, 14)}…</span>
+                <Key size={16} />
               </button>
             )}
 
