@@ -204,22 +204,22 @@ export function AdmxTemplatesView() {
   };
 
   const handlePreview = async () => {
-    if (activeSelections.length === 0) return notify('warning', 'Select at least one ADMX policy');
+    if (activeSelections.length === 0) return notify('warning', t('admx.notify.select_policy'));
     try {
       const res = await apiJSON<{ count: number; reg_file: string }>('/api/v1/registry/preview', {
         method: 'POST',
         body: JSON.stringify({ module: 'admx', admx_selections: activeSelections }),
       });
       setPreviewReg(res.reg_file || '');
-      notify('success', 'ADMX compiled', `${res.count} registry operation(s)`);
+      notify('success', t('admx.notify.compiled'), `${res.count} registry operation(s)`);
     } catch (ex) {
-      notify('error', 'Compile failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('admx.notify.compile_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
   const handleSavePolicy = async () => {
     if (!policyName.trim() || activeSelections.length === 0) {
-      return notify('warning', 'Enter a policy name and select at least one setting');
+      return notify('warning', t('admx.notify.name_and_setting'));
     }
     try {
       await apiJSON('/api/v1/registry/policies', {
@@ -230,10 +230,10 @@ export function AdmxTemplatesView() {
           admx_selections: activeSelections,
         }),
       });
-      notify('success', 'ADMX policy saved', policyName);
+      notify('success', t('admx.notify.saved'), policyName);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Save failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('admx.notify.save_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -242,7 +242,7 @@ export function AdmxTemplatesView() {
     if (policyId) {
       payload.policy_id = policyId;
     } else {
-      if (activeSelections.length === 0) return notify('warning', 'Select at least one ADMX setting');
+      if (activeSelections.length === 0) return notify('warning', t('admx.notify.select_setting'));
       payload.label = policyName.trim() || `ADMX Policy (${activeSelections.length} settings)`;
       payload.admx_selections = activeSelections;
     }
@@ -252,13 +252,13 @@ export function AdmxTemplatesView() {
         selectedAgentIds.length > 0
           ? selectedAgentIds
           : agents.filter((a) => a.online).slice(0, 1).map((a) => a.id);
-      if (ids.length === 0) return notify('warning', 'No endpoints selected');
+      if (ids.length === 0) return notify('warning', t('admx.notify.no_endpoints'));
       payload.agent_ids = ids;
     } else if (targetMode === 'org') {
-      if (!targetOrgId) return notify('warning', 'Select an organization');
+      if (!targetOrgId) return notify('warning', t('admx.notify.select_org'));
       payload.org_ids = [targetOrgId];
     } else {
-      if (!targetGroupId) return notify('warning', 'Select a computer group');
+      if (!targetGroupId) return notify('warning', t('admx.notify.select_group'));
       payload.group_ids = [targetGroupId];
     }
 
@@ -267,16 +267,16 @@ export function AdmxTemplatesView() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify('success', 'ADMX policy deployed', `${res.deployments?.length ?? 0} endpoint(s)`);
+      notify('success', t('admx.notify.deployed'), `${res.deployments?.length ?? 0} endpoint(s)`);
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Deploy failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('admx.notify.deploy_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
   const handleUploadAdmx = async () => {
-    if (!upAdmx.trim()) return notify('warning', 'ADMX XML is required');
+    if (!upAdmx.trim()) return notify('warning', t('admx.notify.admx_required'));
     try {
       const res = await apiJSON<AdmxTemplateDetail>('/api/v1/admx/templates', {
         method: 'POST',
@@ -288,12 +288,12 @@ export function AdmxTemplatesView() {
           adml_xml: upAdml,
         }),
       });
-      notify('success', 'Custom ADMX imported', `${res.name} (${res.policy_count} policies)`);
+      notify('success', t('admx.notify.imported'), `${res.name} (${res.policy_count} policies)`);
       setUploadOpen(false);
       setActiveSlug(res.slug);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Import failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('admx.notify.import_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -342,7 +342,7 @@ export function AdmxTemplatesView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="ADMX sections">
+        <TabList aria-label={t('admx.aria.sections')}>
           <Tab>ADMX Policy Builder ({activeSelections.length} configured)</Tab>
           <Tab>Saved Policies ({savedPolicies.length})</Tab>
           <Tab>Deployments ({deployments.length})</Tab>
@@ -354,14 +354,14 @@ export function AdmxTemplatesView() {
               <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
                 <TextInput
                   id="admx-pol-name"
-                  labelText="Policy Name"
-                  placeholder="e.g. Chrome & Defender Hardening"
+                  labelText={t('admx.form.policy_name')}
+                  placeholder={t('admx.form.policy_name_ph')}
                   value={policyName}
                   onChange={(e) => setPolicyName(e.target.value)}
                 />
                 <Select
                   id="admx-target-mode"
-                  labelText="Deploy Target"
+                  labelText={t('admx.form.deploy_target')}
                   value={targetMode}
                   onChange={(e) => setTargetMode(e.target.value as 'selected' | 'org' | 'group')}
                 >
@@ -463,8 +463,8 @@ export function AdmxTemplatesView() {
                 <Search
                   id="admx-pol-search"
                   size="sm"
-                  labelText="Filter policies"
-                  placeholder="Search policies in selected ADMX template…"
+                  labelText={t('admx.filter.policies')}
+                  placeholder={t('admx.filter.policies_ph')}
                   value={policySearch}
                   onChange={(e) => setPolicySearch(e.target.value)}
                   style={{ marginBottom: '0.75rem' }}
@@ -537,7 +537,7 @@ export function AdmxTemplatesView() {
 
             {previewReg && (
               <Tile style={{ marginTop: '1rem' }}>
-                <h3 className="rmm-section-title">Compiled .reg Preview</h3>
+                <h3 className="rmm-section-title">{t('admx.preview.title')}</h3>
                 <pre className="rmm-drawer-pre" style={{ background: '#161616', padding: '0.75rem' }}>
                   {previewReg}
                 </pre>
@@ -546,19 +546,19 @@ export function AdmxTemplatesView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Saved ADMX Policies">
+            <TableContainer title={t('admx.saved.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.name')}</TableHeader>
-                    <TableHeader>Settings</TableHeader>
+                    <TableHeader>{t('admx.tab.settings')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {savedPolicies.length === 0 ? (
-                    <TableRow><TableCell colSpan={4}>No saved ADMX policies.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={4}>{t('admx.empty.saved')}</TableCell></TableRow>
                   ) : (
                     savedPolicies.map((p) => (
                       <TableRow key={p.id}>
@@ -592,20 +592,20 @@ export function AdmxTemplatesView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="ADMX Policy Deployments">
+            <TableContainer title={t('admx.deploy.title')}>
               <Table size="sm">
                 <TableHead>
                   <TableRow>
                     <TableHeader>{t('common.endpoint')}</TableHeader>
                     <TableHeader>{t('common.label')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Applied / Failed</TableHeader>
+                    <TableHeader>{t('admx.col.applied_failed')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {deployments.length === 0 ? (
-                    <TableRow><TableCell colSpan={5}>No ADMX deployments yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5}>{t('admx.empty.deployments')}</TableCell></TableRow>
                   ) : (
                     deployments.map((d) => (
                       <TableRow key={d.id}>
@@ -641,9 +641,9 @@ export function AdmxTemplatesView() {
             <TextInput id="up-admx-slug" labelText={t('common.slug')} value={upSlug} onChange={(e) => setUpSlug(e.target.value)} />
             <TextInput id="up-admx-name" labelText={t('common.display_name')} value={upName} onChange={(e) => setUpName(e.target.value)} />
           </div>
-          <TextInput id="up-admx-vendor" labelText="Vendor" value={upVendor} onChange={(e) => setUpVendor(e.target.value)} />
+          <TextInput id="up-admx-vendor" labelText={t('admx.col.vendor')} value={upVendor} onChange={(e) => setUpVendor(e.target.value)} />
           <TextArea id="up-admx-xml" labelText="ADMX XML" rows={6} value={upAdmx} onChange={(e) => setUpAdmx(e.target.value)} />
-          <TextArea id="up-adml-xml" labelText="ADML XML (optional strings)" rows={4} value={upAdml} onChange={(e) => setUpAdml(e.target.value)} />
+          <TextArea id="up-adml-xml" labelText={t('admx.import.adml')} rows={4} value={upAdml} onChange={(e) => setUpAdml(e.target.value)} />
         </Stack>
       </Modal>
     </div>
