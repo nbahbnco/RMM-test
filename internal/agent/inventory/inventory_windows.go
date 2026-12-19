@@ -510,13 +510,47 @@ func collectPlatformInventory(
 	}
 
 	// Enrich with CIM/WMI hardware, BitLocker, Defender, Firewall, Local Admins, Entra ID, and Event Logs via isolated PowerShell.
-	emit("[inventory] querying CIM/WMI hardware, BitLocker, Defender, Firewall, Local Admins & Event Logs...")
-	psData, psErr := runWindowsInventoryPowerShell(ctx, req.IncludeEvents)
+	// Expensive deep hardware WMI/CIM queries run at most once per 24h on background scans, or on every explicit on-demand job.
+	includeDeepHW := shouldCollectDeepHW(time.Now().UTC(), jobID != "" || req.IncludeDeepHardware)
+	if includeDeepHW {
+		emit("[inventory] querying CIM/WMI hardware (including deep physical assets), BitLocker, Defender, Firewall, Local Admins & Event Logs...")
+	} else {
+		emit("[inventory] querying CIM/WMI hardware (deep physical assets served from 24h cache), BitLocker, Defender, Firewall, Local Admins & Event Logs...")
+	}
+	psData, psErr := runWindowsInventoryPowerShell(ctx, req.IncludeEvents, includeDeepHW)
 	if psErr != nil {
 		emit(fmt.Sprintf("[inventory] warning: extended WMI/CIM probe partial error: %v", psErr))
+		if cached := getCachedDeepHW(); cached != nil {
+			applyDeepHW(&rep.Hardware, cached)
+		}
 	} else if psData != nil {
 		mergePSInventory(rep, psData)
+		if includeDeepHW && psData.DeepHWCollected {
+			sanitizeHardwareDeepFields(&rep.Hardware)
+			storeDeepHW(DeepHardwareSnapshot{
+				CollectedAt:      rep.CollectedAt,
+				BIOSDate:         rep.Hardware.BIOSDate,
+				AssetTag:         rep.Hardware.AssetTag,
+				BaseBoardProduct: rep.Hardware.BaseBoardProduct,
+				BaseBoardSerial:  rep.Hardware.BaseBoardSerial,
+				MemorySlotsTotal: rep.Hardware.MemorySlotsTotal,
+				MemoryModules:    rep.Hardware.MemoryModules,
+				PhysicalDisks:    rep.Hardware.PhysicalDisks,
+				Monitors:         rep.Hardware.Monitors,
+				NetworkAdapters:  rep.Hardware.NetworkAdapters,
+				GPUs:             rep.Hardware.GPUs,
+				Batteries:        rep.Hardware.Batteries,
+				Printers:         rep.Hardware.Printers,
+				USBDevices:       rep.Hardware.USBDevices,
+				VirtualMachines:  rep.Hardware.VirtualMachines,
+			})
+			t := rep.CollectedAt.UTC()
+			rep.Hardware.DeepHWCollectedAt = &t
+		} else if cached := getCachedDeepHW(); cached != nil {
+			applyDeepHW(&rep.Hardware, cached)
+		}
 	}
+	sanitizeHardwareDeepFields(&rep.Hardware)
 
 	return rep, nil
 }
@@ -543,6 +577,22 @@ type psInventoryResult struct {
 	OSName              string `json:"os_name"`
 	OSInstallDate       string `json:"os_install_date"`
 	LastBootAt          string `json:"last_boot_at"`
+	DeepHWCollected     bool   `json:"deep_hw_collected"`
+	BIOSDate            string `json:"bios_date"`
+	AssetTag            string `json:"asset_tag"`
+	BaseBoardProduct    string `json:"base_board_product"`
+	BaseBoardSerial     string `json:"base_board_serial"`
+	MemorySlotsTotal    int    `json:"memory_slots_total"`
+
+	MemoryModules   []protocol.MemoryModuleInfo     `json:"memory_modules"`
+	PhysicalDisks   []protocol.PhysicalDiskInfo     `json:"physical_disks"`
+	Monitors        []protocol.MonitorInfo          `json:"monitors"`
+	NetworkAdapters []protocol.NetworkAdapterDetail `json:"network_adapters"`
+	GPUs            []protocol.GPUInfo              `json:"gpus"`
+	Batteries       []protocol.BatteryInfo          `json:"batteries"`
+	Printers        []protocol.PrinterInfo          `json:"printers"`
+	USBDevices      []protocol.USBDeviceInfo        `json:"usb_devices"`
+	VirtualMachines []protocol.VirtualMachineInfo   `json:"virtual_machines"`
 
 	Disks []struct {
 		DeviceID            string `json:"device_id"`
@@ -611,6 +661,22 @@ func mergePSInventory(rep *protocol.InventoryReportPayload, ps *psInventoryResul
 			rep.Hardware.LastBootAt = &utc
 		}
 	}
+	if ps.DeepHWCollected {
+		rep.Hardware.BIOSDate = ps.BIOSDate
+		rep.Hardware.AssetTag = ps.AssetTag
+		rep.Hardware.BaseBoardProduct = ps.BaseBoardProduct
+		rep.Hardware.BaseBoardSerial = ps.BaseBoardSerial
+		rep.Hardware.MemorySlotsTotal = ps.MemorySlotsTotal
+		rep.Hardware.MemoryModules = ps.MemoryModules
+		rep.Hardware.PhysicalDisks = ps.PhysicalDisks
+		rep.Hardware.Monitors = ps.Monitors
+		rep.Hardware.NetworkAdapters = ps.NetworkAdapters
+		rep.Hardware.GPUs = ps.GPUs
+		rep.Hardware.Batteries = ps.Batteries
+		rep.Hardware.Printers = ps.Printers
+		rep.Hardware.USBDevices = ps.USBDevices
+		rep.Hardware.VirtualMachines = ps.VirtualMachines
+	}
 
 	diskMap := make(map[string]int, len(rep.Disks))
 	for i := range rep.Disks {
@@ -638,7 +704,7 @@ func mergePSInventory(rep *protocol.InventoryReportPayload, ps *psInventoryResul
 	rep.RecentEvents = ps.RecentEvents
 }
 
-func runWindowsInventoryPowerShell(ctx context.Context, includeEvents bool) (*psInventoryResult, error) {
+func runWindowsInventoryPowerShell(ctx context.Context, includeEvents, includeDeepHW bool) (*psInventoryResult, error) {
 	progData := os.Getenv("ProgramData")
 	if progData == "" {
 		progData = `C:\ProgramData`
@@ -673,6 +739,9 @@ func runWindowsInventoryPowerShell(ctx context.Context, includeEvents bool) (*ps
 	}
 	if includeEvents {
 		args = append(args, "-IncludeEvents")
+	}
+	if includeDeepHW {
+		args = append(args, "-IncludeDeepHW")
 	}
 
 	_, runErr := executor.RunIsolatedCommand(ctx, executor.CommandSpec{
@@ -771,9 +840,23 @@ func round2(v float64) float64 {
 const windowsInventoryPS = `
 param(
     [Parameter(Mandatory=$true)][string]$OutPath,
-    [switch]$IncludeEvents
+    [switch]$IncludeEvents,
+    [switch]$IncludeDeepHW
 )
 $ErrorActionPreference = 'SilentlyContinue'
+
+function Convert-EdidUInt16String {
+    param($Arr)
+    if (-not $Arr) { return '' }
+    try {
+        $bytes = @()
+        foreach ($v in $Arr) {
+            if ($v -and [int]$v -ne 0) { $bytes += [byte]([int]$v -band 0xFF) }
+        }
+        if ($bytes.Count -eq 0) { return '' }
+        return ([System.Text.Encoding]::ASCII.GetString($bytes)).Trim()
+    } catch { return '' }
+}
 
 $cs = Get-CimInstance -ClassName Win32_ComputerSystem
 $bios = Get-CimInstance -ClassName Win32_BIOS
@@ -963,11 +1046,313 @@ if ($os -and $os.InstallDate) {
     $installDate = $os.InstallDate.ToUniversalTime().ToString('yyyy-MM-dd')
 }
 
+# Deep Physical Hardware WMI/CIM Queries (gated by -IncludeDeepHW, max once per 24h on background scans)
+$biosDate = ''
+$assetTag = ''
+$bbProduct = ''
+$bbSerial = ''
+$memSlotsTotal = 0
+$memModulesOut = @()
+$physDisksOut = @()
+$monitorsOut = @()
+$netAdaptersOut = @()
+$gpusOut = @()
+$batteriesOut = @()
+$printersOut = @()
+$usbOut = @()
+$vmsOut = @()
+
+if ($IncludeDeepHW) {
+    # 9. Motherboard & BIOS Detail
+    try {
+        if ($bios -and $bios.ReleaseDate) {
+            $biosDate = $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd')
+        }
+        if ($enc -and $enc.SMBIOSAssetTag) {
+            $assetTag = ([string]$enc.SMBIOSAssetTag).Trim()
+        }
+        $bb = Get-CimInstance -ClassName Win32_BaseBoard | Select-Object -First 1
+        if ($bb) {
+            $bbProduct = ([string]$bb.Product).Trim()
+            $bbSerial = ([string]$bb.SerialNumber).Trim()
+        }
+    } catch {}
+
+    # 1. RAM Modules (DIMMs) & Slot Count
+    try {
+        $memArrays = Get-CimInstance -ClassName Win32_PhysicalMemoryArray
+        foreach ($ma in $memArrays) {
+            if ($ma.MemoryDevices) { $memSlotsTotal += [int]$ma.MemoryDevices }
+        }
+        $smbiosMemMap = @{
+            20 = 'DDR'; 21 = 'DDR2'; 22 = 'DDR2 FB-DIMM'; 24 = 'DDR3';
+            26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3';
+            30 = 'LPDDR4'; 34 = 'DDR5'; 35 = 'LPDDR5'
+        }
+        $dimms = Get-CimInstance -ClassName Win32_PhysicalMemory
+        foreach ($d in $dimms) {
+            $capMB = if ($d.Capacity) { [uint64]([double]$d.Capacity / 1048576) } else { [uint64]0 }
+            $spd = if ($d.ConfiguredClockSpeed -and [int]$d.ConfiguredClockSpeed -gt 0) { [int]$d.ConfiguredClockSpeed } elseif ($d.Speed) { [int]$d.Speed } else { 0 }
+            $mtCode = if ($d.SMBIOSMemoryType) { [int]$d.SMBIOSMemoryType } else { 0 }
+            $mtLabel = if ($smbiosMemMap.ContainsKey($mtCode)) { $smbiosMemMap[$mtCode] } else { '' }
+            $memModulesOut += [PSCustomObject]@{
+                device_locator = ([string]$d.DeviceLocator).Trim()
+                capacity_mb = $capMB
+                speed_mhz = $spd
+                memory_type = $mtLabel
+                manufacturer = ([string]$d.Manufacturer).Trim()
+                serial_number = ([string]$d.SerialNumber).Trim()
+            }
+        }
+    } catch {}
+
+    # 2. Physical Disks & SMART Health (prefer MSFT_PhysicalDisk, fallback Win32_DiskDrive)
+    try {
+        $busMap = @{
+            0='Unknown'; 1='SCSI'; 3='ATA'; 7='USB'; 8='RAID'; 9='iSCSI';
+            10='SAS'; 11='SATA'; 12='SD'; 13='MMC'; 17='NVMe'
+        }
+        $mediaMap = @{ 0='Unspecified'; 3='HDD'; 4='SSD'; 5='SCM' }
+        $healthMap = @{ 0='Healthy'; 1='Warning'; 2='Unhealthy'; 5='Unknown' }
+        $opStatusMap = @{
+            0='Unknown'; 1='Other'; 2='OK'; 3='Degraded'; 4='Stressed';
+            5='Predictive Failure'; 6='Error'; 7='Non-Recoverable Error';
+            10='Stopped'; 11='In Service'; 15='Lost Communication'
+        }
+        $msftDisks = Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk
+        if ($msftDisks -and @($msftDisks).Count -gt 0) {
+            foreach ($pd in $msftDisks) {
+                $busStr = if ($pd.BusType -is [string]) { $pd.BusType } elseif ($null -ne $pd.BusType -and $busMap.ContainsKey([int]$pd.BusType)) { $busMap[[int]$pd.BusType] } else { [string]$pd.BusType }
+                $medStr = if ($pd.MediaType -is [string]) { $pd.MediaType } elseif ($null -ne $pd.MediaType -and $mediaMap.ContainsKey([int]$pd.MediaType)) { $mediaMap[[int]$pd.MediaType] } else { '' }
+                if ($busStr -eq 'NVMe' -and ($medStr -eq '' -or $medStr -eq 'Unspecified' -or $medStr -eq '0')) { $medStr = 'NVMe SSD' }
+                $healthStr = if ($pd.HealthStatus -is [string] -and $pd.HealthStatus -notmatch '^\d+$') { $pd.HealthStatus.Trim() } elseif ($null -ne $pd.HealthStatus -and $healthMap.ContainsKey([int]$pd.HealthStatus)) { $healthMap[[int]$pd.HealthStatus] } else { ([string]$pd.HealthStatus).Trim() }
+                $szGB = if ($pd.Size) { [math]::Round([double]$pd.Size / 1GB, 1) } else { 0 }
+                $opStatus = ''
+                if ($pd.OperationalStatus) {
+                    $opArr = @($pd.OperationalStatus | ForEach-Object {
+                        if ($_ -is [string] -and $_ -notmatch '^\d+$') { $_.Trim() }
+                        elseif ($opStatusMap.ContainsKey([int]$_)) { $opStatusMap[[int]$_] }
+                        else { [string]$_ }
+                    })
+                    $opStatus = ($opArr -join ', ')
+                }
+                $physDisksOut += [PSCustomObject]@{
+                    model = ([string]$pd.FriendlyName).Trim()
+                    serial_number = ([string]$pd.SerialNumber).Trim()
+                    firmware_version = ([string]$pd.FirmwareVersion).Trim()
+                    bus_type = $busStr
+                    media_type = $medStr
+                    size_gb = $szGB
+                    health_status = $healthStr
+                    operational_status = $opStatus
+                }
+            }
+        } else {
+            $wDisks = Get-CimInstance -ClassName Win32_DiskDrive
+            foreach ($wd in $wDisks) {
+                $szGB = if ($wd.Size) { [math]::Round([double]$wd.Size / 1GB, 1) } else { 0 }
+                $physDisksOut += [PSCustomObject]@{
+                    model = ([string]$wd.Model).Trim()
+                    serial_number = ([string]$wd.SerialNumber).Trim()
+                    firmware_version = ([string]$wd.FirmwareRevision).Trim()
+                    bus_type = ([string]$wd.InterfaceType).Trim()
+                    media_type = ([string]$wd.MediaType).Trim()
+                    size_gb = $szGB
+                    health_status = ([string]$wd.Status).Trim()
+                    operational_status = ''
+                }
+            }
+        }
+    } catch {}
+
+    # 3. Monitors / Displays (EDID)
+    try {
+        $activeMap = @{}
+        $monParams = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBasicDisplayParams
+        foreach ($mp in $monParams) {
+            if ($mp.InstanceName) { $activeMap[[string]$mp.InstanceName] = [bool]$mp.Active }
+        }
+        $monIDs = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorID
+        foreach ($m in $monIDs) {
+            $inst = [string]$m.InstanceName
+            $isAct = if ($activeMap.ContainsKey($inst)) { $activeMap[$inst] } else { $true }
+            $monitorsOut += [PSCustomObject]@{
+                manufacturer = Convert-EdidUInt16String $m.ManufacturerName
+                name = Convert-EdidUInt16String $m.UserFriendlyName
+                serial_number = Convert-EdidUInt16String $m.SerialNumberID
+                year = if ($m.YearOfManufacture) { [int]$m.YearOfManufacture } else { 0 }
+                week = if ($m.WeekOfManufacture) { [int]$m.WeekOfManufacture } else { 0 }
+                active = $isAct
+            }
+        }
+    } catch {}
+
+    # 4. Network Adapter Details
+    try {
+        $nicMeta = @{}
+        try {
+            $msftNics = Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_NetAdapter
+            foreach ($mn in $msftNics) {
+                if ($mn.InterfaceDescription) {
+                    $nicMeta[([string]$mn.InterfaceDescription).Trim().ToLower()] = @{
+                        link_speed = ([string]$mn.LinkSpeed).Trim()
+                        status = ([string]$mn.Status).Trim()
+                    }
+                }
+            }
+        } catch {}
+        $nConfigs = Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True"
+        foreach ($nc in $nConfigs) {
+            $desc = ([string]$nc.Description).Trim()
+            $lk = ''
+            $st = ''
+            $dKey = $desc.ToLower()
+            if ($nicMeta.ContainsKey($dKey)) {
+                $lk = $nicMeta[$dKey].link_speed
+                $st = $nicMeta[$dKey].status
+            }
+            $netAdaptersOut += [PSCustomObject]@{
+                description = $desc
+                mac_address = ([string]$nc.MACAddress).Trim()
+                ip_addresses = @($nc.IPAddress | Where-Object { $_ })
+                subnets = @($nc.IPSubnet | Where-Object { $_ })
+                gateways = @($nc.DefaultIPGateway | Where-Object { $_ })
+                dns_servers = @($nc.DNSServerSearchOrder | Where-Object { $_ })
+                dhcp_enabled = [bool]$nc.DHCPEnabled
+                link_speed = $lk
+                status = $st
+            }
+        }
+    } catch {}
+
+    # 5. GPUs / Video Adapters
+    try {
+        $gpus = Get-CimInstance -ClassName Win32_VideoController
+        foreach ($g in $gpus) {
+            $vramMB = if ($g.AdapterRAM) { [uint64]([double]$g.AdapterRAM / 1048576) } else { [uint64]0 }
+            $res = ''
+            if ($g.CurrentHorizontalResolution -and $g.CurrentVerticalResolution) {
+                $res = "$($g.CurrentHorizontalResolution)x$($g.CurrentVerticalResolution)"
+            }
+            $gpusOut += [PSCustomObject]@{
+                name = ([string]$g.Name).Trim()
+                vendor = ([string]$g.AdapterCompatibility).Trim()
+                vram_mb = $vramMB
+                driver_version = ([string]$g.DriverVersion).Trim()
+                resolution = $res
+            }
+        }
+    } catch {}
+
+    # 6. Laptop Batteries (wear/health %)
+    try {
+        $bats = Get-CimInstance -ClassName Win32_Battery
+        if ($bats -and @($bats).Count -gt 0) {
+            $staticList = @(Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData)
+            $fullList = @(Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity)
+            $chemMap = @{
+                1='Other'; 2='Unknown'; 3='Lead Acid'; 4='Nickel Cadmium';
+                5='Nickel Metal Hydride'; 6='Lithium-ion'; 7='Zinc air'; 8='Lithium Polymer'
+            }
+            $idx = 0
+            foreach ($b in $bats) {
+                $sd = if ($idx -lt $staticList.Count) { $staticList[$idx] } else { $null }
+                $fc = if ($idx -lt $fullList.Count) { $fullList[$idx] } else { $null }
+                $design = if ($sd -and $sd.DesignedCapacity) { [uint64]$sd.DesignedCapacity } else { [uint64]0 }
+                $fullCap = if ($fc -and $fc.FullChargedCapacity) { [uint64]$fc.FullChargedCapacity } else { [uint64]0 }
+                $healthPct = if ($design -gt 0 -and $fullCap -gt 0) { [math]::Round(([double]$fullCap / [double]$design) * 100, 1) } else { 0 }
+                $chemCode = if ($b.Chemistry) { [int]$b.Chemistry } else { 0 }
+                $chemLabel = if ($chemMap.ContainsKey($chemCode)) { $chemMap[$chemCode] } else { '' }
+                $batteriesOut += [PSCustomObject]@{
+                    name = ([string]$b.Name).Trim()
+                    manufacturer = if ($sd -and $sd.ManufactureName) { ([string]$sd.ManufactureName).Trim() } else { '' }
+                    serial_number = if ($sd -and $sd.SerialNumber) { ([string]$sd.SerialNumber).Trim() } else { '' }
+                    chemistry = $chemLabel
+                    designed_capacity_mwh = $design
+                    full_charged_mwh = $fullCap
+                    health_percent = $healthPct
+                }
+                $idx++
+            }
+        }
+    } catch {}
+
+    # 7. Printers (capped at 50)
+    try {
+        $prns = Get-CimInstance -ClassName Win32_Printer | Select-Object -First 50
+        foreach ($p in $prns) {
+            $printersOut += [PSCustomObject]@{
+                name = ([string]$p.Name).Trim()
+                driver = ([string]$p.DriverName).Trim()
+                port = ([string]$p.PortName).Trim()
+                network = [bool]$p.Network
+                shared = [bool]$p.Shared
+                share_name = ([string]$p.ShareName).Trim()
+                status = ([string]$p.Status).Trim()
+            }
+        }
+    } catch {}
+
+    # 8. USB / Peripherals (capped at 60, VID/PID extracted)
+    try {
+        $pnpItems = Get-CimInstance -ClassName Win32_PnPEntity -Filter "PNPClass='USB' OR PNPClass='Monitor' OR PNPClass='DiskDrive'" | Select-Object -First 60
+        foreach ($p in $pnpItems) {
+            $devID = ([string]$p.DeviceID).Trim()
+            $vid = ''
+            $pidVal = ''
+            if ($devID -match 'VID_([0-9A-Fa-f]{4})') { $vid = $matches[1].ToUpper() }
+            if ($devID -match 'PID_([0-9A-Fa-f]{4})') { $pidVal = $matches[1].ToUpper() }
+            $usbOut += [PSCustomObject]@{
+                name = ([string]$p.Name).Trim()
+                manufacturer = ([string]$p.Manufacturer).Trim()
+                device_id = $devID
+                vid = $vid
+                pid = $pidVal
+                pnp_class = ([string]$p.PNPClass).Trim()
+                status = ([string]$p.Status).Trim()
+            }
+        }
+    } catch {}
+
+    # 10. Local Hyper-V VMs (only when virtualization/v2 namespace exists, capped at 50)
+    try {
+        $vmStateMap = @{
+            2='Running'; 3='Off'; 4='Stopping'; 6='Saved'; 9='Paused';
+            10='Starting'; 11='Reset'; 32768='Paused'; 32769='Suspended'
+        }
+        $hvVms = Get-CimInstance -Namespace root/virtualization/v2 -ClassName Msvm_ComputerSystem -ErrorAction Stop | Where-Object { $_.Caption -ne 'Hosting Computer System' } | Select-Object -First 50
+        foreach ($vm in $hvVms) {
+            $stCode = if ($null -ne $vm.EnabledState) { [int]$vm.EnabledState } else { 0 }
+            $stLabel = if ($vmStateMap.ContainsKey($stCode)) { $vmStateMap[$stCode] } else { [string]$stCode }
+            $vmsOut += [PSCustomObject]@{
+                name = ([string]$vm.ElementName).Trim()
+                id = ([string]$vm.Name).Trim()
+                state = $stLabel
+            }
+        }
+    } catch {}
+}
+
 $result = [PSCustomObject]@{
     manufacturer = ([string]$cs.Manufacturer).Trim()
     model = ([string]$cs.Model).Trim()
     serial_number = ([string]$bios.SerialNumber).Trim()
     bios_version = ([string]$bios.SMBIOSBIOSVersion).Trim()
+    bios_date = $biosDate
+    asset_tag = $assetTag
+    base_board_product = $bbProduct
+    base_board_serial = $bbSerial
+    memory_slots_total = $memSlotsTotal
+    deep_hw_collected = [bool]$IncludeDeepHW
+    memory_modules = @($memModulesOut)
+    physical_disks = @($physDisksOut)
+    monitors = @($monitorsOut)
+    network_adapters = @($netAdaptersOut)
+    gpus = @($gpusOut)
+    batteries = @($batteriesOut)
+    printers = @($printersOut)
+    usb_devices = @($usbOut)
+    virtual_machines = @($vmsOut)
     cpu_name = ([string]$cpu.Name).Trim()
     cpu_cores = [int]$cpu.NumberOfCores
     cpu_logical = [int]$cpu.NumberOfLogicalProcessors

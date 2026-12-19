@@ -205,40 +205,150 @@ type RegistryJobPayload struct {
 
 // InventoryJobPayload triggers an on-demand hardware, security, software, services, and event log inventory collection.
 type InventoryJobPayload struct {
-	IncludeSoftware bool `json:"include_software,omitempty"`
-	IncludeServices bool `json:"include_services,omitempty"`
-	IncludeEvents   bool `json:"include_events,omitempty"`
-	TimeoutSeconds  int  `json:"timeout_seconds,omitempty"`
+	IncludeSoftware     bool `json:"include_software,omitempty"`
+	IncludeServices     bool `json:"include_services,omitempty"`
+	IncludeEvents       bool `json:"include_events,omitempty"`
+	IncludeDeepHardware bool `json:"include_deep_hardware,omitempty"`
+	TimeoutSeconds      int  `json:"timeout_seconds,omitempty"`
+}
+
+// MemoryModuleInfo captures an installed RAM DIMM from Win32_PhysicalMemory.
+type MemoryModuleInfo struct {
+	DeviceLocator string `json:"device_locator,omitempty"`
+	CapacityMB    uint64 `json:"capacity_mb"`
+	SpeedMHz      int    `json:"speed_mhz,omitempty"`
+	MemoryType    string `json:"memory_type,omitempty"`
+	Manufacturer  string `json:"manufacturer,omitempty"`
+	SerialNumber  string `json:"serial_number,omitempty"`
+}
+
+// PhysicalDiskInfo captures a physical storage device from MSFT_PhysicalDisk or Win32_DiskDrive.
+type PhysicalDiskInfo struct {
+	Model             string  `json:"model"`
+	SerialNumber      string  `json:"serial_number,omitempty"`
+	FirmwareVersion   string  `json:"firmware_version,omitempty"`
+	BusType           string  `json:"bus_type,omitempty"`
+	MediaType         string  `json:"media_type,omitempty"`
+	SizeGB            float64 `json:"size_gb"`
+	HealthStatus      string  `json:"health_status,omitempty"`
+	OperationalStatus string  `json:"operational_status,omitempty"`
+}
+
+// MonitorInfo captures a connected display decoded from WmiMonitorID (EDID).
+type MonitorInfo struct {
+	Manufacturer string `json:"manufacturer,omitempty"`
+	Name         string `json:"name,omitempty"`
+	SerialNumber string `json:"serial_number,omitempty"`
+	Year         int    `json:"year,omitempty"`
+	Week         int    `json:"week,omitempty"`
+	Active       bool   `json:"active,omitempty"`
+}
+
+// NetworkAdapterDetail captures IP-enabled NIC configuration and link details.
+type NetworkAdapterDetail struct {
+	Description string   `json:"description"`
+	MACAddress  string   `json:"mac_address,omitempty"`
+	IPAddresses []string `json:"ip_addresses,omitempty"`
+	Subnets     []string `json:"subnets,omitempty"`
+	Gateways    []string `json:"gateways,omitempty"`
+	DNSServers  []string `json:"dns_servers,omitempty"`
+	DHCPEnabled bool     `json:"dhcp_enabled,omitempty"`
+	LinkSpeed   string   `json:"link_speed,omitempty"`
+	Status      string   `json:"status,omitempty"`
+}
+
+// GPUInfo captures a display adapter from Win32_VideoController.
+type GPUInfo struct {
+	Name          string `json:"name"`
+	Vendor        string `json:"vendor,omitempty"`
+	VRAMMB        uint64 `json:"vram_mb,omitempty"`
+	DriverVersion string `json:"driver_version,omitempty"`
+	Resolution    string `json:"resolution,omitempty"`
+}
+
+// BatteryInfo captures laptop battery details and wear/health percentage.
+type BatteryInfo struct {
+	Name                string  `json:"name,omitempty"`
+	Manufacturer        string  `json:"manufacturer,omitempty"`
+	SerialNumber        string  `json:"serial_number,omitempty"`
+	Chemistry           string  `json:"chemistry,omitempty"`
+	DesignedCapacityMWh uint64  `json:"designed_capacity_mwh,omitempty"`
+	FullChargedMWh      uint64  `json:"full_charged_mwh,omitempty"`
+	HealthPercent       float64 `json:"health_percent,omitempty"`
+}
+
+// PrinterInfo captures an installed printer from Win32_Printer.
+type PrinterInfo struct {
+	Name      string `json:"name"`
+	Driver    string `json:"driver,omitempty"`
+	Port      string `json:"port,omitempty"`
+	Network   bool   `json:"network,omitempty"`
+	Shared    bool   `json:"shared,omitempty"`
+	ShareName string `json:"share_name,omitempty"`
+	Status    string `json:"status,omitempty"`
+}
+
+// USBDeviceInfo captures a connected USB/PnP peripheral with extracted VID/PID.
+type USBDeviceInfo struct {
+	Name         string `json:"name"`
+	Manufacturer string `json:"manufacturer,omitempty"`
+	DeviceID     string `json:"device_id,omitempty"`
+	VID          string `json:"vid,omitempty"`
+	PID          string `json:"pid,omitempty"`
+	PNPClass     string `json:"pnp_class,omitempty"`
+	Status       string `json:"status,omitempty"`
+}
+
+// VirtualMachineInfo captures a local Hyper-V VM from Msvm_ComputerSystem.
+type VirtualMachineInfo struct {
+	Name  string `json:"name"`
+	ID    string `json:"id,omitempty"`
+	State string `json:"state,omitempty"`
 }
 
 // HardwareInfo captures core endpoint hardware, OS, BIOS, network, and domain/Entra identity metadata.
 type HardwareInfo struct {
-	Manufacturer        string     `json:"manufacturer"`
-	Model               string     `json:"model"`
-	SerialNumber        string     `json:"serial_number"`
-	BIOSVersion         string     `json:"bios_version"`
-	CPUName             string     `json:"cpu_name"`
-	CPUCores            int        `json:"cpu_cores"`
-	CPULogical          int        `json:"cpu_logical"`
-	TotalRAMMB          uint64     `json:"total_ram_mb"`
-	SystemType          string     `json:"system_type,omitempty"`
-	ChassisType         string     `json:"chassis_type,omitempty"`
-	IPAddresses         []string   `json:"ip_addresses"`
-	MACAddresses        []string   `json:"mac_addresses"`
-	DomainOrWorkgroup   string     `json:"domain_or_workgroup"`
-	DomainJoined        bool       `json:"domain_joined"`
-	DomainRole          string     `json:"domain_role,omitempty"`
-	IsDomainController  bool       `json:"is_domain_controller,omitempty"`
-	ADForestName        string     `json:"ad_forest_name,omitempty"`
-	ADDomainDN          string     `json:"ad_domain_dn,omitempty"`
-	ADSiteName          string     `json:"ad_site_name,omitempty"`
-	ADDSModuleAvailable bool       `json:"ad_ds_module_available,omitempty"`
-	EntraJoined         bool       `json:"entra_joined"`
-	OSName              string     `json:"os_name"`
-	OSBuild             string     `json:"os_build"`
-	OSInstallDate       string     `json:"os_install_date,omitempty"`
-	LastBootAt          *time.Time `json:"last_boot_at,omitempty"`
-	UptimeSeconds       uint64     `json:"uptime_seconds"`
+	Manufacturer        string                 `json:"manufacturer"`
+	Model               string                 `json:"model"`
+	SerialNumber        string                 `json:"serial_number"`
+	BIOSVersion         string                 `json:"bios_version"`
+	BIOSDate            string                 `json:"bios_date,omitempty"`
+	AssetTag            string                 `json:"asset_tag,omitempty"`
+	BaseBoardProduct    string                 `json:"base_board_product,omitempty"`
+	BaseBoardSerial     string                 `json:"base_board_serial,omitempty"`
+	CPUName             string                 `json:"cpu_name"`
+	CPUCores            int                    `json:"cpu_cores"`
+	CPULogical          int                    `json:"cpu_logical"`
+	TotalRAMMB          uint64                 `json:"total_ram_mb"`
+	MemorySlotsTotal    int                    `json:"memory_slots_total,omitempty"`
+	SystemType          string                 `json:"system_type,omitempty"`
+	ChassisType         string                 `json:"chassis_type,omitempty"`
+	IPAddresses         []string               `json:"ip_addresses"`
+	MACAddresses        []string               `json:"mac_addresses"`
+	DomainOrWorkgroup   string                 `json:"domain_or_workgroup"`
+	DomainJoined        bool                   `json:"domain_joined"`
+	DomainRole          string                 `json:"domain_role,omitempty"`
+	IsDomainController  bool                   `json:"is_domain_controller,omitempty"`
+	ADForestName        string                 `json:"ad_forest_name,omitempty"`
+	ADDomainDN          string                 `json:"ad_domain_dn,omitempty"`
+	ADSiteName          string                 `json:"ad_site_name,omitempty"`
+	ADDSModuleAvailable bool                   `json:"ad_ds_module_available,omitempty"`
+	EntraJoined         bool                   `json:"entra_joined"`
+	OSName              string                 `json:"os_name"`
+	OSBuild             string                 `json:"os_build"`
+	OSInstallDate       string                 `json:"os_install_date,omitempty"`
+	LastBootAt          *time.Time             `json:"last_boot_at,omitempty"`
+	UptimeSeconds       uint64                 `json:"uptime_seconds"`
+	MemoryModules       []MemoryModuleInfo     `json:"memory_modules,omitempty"`
+	PhysicalDisks       []PhysicalDiskInfo     `json:"physical_disks,omitempty"`
+	Monitors            []MonitorInfo          `json:"monitors,omitempty"`
+	NetworkAdapters     []NetworkAdapterDetail `json:"network_adapters,omitempty"`
+	GPUs                []GPUInfo              `json:"gpus,omitempty"`
+	Batteries           []BatteryInfo          `json:"batteries,omitempty"`
+	Printers            []PrinterInfo          `json:"printers,omitempty"`
+	USBDevices          []USBDeviceInfo        `json:"usb_devices,omitempty"`
+	VirtualMachines     []VirtualMachineInfo   `json:"virtual_machines,omitempty"`
+	DeepHWCollectedAt   *time.Time             `json:"deep_hw_collected_at,omitempty"`
 }
 
 // DiskInventory captures per-volume storage capacity and BitLocker encryption state.

@@ -100,16 +100,98 @@ interface AgentInventoryDetail extends AgentInventorySummary {
     model?: string;
     serial_number?: string;
     bios_version?: string;
+    bios_date?: string;
+    asset_tag?: string;
+    base_board_product?: string;
+    base_board_serial?: string;
     cpu_name?: string;
     cpu_cores?: number;
     cpu_logical?: number;
     total_ram_mb?: number;
+    memory_slots_total?: number;
     ip_addresses?: string[];
     domain_or_workgroup?: string;
     domain_role?: string;
     is_domain_controller?: boolean;
     os_name?: string;
     os_build?: string;
+    deep_hw_collected_at?: string;
+    memory_modules?: {
+      device_locator?: string;
+      capacity_mb: number;
+      speed_mhz?: number;
+      memory_type?: string;
+      manufacturer?: string;
+      serial_number?: string;
+    }[];
+    physical_disks?: {
+      model: string;
+      serial_number?: string;
+      firmware_version?: string;
+      bus_type?: string;
+      media_type?: string;
+      size_gb: number;
+      health_status?: string;
+      operational_status?: string;
+    }[];
+    monitors?: {
+      manufacturer?: string;
+      name?: string;
+      serial_number?: string;
+      year?: number;
+      week?: number;
+      active?: boolean;
+    }[];
+    network_adapters?: {
+      description: string;
+      mac_address?: string;
+      ip_addresses?: string[];
+      subnets?: string[];
+      gateways?: string[];
+      dns_servers?: string[];
+      dhcp_enabled?: boolean;
+      link_speed?: string;
+      status?: string;
+    }[];
+    gpus?: {
+      name: string;
+      vendor?: string;
+      vram_mb?: number;
+      driver_version?: string;
+      resolution?: string;
+    }[];
+    batteries?: {
+      name?: string;
+      manufacturer?: string;
+      serial_number?: string;
+      chemistry?: string;
+      designed_capacity_mwh?: number;
+      full_charged_mwh?: number;
+      health_percent?: number;
+    }[];
+    printers?: {
+      name: string;
+      driver?: string;
+      port?: string;
+      network?: boolean;
+      shared?: boolean;
+      share_name?: string;
+      status?: string;
+    }[];
+    usb_devices?: {
+      name: string;
+      manufacturer?: string;
+      device_id?: string;
+      vid?: string;
+      pid?: string;
+      pnp_class?: string;
+      status?: string;
+    }[];
+    virtual_machines?: {
+      name: string;
+      id?: string;
+      state?: string;
+    }[];
   };
   disks?: {
     device_id: string;
@@ -801,6 +883,7 @@ export function InventoryMonitoringView() {
           <Tabs>
             <TabList aria-label="Endpoint inventory details">
               <Tab>Hardware &amp; Security</Tab>
+              <Tab>Deep Hardware</Tab>
               <Tab>Disks ({detailData.inventory.disks?.length ?? 0})</Tab>
               <Tab>Software ({detailData.inventory.software?.length ?? 0})</Tab>
               <Tab>Events ({detailData.inventory.recent_events?.length ?? 0})</Tab>
@@ -856,6 +939,277 @@ export function InventoryMonitoringView() {
                     </div>
                   </Tile>
                 </div>
+              </TabPanel>
+              <TabPanel>
+                {(() => {
+                  const hw = detailData.inventory.hardware;
+                  const mem = hw?.memory_modules || [];
+                  const pdisks = hw?.physical_disks || [];
+                  const mons = hw?.monitors || [];
+                  const nics = hw?.network_adapters || [];
+                  const gpus = hw?.gpus || [];
+                  const bats = hw?.batteries || [];
+                  const prns = hw?.printers || [];
+                  const usbs = hw?.usb_devices || [];
+                  const vms = hw?.virtual_machines || [];
+                  const hasAny =
+                    Boolean(hw?.base_board_product || hw?.base_board_serial || hw?.asset_tag || hw?.bios_date) ||
+                    mem.length > 0 || pdisks.length > 0 || mons.length > 0 || nics.length > 0 ||
+                    gpus.length > 0 || bats.length > 0 || prns.length > 0 || usbs.length > 0 || vms.length > 0;
+
+                  if (!hasAny) {
+                    return (
+                      <Tile>
+                        <div style={{ fontSize: '0.875rem', color: 'var(--cds-text-secondary)' }}>
+                          No deep WMI/CIM hardware snapshot reported yet. Run an on-demand inventory scan or wait for the 24-hour background refresh.
+                        </div>
+                      </Tile>
+                    );
+                  }
+
+                  const emptySlots =
+                    hw?.memory_slots_total && hw.memory_slots_total > mem.length
+                      ? hw.memory_slots_total - mem.length
+                      : 0;
+
+                  return (
+                    <Stack gap={5}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8125rem', color: 'var(--cds-text-secondary)' }}>
+                        <div>
+                          <strong>Motherboard:</strong> {hw?.base_board_product || '-'}
+                          {hw?.base_board_serial ? <span className="rmm-mono"> (S/N {hw.base_board_serial})</span> : null}
+                          {' · '}<strong>BIOS:</strong> {hw?.bios_version || '-'}{hw?.bios_date ? ` (${hw.bios_date})` : ''}
+                          {hw?.asset_tag ? <> · <strong>Asset Tag:</strong> <span className="rmm-mono">{hw.asset_tag}</span></> : null}
+                        </div>
+                        {hw?.deep_hw_collected_at && (
+                          <span>Collected {formatRelativeTime(hw.deep_hw_collected_at)} (24h cache)</span>
+                        )}
+                      </div>
+
+                      {mem.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">
+                            Memory Modules ({mem.length}{hw?.memory_slots_total ? ` / ${hw.memory_slots_total} slots` : ''}{emptySlots > 0 ? `, ${emptySlots} empty` : ''})
+                          </h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Slot</TableHeader>
+                                <TableHeader>Capacity</TableHeader>
+                                <TableHeader>Type / Speed</TableHeader>
+                                <TableHeader>Manufacturer</TableHeader>
+                                <TableHeader>Serial</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {mem.map((m, i) => (
+                                <TableRow key={`${m.device_locator || 'dimm'}-${i}`}>
+                                  <TableCell className="rmm-mono">{m.device_locator || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{(m.capacity_mb / 1024).toFixed(0)} GB</TableCell>
+                                  <TableCell>{[m.memory_type, m.speed_mhz ? `${m.speed_mhz} MHz` : ''].filter(Boolean).join(' ') || '-'}</TableCell>
+                                  <TableCell>{m.manufacturer || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{m.serial_number || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {pdisks.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">Physical Disks ({pdisks.length})</h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Model</TableHeader>
+                                <TableHeader>Bus / Media</TableHeader>
+                                <TableHeader>Size</TableHeader>
+                                <TableHeader>Health</TableHeader>
+                                <TableHeader>Firmware</TableHeader>
+                                <TableHeader>Serial</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {pdisks.map((d, i) => (
+                                <TableRow key={`${d.model}-${i}`}>
+                                  <TableCell>{d.model}</TableCell>
+                                  <TableCell>{[d.bus_type, d.media_type].filter(Boolean).join(' / ') || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{d.size_gb.toFixed(1)} GB</TableCell>
+                                  <TableCell>
+                                    {d.health_status && /unhealthy|warning|error|degraded/i.test(d.health_status) ? (
+                                      <Tag type="red">{d.health_status}</Tag>
+                                    ) : (
+                                      d.health_status || '-'
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="rmm-mono">{d.firmware_version || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{d.serial_number || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {nics.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">Network Adapters ({nics.length})</h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Adapter</TableHeader>
+                                <TableHeader>IP / Gateway</TableHeader>
+                                <TableHeader>DNS</TableHeader>
+                                <TableHeader>Speed / Status</TableHeader>
+                                <TableHeader>DHCP</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {nics.map((n, i) => (
+                                <TableRow key={`${n.description}-${i}`}>
+                                  <TableCell>{n.description}</TableCell>
+                                  <TableCell className="rmm-mono" style={{ whiteSpace: 'normal' }}>
+                                    {(n.ip_addresses || []).join(', ') || '-'}
+                                    {n.gateways?.length ? ` (GW ${n.gateways.join(', ')})` : ''}
+                                  </TableCell>
+                                  <TableCell className="rmm-mono">{(n.dns_servers || []).join(', ') || '-'}</TableCell>
+                                  <TableCell>{[n.link_speed, n.status].filter(Boolean).join(' / ') || '-'}</TableCell>
+                                  <TableCell>{n.dhcp_enabled ? 'Yes' : 'Static'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {(gpus.length > 0 || mons.length > 0 || bats.length > 0) && (
+                        <div className="rmm-grid-2">
+                          {gpus.length > 0 && (
+                            <Tile>
+                              <h4 className="rmm-section-title">GPUs ({gpus.length})</h4>
+                              <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
+                                {gpus.map((g, i) => (
+                                  <div key={`${g.name}-${i}`}>
+                                    <strong>{g.name}</strong>
+                                    {g.vram_mb ? ` · ${(g.vram_mb / 1024).toFixed(1)} GB` : ''}
+                                    {g.resolution ? ` · ${g.resolution}` : ''}
+                                    {g.driver_version ? <span className="rmm-mono"> · drv {g.driver_version}</span> : null}
+                                  </div>
+                                ))}
+                              </div>
+                            </Tile>
+                          )}
+                          {mons.length > 0 && (
+                            <Tile>
+                              <h4 className="rmm-section-title">Monitors ({mons.length})</h4>
+                              <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
+                                {mons.map((m, i) => (
+                                  <div key={`${m.name || m.manufacturer}-${i}`}>
+                                    <strong>{[m.manufacturer, m.name].filter(Boolean).join(' ') || 'Display'}</strong>
+                                    {m.serial_number ? <span className="rmm-mono"> · S/N {m.serial_number}</span> : null}
+                                    {m.year ? ` · ${m.year}W${m.week || '?'}` : ''}
+                                  </div>
+                                ))}
+                              </div>
+                            </Tile>
+                          )}
+                          {bats.length > 0 && (
+                            <Tile>
+                              <h4 className="rmm-section-title">Batteries ({bats.length})</h4>
+                              <div style={{ fontSize: '0.8125rem', lineHeight: 1.7 }}>
+                                {bats.map((b, i) => (
+                                  <div key={`${b.name || 'bat'}-${i}`}>
+                                    <strong>{b.name || b.manufacturer || 'Battery'}</strong>
+                                    {b.chemistry ? ` · ${b.chemistry}` : ''}
+                                    {b.health_percent ? ` · Health ${b.health_percent.toFixed(1)}%` : ''}
+                                    {b.designed_capacity_mwh ? ` (${b.full_charged_mwh || 0}/${b.designed_capacity_mwh} mWh)` : ''}
+                                  </div>
+                                ))}
+                              </div>
+                            </Tile>
+                          )}
+                        </div>
+                      )}
+
+                      {prns.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">Printers ({prns.length})</h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Name</TableHeader>
+                                <TableHeader>Driver</TableHeader>
+                                <TableHeader>Port</TableHeader>
+                                <TableHeader>Status</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {prns.map((p, i) => (
+                                <TableRow key={`${p.name}-${i}`}>
+                                  <TableCell>{p.name}{p.network ? ' (Net)' : ''}{p.shared ? ' (Shared)' : ''}</TableCell>
+                                  <TableCell>{p.driver || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{p.port || '-'}</TableCell>
+                                  <TableCell>{p.status || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {usbs.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">USB &amp; Peripherals ({usbs.length})</h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Device</TableHeader>
+                                <TableHeader>Class</TableHeader>
+                                <TableHeader>VID:PID</TableHeader>
+                                <TableHeader>Status</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {usbs.slice(0, 30).map((u, i) => (
+                                <TableRow key={`${u.device_id || u.name}-${i}`}>
+                                  <TableCell>{u.name}</TableCell>
+                                  <TableCell>{u.pnp_class || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{u.vid && u.pid ? `${u.vid}:${u.pid}` : '-'}</TableCell>
+                                  <TableCell>{u.status || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {vms.length > 0 && (
+                        <div>
+                          <h4 className="rmm-section-title">Hyper-V Virtual Machines ({vms.length})</h4>
+                          <Table size="sm">
+                            <TableHead>
+                              <TableRow>
+                                <TableHeader>Name</TableHeader>
+                                <TableHeader>State</TableHeader>
+                                <TableHeader>VM ID</TableHeader>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {vms.map((v, i) => (
+                                <TableRow key={`${v.id || v.name}-${i}`}>
+                                  <TableCell>{v.name}</TableCell>
+                                  <TableCell>{v.state || '-'}</TableCell>
+                                  <TableCell className="rmm-mono">{v.id || '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+                    </Stack>
+                  );
+                })()}
               </TabPanel>
               <TabPanel>
                 <Table size="sm">

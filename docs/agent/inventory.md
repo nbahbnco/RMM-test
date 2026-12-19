@@ -90,9 +90,12 @@ and null-from-empty.
 - `inventory_other.go` provides reduced Unix parity (no CIM/Defender/etc.)
   for dev; the Windows path is the product surface.
 
-## Planned WMI / CIM Extensions (Future)
+## Deep Physical Hardware WMI / CIM Queries (24 h cached)
 
-Instead of maintaining a separate GLPI/OCS parser/ingestion pipeline (removed after evaluation), future deep physical asset discovery should extend `inventory_windows.go` directly using native WMI/CIM queries (filtering bogus OEM serials such as `"To be filled by O.E.M."`, `"Default string"`, `"System Serial Number"`, and all-zero strings):
+Instead of maintaining a separate GLPI/OCS parser/ingestion pipeline (removed after evaluation), deep physical asset discovery lives directly in `inventory_windows.go` (gated by `-IncludeDeepHW`) and `deep_hw.go`:
+
+- **Execution frequency guard:** Never runs on the 30 s telemetry loop. On background 6 h inventory scans, results are cached in memory and persisted to `%ProgramData%\RMMAgent\deep_hw_cache.json` with a **24 h TTL** (`DeepHardwareCacheTTL`) — intermediate 6 h scans reuse the cached snapshot without re-querying WMI. Explicit on-demand `inventory_scan` jobs (`jobID != ""` or `IncludeDeepHardware: true`) always force a fresh capture.
+- **Graceful degradation & serial hygiene:** Every namespace/class query is wrapped in `try { ... } catch {}` (missing Hyper-V role, desktops/VMs without batteries, headless Server Core without `WmiMonitorID` return empty arrays) and result sets are capped (50 printers/VMs, 60 PnP peripherals). `CleanSerial` strips bogus OEM placeholders (`"To be filled by O.E.M."`, `"Default string"`, `"System Serial Number"`, `"None"`, `"N/A"`, all-zero strings).
 
 | Asset Category | WMI / CIM Class & Namespace | Key Fields to Collect |
 |---|---|---|
