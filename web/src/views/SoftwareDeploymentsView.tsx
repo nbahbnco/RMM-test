@@ -157,15 +157,15 @@ export function SoftwareDeploymentsView() {
           ? selectedAgentIds
           : agents.filter((a) => a.online).slice(0, 1).map((a) => a.id);
       if (ids.length === 0) {
-        notify('warning', 'No endpoints selected', 'Select endpoints in Endpoints & Fleet or target an Org/Group.');
+        notify('warning', t('apps.notify.no_endpoints'), 'Select endpoints in Endpoints & Fleet or target an Org/Group.');
         return;
       }
       payload.agent_ids = ids;
     } else if (targetMode === 'org') {
-      if (!targetOrgId) return notify('warning', 'Select an organization');
+      if (!targetOrgId) return notify('warning', t('apps.notify.select_org'));
       payload.org_ids = [targetOrgId];
     } else {
-      if (!targetGroupId) return notify('warning', 'Select a computer group');
+      if (!targetGroupId) return notify('warning', t('apps.notify.select_group'));
       payload.group_ids = [targetGroupId];
     }
 
@@ -176,14 +176,14 @@ export function SoftwareDeploymentsView() {
       });
       notify(
         'success',
-        'Deployment assigned',
+        t('apps.notify.assigned'),
         `${deployPkg.name} queued on ${res.deployments?.length ?? 0} endpoint(s)`,
       );
       if (res.jobs?.[0]) openJobInDrawer(res.jobs[0]);
       setDeployPkg(null);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Deployment failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.deploy_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -196,12 +196,12 @@ export function SoftwareDeploymentsView() {
       );
       notify(
         'info',
-        'Upstream update check finished',
+        t('apps.notify.upstream_done'),
         `Checked ${res.checked_count} package(s); ${res.updates_available_count} update(s) available.`,
       );
       await loadAll();
     } catch (ex) {
-      notify('error', 'Update check failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.upstream_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -221,7 +221,7 @@ export function SoftwareDeploymentsView() {
       );
       await loadAll();
     } catch (ex) {
-      notify('error', 'Upgrade failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.upgrade_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -234,17 +234,17 @@ export function SoftwareDeploymentsView() {
         method: 'POST',
         body: JSON.stringify({ version_mode: 'latest' }),
       });
-      notify('success', 'Package instantiated into SeaweedFS', `${pkg.name} v${pkg.version}`);
+      notify('success', t('apps.notify.instantiated'), `${pkg.name} v${pkg.version}`);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Instantiate failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.instantiate_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
   };
 
   const handleCreateCustomPackage = async () => {
-    if (!upName.trim()) return notify('warning', 'Package name required');
+    if (!upName.trim()) return notify('warning', t('apps.notify.package_name_required'));
     const fd = new FormData();
     fd.append('name', upName.trim());
     fd.append('version', upVersion.trim() || '1.0.0');
@@ -260,13 +260,13 @@ export function SoftwareDeploymentsView() {
     setBusy(true);
     try {
       const pkg = await apiJSON<PackageRec>('/api/v1/packages', { method: 'POST', body: fd });
-      notify('success', 'Package uploaded', `${pkg.name} v${pkg.version}`);
+      notify('success', t('apps.notify.uploaded'), `${pkg.name} v${pkg.version}`);
       setUploadOpen(false);
       setUpName('');
       setUpFile(null);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Upload failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.upload_failed'), ex instanceof Error ? ex.message : String(ex));
     } finally {
       setBusy(false);
     }
@@ -278,21 +278,21 @@ export function SoftwareDeploymentsView() {
         method: 'POST',
         body: JSON.stringify({ force_install: true }),
       });
-      notify('success', 'Retry queued', dep.package_name || dep.id);
+      notify('success', t('apps.notify.retry_queued'), dep.package_name || dep.id);
       if (res.job) openJobInDrawer(res.job);
       await loadAll();
     } catch (ex) {
-      notify('error', 'Retry failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.retry_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
   const handleDeleteDep = async (dep: AgentDeployment) => {
     try {
       await apiJSON(`/api/v1/deployments/${encodeURIComponent(dep.id)}`, { method: 'DELETE' });
-      notify('success', 'Deployment removed');
+      notify('success', t('apps.notify.removed'));
       await loadAll();
     } catch (ex) {
-      notify('error', 'Delete failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('apps.notify.delete_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -331,7 +331,7 @@ export function SoftwareDeploymentsView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="Software sections">
+        <TabList aria-label={t('apps.aria.sections')}>
           <Tab>Packages ({packages.length})</Tab>
           <Tab>Deployments ({deployments.length})</Tab>
           <Tab>Built-in Catalog ({templates.length})</Tab>
@@ -339,13 +339,13 @@ export function SoftwareDeploymentsView() {
 
         <TabPanels>
           <TabPanel>
-            <TableContainer title="Software Repository">
+            <TableContainer title={t('apps.repo.title')}>
               <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Search
                   id="pkg-search"
                   size="sm"
-                  labelText="Search packages"
-                  placeholder="Filter by package name, template slug, or installer type…"
+                  labelText={t('apps.filter.packages')}
+                  placeholder={t('apps.filter.packages_ph')}
                   value={pkgSearch}
                   onChange={(e) => setPkgSearch(e.target.value)}
                 />
@@ -355,7 +355,7 @@ export function SoftwareDeploymentsView() {
                   <TableRow>
                     <TableHeader>{t('common.package')}</TableHeader>
                     <TableHeader>{t('common.version')}</TableHeader>
-                    <TableHeader>Type / Size</TableHeader>
+                    <TableHeader>{t('apps.col.type_size')}</TableHeader>
                     <TableHeader>SHA-256</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
@@ -409,11 +409,11 @@ export function SoftwareDeploymentsView() {
           </TabPanel>
 
           <TabPanel>
-            <TableContainer title="Endpoint Software Deployments">
+            <TableContainer title={t('apps.deploy.title')}>
               <div className="rmm-row" style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                 <Select
                   id="dep-status"
-                  labelText="Status Filter"
+                  labelText={t('apps.filter.status')}
                   size="sm"
                   value={depStatusFilter}
                   onChange={(e) => setDepStatusFilter(e.target.value)}
@@ -431,7 +431,7 @@ export function SoftwareDeploymentsView() {
                     <TableHeader>{t('common.endpoint')}</TableHeader>
                     <TableHeader>{t('common.package')}</TableHeader>
                     <TableHeader>{t('common.status')}</TableHeader>
-                    <TableHeader>Attempts</TableHeader>
+                    <TableHeader>{t('apps.col.attempts')}</TableHeader>
                     <TableHeader>{t('common.updated')}</TableHeader>
                     <TableHeader>{t('common.actions')}</TableHeader>
                   </TableRow>
@@ -439,7 +439,7 @@ export function SoftwareDeploymentsView() {
                 <TableBody>
                   {deployments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6}>No deployments match this filter.</TableCell>
+                      <TableCell colSpan={6}>{t('apps.empty.deployments')}</TableCell>
                     </TableRow>
                   ) : (
                     deployments.map((d) => (
@@ -567,7 +567,7 @@ export function SoftwareDeploymentsView() {
             </Select>
           )}
           {targetMode === 'group' && (
-            <Select id="dep-grp" labelText="Computer Group" value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
+            <Select id="dep-grp" labelText={t('apps.filter.computer_group')} value={targetGroupId} onChange={(e) => setTargetGroupId(e.target.value)}>
               <SelectItem value="" text="Choose group…" />
               {groups.map((g) => (
                 <SelectItem key={g.id} value={g.id} text={g.name} />
@@ -586,7 +586,7 @@ export function SoftwareDeploymentsView() {
           ))}
           <Checkbox
             id="dep-force"
-            labelText="Force reinstall even if already detected"
+            labelText={t('apps.form.force_reinstall')}
             checked={forceInstall}
             onChange={(_, { checked }) => setForceInstall(checked)}
           />
@@ -602,10 +602,10 @@ export function SoftwareDeploymentsView() {
         onRequestSubmit={() => void handleCreateCustomPackage()}
       >
         <Stack gap={4}>
-          <TextInput id="up-name" labelText="Package Name" value={upName} onChange={(e) => setUpName(e.target.value)} />
+          <TextInput id="up-name" labelText={t('apps.form.package_name')} value={upName} onChange={(e) => setUpName(e.target.value)} />
           <div className="rmm-grid-2">
             <TextInput id="up-ver" labelText={t('common.version')} value={upVersion} onChange={(e) => setUpVersion(e.target.value)} />
-            <Select id="up-type" labelText="Installer Type" value={upType} onChange={(e) => setUpType(e.target.value)}>
+            <Select id="up-type" labelText={t('apps.form.installer_type')} value={upType} onChange={(e) => setUpType(e.target.value)}>
               <SelectItem value="msi" text="Windows MSI (.msi)" />
               <SelectItem value="exe" text="Executable (.exe)" />
               <SelectItem value="inno" text="Inno Setup (.exe)" />
@@ -614,14 +614,14 @@ export function SoftwareDeploymentsView() {
             </Select>
           </div>
           {upType === 'winget' ? (
-            <TextInput id="up-winget" labelText="WinGet Package ID" value={upWinget} onChange={(e) => setUpWinget(e.target.value)} />
+            <TextInput id="up-winget" labelText={t('apps.form.winget_id')} value={upWinget} onChange={(e) => setUpWinget(e.target.value)} />
           ) : (
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', marginBottom: '0.25rem' }}>Installer Binary</label>
+              <label style={{ display: 'block', fontSize: '0.75rem', marginBottom: '0.25rem' }}>{t('apps.col.installer_binary')}</label>
               <input type="file" onChange={(e) => setUpFile(e.target.files?.[0] || null)} />
             </div>
           )}
-          <TextInput id="up-args" labelText="Silent Arguments (space-separated)" value={upArgs} onChange={(e) => setUpArgs(e.target.value)} />
+          <TextInput id="up-args" labelText={t('apps.form.silent_args')} value={upArgs} onChange={(e) => setUpArgs(e.target.value)} />
         </Stack>
       </Modal>
     </div>
