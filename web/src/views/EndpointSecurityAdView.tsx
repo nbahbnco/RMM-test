@@ -190,9 +190,9 @@ export function EndpointSecurityAdView() {
         body: JSON.stringify(lapsPolicy),
       });
       setLapsPolicy(updated);
-      notify('success', 'Local LAPS policy saved');
+      notify('success', t('secad.notify.laps_saved'));
     } catch (ex) {
-      notify('error', 'Save LAPS policy failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.laps_save_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -202,10 +202,10 @@ export function EndpointSecurityAdView() {
         method: 'POST',
         body: '{}',
       });
-      notify('success', 'Local LAPS rotation dispatched', res.username);
+      notify('success', t('secad.notify.laps_rotate_dispatched'), res.username);
       if (res.job) openJobInDrawer(res.job);
     } catch (ex) {
-      notify('error', 'LAPS rotate failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.laps_rotate_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -222,7 +222,7 @@ export function EndpointSecurityAdView() {
         subtitle: `Audited reveal #${res.reveal_count}`,
       });
     } catch (ex) {
-      notify('error', 'Reveal LAPS failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.laps_reveal_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -239,7 +239,7 @@ export function EndpointSecurityAdView() {
           }),
         },
       );
-      notify('success', 'Create local user dispatched', newLuName);
+      notify('success', t('secad.notify.user_create_dispatched'), newLuName);
       if (res.ephemeral_password) {
         setSecretModal({
           title: `Created Local User — ${newLuName}`,
@@ -250,7 +250,7 @@ export function EndpointSecurityAdView() {
       if (res.job) openJobInDrawer(res.job);
       setNewLuName('');
     } catch (ex) {
-      notify('error', 'Create user failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.user_create_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -271,7 +271,7 @@ export function EndpointSecurityAdView() {
       }
       if (res.job) openJobInDrawer(res.job);
     } catch (ex) {
-      notify('error', 'Action failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.action_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -297,7 +297,7 @@ export function EndpointSecurityAdView() {
         method: 'POST',
         body: JSON.stringify({ reason: reason.trim() }),
       });
-      notify('info', 'Fetching BitLocker key from AD…', `Job ${init.job_id.slice(0, 8)}`);
+      notify('info', t('secad.notify.fetching_key'), `Job ${init.job_id.slice(0, 8)}`);
       for (let i = 0; i < 15; i++) {
         await new Promise((r) => setTimeout(r, 2000));
         const polled = await apiJSON<{ status: string; recovery_password?: string }>(
@@ -314,9 +314,9 @@ export function EndpointSecurityAdView() {
           return;
         }
       }
-      notify('warning', 'Key reveal still pending', 'Check Jobs & Activity for DC connector output.');
+      notify('warning', t('secad.notify.reveal_pending'), 'Check Jobs & Activity for DC connector output.');
     } catch (ex) {
-      notify('error', 'Escrow reveal failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.reveal_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -327,10 +327,10 @@ export function EndpointSecurityAdView() {
         method: 'POST',
         body: JSON.stringify({ org_id: selectedOrgId }),
       });
-      notify('success', 'AD directory sync dispatched');
+      notify('success', t('secad.notify.ad_sync_dispatched'));
       if (res.job) openJobInDrawer(res.job);
     } catch (ex) {
-      notify('error', 'AD sync failed', ex instanceof Error ? ex.message : String(ex));
+      notify('error', t('secad.notify.ad_sync_failed'), ex instanceof Error ? ex.message : String(ex));
     }
   };
 
@@ -355,7 +355,7 @@ export function EndpointSecurityAdView() {
       </div>
 
       <Tabs>
-        <TabList aria-label="Endpoint security tabs">
+        <TabList aria-label={t('secad.aria.tabs')}>
           <Tab>Local Users &amp; LAPS ({luRows.length})</Tab>
           <Tab>BitLocker &amp; Escrow ({blRows.length})</Tab>
           <Tab>Active Directory Directory ({adDir?.users?.length ?? 0} users)</Tab>
@@ -368,10 +368,10 @@ export function EndpointSecurityAdView() {
                 <Tile>
                   <div className="rmm-row" style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
                     <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-                      <TextInput id="laps-usr" size="sm" labelText="Managed LAPS Account" value={lapsPolicy.managed_username} onChange={(e) => setLapsPolicy({ ...lapsPolicy, managed_username: e.target.value })} />
+                      <TextInput id="laps-usr" size="sm" labelText={t('secad.laps.managed_account')} value={lapsPolicy.managed_username} onChange={(e) => setLapsPolicy({ ...lapsPolicy, managed_username: e.target.value })} />
                       <NumberInput id="laps-len" size="sm" label="Password Len" min={14} max={64} value={lapsPolicy.password_length} onChange={(_, s) => setLapsPolicy({ ...lapsPolicy, password_length: Number(s.value) || 20 })} />
                       <NumberInput id="laps-days" size="sm" label="Rotation Days" min={1} value={lapsPolicy.rotation_days} onChange={(_, s) => setLapsPolicy({ ...lapsPolicy, rotation_days: Number(s.value) || 30 })} />
-                      <Toggle id="laps-en" size="sm" labelText="Enabled" toggled={lapsPolicy.enabled} onToggle={(v) => setLapsPolicy({ ...lapsPolicy, enabled: v })} />
+                      <Toggle id="laps-en" size="sm" labelText={t('secad.chip.enabled')} toggled={lapsPolicy.enabled} onToggle={(v) => setLapsPolicy({ ...lapsPolicy, enabled: v })} />
                     </div>
                     <Button kind="primary" size="sm" renderIcon={Save} onClick={() => void handleSaveLapsPolicy()}>
                       Save LAPS Policy
@@ -380,13 +380,13 @@ export function EndpointSecurityAdView() {
                 </Tile>
               )}
 
-              <TableContainer title="Endpoint Local Users & Local LAPS">
+              <TableContainer title={t('secad.laps.title')}>
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
                       <TableHeader>{t('common.hostname')}</TableHeader>
-                      <TableHeader>Local Users / Admins</TableHeader>
-                      <TableHeader>LAPS Status</TableHeader>
+                      <TableHeader>{t('secad.tab.local_users')}</TableHeader>
+                      <TableHeader>{t('secad.tab.laps')}</TableHeader>
                       <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
                   </TableHead>
@@ -405,20 +405,20 @@ export function EndpointSecurityAdView() {
                         </TableCell>
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
-                            <Button kind="ghost" size="sm" onClick={() => void openLocalUsers(r.agent_id, r.hostname)}>Users</Button>
+                            <Button kind="ghost" size="sm" onClick={() => void openLocalUsers(r.agent_id, r.hostname)}>{t('secad.tab.users')}</Button>
                             <Button
                               kind="ghost"
                               size="sm"
                               disabled={!r.online}
                               onClick={async () => {
                                 const res = await apiJSON<{ job?: Job }>(`/api/v1/agents/${encodeURIComponent(r.agent_id)}/local-users/scan`, { method: 'POST' });
-                                notify('success', 'Local user scan dispatched');
+                                notify('success', t('secad.notify.scan_dispatched'));
                                 if (res.job) openJobInDrawer(res.job);
                               }}
                             >
                               Scan
                             </Button>
-                            <Button kind="tertiary" size="sm" disabled={!r.online} onClick={() => void handleRotateLaps(r.agent_id)}>Rotate LAPS</Button>
+                            <Button kind="tertiary" size="sm" disabled={!r.online} onClick={() => void handleRotateLaps(r.agent_id)}>{t('secad.action.rotate_laps')}</Button>
                             {r.laps_has_password && (
                               <Button kind="secondary" size="sm" renderIcon={Password} onClick={() => void handleRevealLaps(r.agent_id)}>{t('common.reveal')}</Button>
                             )}
@@ -434,14 +434,14 @@ export function EndpointSecurityAdView() {
 
           <TabPanel>
             <Stack gap={4}>
-              <TableContainer title="Endpoint BitLocker Encryption Status">
+              <TableContainer title={t('secad.encryption.title')}>
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
                       <TableHeader>{t('common.hostname')}</TableHeader>
-                      <TableHeader>Deviations</TableHeader>
-                      <TableHeader>Encryption</TableHeader>
-                      <TableHeader>AD Escrow Keys</TableHeader>
+                      <TableHeader>{t('secad.tab.deviations')}</TableHeader>
+                      <TableHeader>{t('secad.tab.encryption')}</TableHeader>
+                      <TableHeader>{t('secad.tab.escrow')}</TableHeader>
                       <TableHeader>{t('common.actions')}</TableHeader>
                     </TableRow>
                   </TableHead>
@@ -481,9 +481,9 @@ export function EndpointSecurityAdView() {
                         <TableCell>
                           <div className="rmm-row" style={{ gap: '0.25rem' }}>
                             <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'scan')}>{t('common.scan')}</Button>
-                            <Button kind="tertiary" size="sm" disabled={!b.online} renderIcon={Locked} onClick={() => void handleBitLockerAction(b.agent_id, 'setup')}>Enable</Button>
-                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'backup-ad')}>Backup AD</Button>
-                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'rotate')}>Rotate</Button>
+                            <Button kind="tertiary" size="sm" disabled={!b.online} renderIcon={Locked} onClick={() => void handleBitLockerAction(b.agent_id, 'setup')}>{t('secad.action.enable')}</Button>
+                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'backup-ad')}>{t('secad.action.backup_ad')}</Button>
+                            <Button kind="ghost" size="sm" disabled={!b.online} onClick={() => void handleBitLockerAction(b.agent_id, 'rotate')}>{t('secad.action.rotate')}</Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -492,7 +492,7 @@ export function EndpointSecurityAdView() {
                 </Table>
               </TableContainer>
 
-              <TableContainer title="Active Directory Escrowed BitLocker Keys">
+              <TableContainer title={t('secad.escrow.title')}>
                 <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--cds-border-subtle-01)' }}>
                   <Button
                     kind="secondary"
@@ -503,7 +503,7 @@ export function EndpointSecurityAdView() {
                         method: 'POST',
                         body: JSON.stringify({ org_id: selectedOrgId }),
                       });
-                      notify('success', 'AD BitLocker escrow sync dispatched');
+                      notify('success', t('secad.notify.escrow_sync_dispatched'));
                       if (res.job) openJobInDrawer(res.job);
                     }}
                   >
@@ -513,15 +513,15 @@ export function EndpointSecurityAdView() {
                 <Table size="sm">
                   <TableHead>
                     <TableRow>
-                      <TableHeader>Computer</TableHeader>
-                      <TableHeader>Recovery Key ID</TableHeader>
-                      <TableHeader>Created in AD</TableHeader>
+                      <TableHeader>{t('secad.col.computer')}</TableHeader>
+                      <TableHeader>{t('secad.col.recovery_key_id')}</TableHeader>
+                      <TableHeader>{t('secad.col.created_in_ad')}</TableHeader>
                       <TableHeader>{t('common.action')}</TableHeader>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {escrowKeys.length === 0 ? (
-                      <TableRow><TableCell colSpan={4}>No AD BitLocker escrow records synced.</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={4}>{t('secad.empty.escrow')}</TableCell></TableRow>
                     ) : (
                       escrowKeys.map((k) => (
                         <TableRow key={k.id}>
@@ -564,7 +564,7 @@ export function EndpointSecurityAdView() {
                           method: 'PUT',
                           body: JSON.stringify({ org_id: selectedOrgId, use_current: true }),
                         });
-                        notify('success', 'Privileged group baseline snapshotted');
+                        notify('success', t('secad.notify.gpo_snapshot'));
                         await loadAll();
                       }}
                     >
@@ -579,7 +579,7 @@ export function EndpointSecurityAdView() {
                   <Table size="sm">
                     <TableHead>
                       <TableRow>
-                        <TableHeader>SAM / Name</TableHeader>
+                        <TableHeader>{t('secad.col.sam_name')}</TableHeader>
                         <TableHeader>{t('common.state')}</TableHeader>
                         <TableHeader>{t('common.actions')}</TableHeader>
                       </TableRow>
@@ -593,7 +593,7 @@ export function EndpointSecurityAdView() {
                           </TableCell>
                           <TableCell>
                             <Tag size="sm" type={u.enabled ? 'green' : 'red'}>{u.enabled ? 'Enabled' : 'Disabled'}</Tag>
-                            {u.locked_out && <Tag size="sm" type="warm-gray">Locked</Tag>}
+                            {u.locked_out && <Tag size="sm" type="warm-gray">{t('secad.col.locked')}</Tag>}
                           </TableCell>
                           <TableCell>
                             <Button
@@ -621,9 +621,9 @@ export function EndpointSecurityAdView() {
                   <Table size="sm">
                     <TableHead>
                       <TableRow>
-                        <TableHeader>GPO Name</TableHeader>
+                        <TableHeader>{t('secad.col.gpo_name')}</TableHeader>
                         <TableHeader>{t('common.status')}</TableHeader>
-                        <TableHeader>Backup</TableHeader>
+                        <TableHeader>{t('secad.col.backup')}</TableHeader>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -640,7 +640,7 @@ export function EndpointSecurityAdView() {
                                   method: 'POST',
                                   body: JSON.stringify({ org_id: selectedOrgId, gpo_guid: g.guid, gpo_name: g.name }),
                                 });
-                                notify('success', 'GPO backup dispatched', g.name);
+                                notify('success', t('secad.notify.gpo_backup_dispatched'), g.name);
                                 if (res.job) openJobInDrawer(res.job);
                               }}
                             >
@@ -651,7 +651,7 @@ export function EndpointSecurityAdView() {
                       ))}
                       {gpoBackups.map((bk) => (
                         <TableRow key={bk.id}>
-                          <TableCell><strong>Backup:</strong> {bk.gpo_name}</TableCell>
+                          <TableCell><strong>{t('secad.label.backup')}</strong> {bk.gpo_name}</TableCell>
                           <TableCell className="rmm-mono">{formatBytes(bk.size_bytes)}</TableCell>
                           <TableCell>
                             <Button
@@ -686,8 +686,8 @@ export function EndpointSecurityAdView() {
       >
         <Stack gap={4}>
           <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
-            <TextInput id="new-lu-name" size="sm" labelText="New Local Username" value={newLuName} onChange={(e) => setNewLuName(e.target.value)} />
-            <TextInput id="new-lu-grps" size="sm" labelText="Groups (comma-separated)" value={newLuGroups} onChange={(e) => setNewLuGroups(e.target.value)} />
+            <TextInput id="new-lu-name" size="sm" labelText={t('secad.users.new_username')} value={newLuName} onChange={(e) => setNewLuName(e.target.value)} />
+            <TextInput id="new-lu-grps" size="sm" labelText={t('secad.users.groups_csv')} value={newLuGroups} onChange={(e) => setNewLuGroups(e.target.value)} />
             <Button kind="primary" size="sm" renderIcon={Add} onClick={() => void handleCreateLocalUser()}>
               Create User
             </Button>
@@ -695,9 +695,9 @@ export function EndpointSecurityAdView() {
           <Table size="sm">
             <TableHead>
               <TableRow>
-                <TableHeader>Username</TableHeader>
+                <TableHeader>{t('secad.col.username')}</TableHeader>
                 <TableHeader>{t('common.status')}</TableHeader>
-                <TableHeader>Groups</TableHeader>
+                <TableHeader>{t('secad.col.groups')}</TableHeader>
                 <TableHeader>{t('common.actions')}</TableHeader>
               </TableRow>
             </TableHead>
@@ -705,7 +705,7 @@ export function EndpointSecurityAdView() {
               {luUsers.map((u) => (
                 <TableRow key={u.username}>
                   <TableCell className="rmm-mono">
-                    {u.username} {u.is_admin && <Tag size="sm" type="red">Admin</Tag>}
+                    {u.username} {u.is_admin && <Tag size="sm" type="red">{t('secad.col.admin')}</Tag>}
                   </TableCell>
                   <TableCell>
                     <Tag size="sm" type={u.enabled ? 'green' : 'cool-gray'}>{u.enabled ? 'Enabled' : 'Disabled'}</Tag>
@@ -737,7 +737,7 @@ export function EndpointSecurityAdView() {
         {secretModal && (
           <Stack gap={4}>
             {secretModal.subtitle && (
-              <InlineNotification kind="warning" lowContrast hideCloseButton title="Audited Reveal" subtitle={secretModal.subtitle} />
+              <InlineNotification kind="warning" lowContrast hideCloseButton title={t('secad.action.audited_reveal')} subtitle={secretModal.subtitle} />
             )}
             <div className="rmm-row" style={{ alignItems: 'flex-end' }}>
               <div style={{ flex: 1 }}>
@@ -749,7 +749,7 @@ export function EndpointSecurityAdView() {
                 renderIcon={Copy}
                 onClick={() => {
                   void navigator.clipboard.writeText(secretModal.value);
-                  notify('success', 'Secret copied');
+                  notify('success', t('secad.notify.secret_copied'));
                 }}
               >
                 Copy
