@@ -14,7 +14,6 @@ import {
 } from '@carbon/react';
 import {
   Activity,
-  ApiKey,
   Application,
   Book,
   ChartColumn,
@@ -228,7 +227,19 @@ export function CarbonShell({
                 title={t('app.copy_token_title', { token: activeToken.token })}
                 aria-label={t('app.copy_token_title', { token: activeToken.token })}
               >
-                <ApiKey size={16} />
+                {/* Clean key pictogram (ring + shaft + two teeth); Carbon's
+                    Key/ApiKey icons render the word "KEY" or add a cross. */}
+                <svg
+                  focusable="false"
+                  aria-hidden="true"
+                  width={16}
+                  height={16}
+                  viewBox="0 0 32 32"
+                  fill="currentColor"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path d="M8 9.5 A6.5 6.5 0 0 1 8 22.5 A6.5 6.5 0 0 1 8 9.5 Z M8 13 A3 3 0 0 0 8 19 A3 3 0 0 0 8 13 Z M13 14.5 H28.5 V22 H25.75 V17.5 H23.25 V20.75 H20.75 V17.5 H13 Z" />
+                </svg>
               </button>
             )}
 
